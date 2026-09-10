@@ -1,0 +1,26 @@
+# Cuenta investigada — Ecuadortoday
+# doc_type=company clase=dinamico
+# fuente=target_companies · ecuadortoday.media
+
+FICHA DE CUENTA INVESTIGADA — Ecuadortoday
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Ecuadortoday
+Dominio: ecuadortoday.media
+Industria: Medios de comunicación
+Tamaño declarado: null
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: EcuadorToday es un medio de comunicación que ofrece noticias y análisis sobre diversos temas, incluyendo tecnología, política y medio ambiente, dirigido a un público general en Ecuador y Latinoamérica.
+Razón de encaje con el ICP: No se detecta un enfoque en contact centers ni en customer experience, lo que limita su relevancia para el filtro de interés.
+Puntuación de encaje (fit_score) asignada: 30 sobre 100
+Enfoque de acercamiento sugerido: Considerar un contacto centrado en la ciberseguridad y la tecnología, dado su enfoque en noticias relacionadas con estos temas.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 26 sobre 100
+Estado: disqualified

@@ -1,0 +1,14 @@
+configuracion,referencia,generada,casos
+LLM,C,NA,6
+LLM,B,NA,6
+LLM,A,NA,21
+RAG,C,A,6
+RAG,B,B,1
+RAG,B,NA,5
+RAG,A,A,1
+RAG,A,A+,2
+RAG,A,NA,18
+RAG-CAG,C,NA,6
+RAG-CAG,B,C,6
+RAG-CAG,A,A+,4
+RAG-CAG,A,NA,17

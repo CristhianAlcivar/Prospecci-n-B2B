@@ -1,0 +1,29 @@
+# Cuenta investigada — Usamebpo
+# doc_type=company clase=dinamico
+# fuente=target_companies · usamebpo.com
+
+FICHA DE CUENTA INVESTIGADA — Usamebpo
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Usamebpo
+Dominio: usamebpo.com
+Industria: Servicios a Domicilio
+Tamaño declarado: null
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: Usamebpo ofrece servicios a domicilio en diversas categorías, incluyendo atención al cliente y soluciones empresariales como contact center y asistentes virtuales. Su enfoque está en facilitar la conexión entre clientes y proveedores de servicios en Ecuador.
+Razón de encaje con el ICP: La empresa ofrece soluciones de contact center y atención al cliente, alineándose con el interés en customer experience. Sin embargo, no se detectó un enfoque exclusivo en CCaaS.
+Puntuación de encaje (fit_score) asignada: 70 sobre 100
+Enfoque de acercamiento sugerido: Resaltar la capacidad de optimizar la atención al cliente y la experiencia del usuario a través de sus servicios de contact center y asistentes virtuales.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 44 sobre 100
+Estado: review
+
+CONTACTOS IDENTIFICADOS
+- Usamebpo — Contacto general (web)

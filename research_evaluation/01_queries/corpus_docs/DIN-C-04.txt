@@ -1,0 +1,31 @@
+# Cuenta investigada — Incontact
+# doc_type=company clase=dinamico
+# fuente=target_companies · incontact.com.ec
+
+FICHA DE CUENTA INVESTIGADA — Incontact
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Incontact
+Dominio: incontact.com.ec
+Industria: Contact Center
+Tamaño declarado: 51-200 empleados
+Fecha de la investigación: 2026-07-01
+
+Qué hace la empresa: Incontact es una empresa ecuatoriana que ofrece servicios de Contact Center, Marketing Relacional y Capacitación, apoyando a empresas en la promoción, venta y postventa multicanal. Su enfoque está en ayudar a sus clientes a alcanzar sus metas de negocio mediante herramientas tecnológicas y un equipo capacitado.
+Razón de encaje con el ICP: Incontact se alinea con el perfil de clientes ideales que buscan mejorar sus procesos de ventas y marketing, y actualmente utilizan NICE CXone, lo que indica una necesidad de soluciones en el ámbito de CCaaS.
+Puntuación de encaje (fit_score) asignada: 85 sobre 100
+Enfoque de acercamiento sugerido: Proponer una plataforma de prospección B2B que complemente sus servicios de marketing y ventas, destacando la generación de leads cualificados.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: competitor
+Veredicto: PROSPECTO CALIENTE — usa competidor: NICE CXone
+Tecnologías detectadas en el sitio: NICE CXone
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 72 sobre 100
+Estado: qualified
+Resumen de señales: Incontact muestra interés en transformar su oferta de servicios, lo que puede abrir oportunidades para soluciones de CX.
+Puntuación de señales: 20
+
+CONTACTOS IDENTIFICADOS
+- Incontact — Contacto general (web)

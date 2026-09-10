@@ -1,0 +1,61 @@
+metrica,etiqueta,configuracion,n,n_total_ejecuciones,media,mediana,desv_estandar,iqr,min,max,p95
+faithfulness,Faithfulness,LLM,0,135,,,,,,,
+faithfulness,Faithfulness,RAG,99,135,0.850838,1.0,0.239684,0.25,0.0,1.0,1.0
+faithfulness,Faithfulness,RAG-CAG,89,135,0.819449,1.0,0.296226,0.25,0.0,1.0,1.0
+answer_relevancy,Answer Relevancy,LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+answer_relevancy,Answer Relevancy,RAG,102,135,0.50839,0.742806,0.410487,0.864093,0.0,0.981568,0.958947
+answer_relevancy,Answer Relevancy,RAG-CAG,90,135,0.531731,0.695092,0.368114,0.815505,0.0,0.981565,0.932317
+context_precision,Context Precision,LLM,0,135,,,,,,,
+context_precision,Context Precision,RAG,92,135,0.782307,1.0,0.349896,0.25,0.0,1.0,1.0
+context_precision,Context Precision,RAG-CAG,90,135,0.418282,0.4519,0.265868,0.452333,0.0,1.0,0.849367
+context_recall,Context Recall,LLM,0,135,,,,,,,
+context_recall,Context Recall,RAG,92,135,0.75484,1.0,0.353262,0.425,0.0,1.0,1.0
+context_recall,Context Recall,RAG-CAG,90,135,0.859762,1.0,0.27768,0.2,0.0,1.0,1.0
+cobertura_citas,Cobertura de citas,LLM,0,135,,,,,,,
+cobertura_citas,Cobertura de citas,RAG,135,135,0.659259,1.0,0.475724,1.0,0.0,1.0,1.0
+cobertura_citas,Cobertura de citas,RAG-CAG,135,135,0.666667,1.0,0.47316,1.0,0.0,1.0,1.0
+citas_validas,Citas válidas,LLM,0,135,,,,,,,
+citas_validas,Citas válidas,RAG,89,135,1.0,1.0,0.0,0.0,1.0,1.0,1.0
+citas_validas,Citas válidas,RAG-CAG,90,135,1.0,1.0,0.0,0.0,1.0,1.0,1.0
+recall_fuentes_gold,Recall de fuentes esperadas,LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+recall_fuentes_gold,Recall de fuentes esperadas,RAG,135,135,0.792593,1.0,0.297493,0.333333,0.0,1.0,1.0
+recall_fuentes_gold,Recall de fuentes esperadas,RAG-CAG,135,135,0.933333,1.0,0.159289,0.0,0.5,1.0,1.0
+respuesta_util,Respuesta útil (responde y sin fallo),LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+respuesta_util,Respuesta útil (responde y sin fallo),RAG,135,135,0.525926,1.0,0.501187,1.0,0.0,1.0,1.0
+respuesta_util,Respuesta útil (responde y sin fallo),RAG-CAG,135,135,0.62963,1.0,0.484702,1.0,0.0,1.0,1.0
+abstencion,Tasa de abstención,LLM,135,135,1.0,1.0,0.0,0.0,1.0,1.0,1.0
+abstencion,Tasa de abstención,RAG,135,135,0.348148,0.0,0.478158,1.0,0.0,1.0,1.0
+abstencion,Tasa de abstención,RAG-CAG,135,135,0.296296,0.0,0.458324,1.0,0.0,1.0,1.0
+abstencion_correcta,Tasa de abstención correcta,LLM,135,135,1.0,1.0,0.0,0.0,1.0,1.0,1.0
+abstencion_correcta,Tasa de abstención correcta,RAG,135,135,0.044444,0.0,0.206848,0.0,0.0,1.0,0.0
+abstencion_correcta,Tasa de abstención correcta,RAG-CAG,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+respuesta_sin_respaldo,Respuestas sin respaldo (sin cita),LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+respuesta_sin_respaldo,Respuestas sin respaldo (sin cita),RAG,135,135,0.014815,0.0,0.121261,0.0,0.0,1.0,0.0
+respuesta_sin_respaldo,Respuestas sin respaldo (sin cita),RAG-CAG,135,135,0.066667,0.0,0.250373,0.0,0.0,1.0,1.0
+n_fragmentos_contexto,Fragmentos de contexto,LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+n_fragmentos_contexto,Fragmentos de contexto,RAG,135,135,4.0,4.0,0.0,0.0,4.0,4.0,4.0
+n_fragmentos_contexto,Fragmentos de contexto,RAG-CAG,135,135,14.0,14.0,1.868833,4.0,12.0,16.0,16.0
+n_documentos_recuperados,Documentos recuperados,LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+n_documentos_recuperados,Documentos recuperados,RAG,135,135,4.0,4.0,0.0,0.0,4.0,4.0,4.0
+n_documentos_recuperados,Documentos recuperados,RAG-CAG,135,135,2.0,2.0,1.868833,4.0,0.0,4.0,4.0
+latencia_total_ms,Latencia total (ms),LLM,135,135,1166.43354,1078.4014,323.900741,245.5268,808.6903,3164.9913,1696.45819
+latencia_total_ms,Latencia total (ms),RAG,135,135,2097.10293,1908.2145,898.200549,774.86205,978.048,7221.178,3358.29788
+latencia_total_ms,Latencia total (ms),RAG-CAG,135,135,2464.811466,2130.6983,915.314419,1159.4911,1191.6566,6917.9258,4010.21736
+latencia_recuperacion_ms,Latencia de recuperación (ms),LLM,135,135,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+latencia_recuperacion_ms,Latencia de recuperación (ms),RAG,135,135,443.650015,352.8817,340.225001,120.7661,244.7881,3489.6556,829.27273
+latencia_recuperacion_ms,Latencia de recuperación (ms),RAG-CAG,135,135,256.63438,258.6748,422.08147,289.9657,0.0,3539.5688,672.98166
+latencia_generacion_ms,Latencia de generación (ms),LLM,135,135,1166.331685,1078.2971,323.884024,245.51685,808.5398,3164.9039,1696.3802
+latencia_generacion_ms,Latencia de generación (ms),RAG,135,135,1653.109512,1472.2637,816.428092,684.6693,657.5218,6519.5337,2907.68276
+latencia_generacion_ms,Latencia de generación (ms),RAG-CAG,135,135,1675.809651,1440.7603,727.249655,945.22385,720.1321,4347.5901,3027.06991
+total_tokens,Tokens totales,LLM,135,135,294.97037,292.0,13.118826,17.5,274.0,330.0,321.5
+total_tokens,Tokens totales,RAG,135,135,1085.703704,1098.0,115.500215,142.0,825.0,1325.0,1283.9
+total_tokens,Tokens totales,RAG-CAG,135,135,3910.177778,4021.0,398.098575,825.5,3430.0,4490.0,4461.3
+input_tokens,Tokens de entrada,LLM,135,135,233.888889,234.0,6.597904,8.0,220.0,248.0,245.0
+input_tokens,Tokens de entrada,RAG,135,135,985.844444,1000.0,113.608707,111.0,716.0,1228.0,1137.0
+input_tokens,Tokens de entrada,RAG-CAG,135,135,3803.066667,3837.0,388.224685,812.0,3375.0,4404.0,4303.0
+output_tokens,Tokens de salida,LLM,135,135,61.081481,60.0,9.474279,10.5,45.0,86.0,83.0
+output_tokens,Tokens de salida,RAG,135,135,99.859259,91.0,45.776414,66.5,31.0,223.0,177.1
+output_tokens,Tokens de salida,RAG-CAG,135,135,107.111111,84.0,54.958419,81.0,32.0,247.0,211.6
+costo_usd,Costo (USD),LLM,135,135,7.2e-05,7.1e-05,6e-06,7e-06,6.3e-05,8.8e-05,8.6e-05
+costo_usd,Costo (USD),RAG,135,135,0.000194,0.000195,3.8e-05,3.8e-05,0.000112,0.000292,0.00026
+costo_usd,Costo (USD),RAG-CAG,135,135,0.000383,0.000375,6.4e-05,0.00011,0.000291,0.000597,0.000496

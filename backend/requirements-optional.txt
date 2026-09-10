@@ -1,0 +1,19 @@
+# ============================================================
+# Optional providers. Install only what you need; the app picks
+# them up via the *_PROVIDER env switches. Everything works
+# without these thanks to the fake/mock adapters.
+# ============================================================
+
+# --- Real LLM providers (set LLM_PROVIDER=openai|anthropic) ---
+openai>=1.30
+anthropic>=0.39
+
+# --- Local embeddings (set EMBEDDING_PROVIDER=sentence_transformers) ---
+sentence-transformers>=3.0
+
+# --- Scraping / crawling (set CRAWLER_PROVIDER=crawl4ai) ---
+# LLM-friendly extraction:
+crawl4ai>=0.4
+# Dynamic navigation when needed:
+playwright>=1.45
+crawlee>=0.4

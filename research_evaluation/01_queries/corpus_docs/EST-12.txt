@@ -1,0 +1,17 @@
+# Guion de apertura consultiva y preguntas de discovery
+# doc_type=playbook clase=estable
+# fuente=backend/app/application/agents/consultive_agent.py → estructura y plantilla
+
+GUION DE APERTURA CONSULTIVA
+
+Toda apertura de conversación con un prospecto se estructura en tres partes:
+1) Dolor probable: el problema de negocio en atención al cliente que es probable que tenga, ligado a su industria y a sus señales. Se formula como probabilidad ('es probable que...'), nunca como hecho verificado.
+2) Hipótesis de valor: cómo Genesys Cloud podría ayudar concretamente.
+3) Tres preguntas de discovery abiertas y específicas de la cuenta.
+
+Preguntas de discovery de referencia:
+   - ¿Cómo gestionan hoy sus canales de atención (voz, WhatsApp, web, redes)?
+   - ¿Qué métricas de servicio monitorean (CSAT, AHT, tasa de abandono)?
+   - ¿Qué desafíos tienen con escalabilidad o con la integración de canales?
+
+Reglas del guion: no es un pitch de producto; no se citan cifras, casos de éxito ni nombres de clientes que no provengan de la base de conocimiento; si no hay conocimiento interno recuperado para la cuenta, la hipótesis de valor se mantiene genérica y no se citan casos ni cifras.

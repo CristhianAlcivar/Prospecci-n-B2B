@@ -1,0 +1,29 @@
+# Registro SuperCías — TIENDAS INDUSTRIALES ASOCIADAS TIA S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0990017514001
+
+FICHA DE REGISTRO MERCANTIL — TIENDAS INDUSTRIALES ASOCIADAS TIA S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: TIENDAS INDUSTRIALES ASOCIADAS TIA S.A.
+RUC: 0990017514001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4711.01
+Actividad económica principal: VENTA AL POR MENOR DE GRAN VARIEDAD DE PRODUCTOS EN TIENDAS, ENTRE LOS QUE PREDOMINAN, LOS PRODUCTOS ALIMENTICIOS, LAS BEBIDAS O EL TABACO, COMO PRODUCTOS DE PRIMERA NECESIDAD Y VARIOS OTROS TIPOS DE PRODUCTOS, COMO PRENDAS DE VESTIR, MUEBLES, APARATOS, ARTÍCULOS DE FERRETERÍA, COSMÉTICOS, ETCÉTERA.
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1960-02-01
+Número de empleados declarado: 9.501
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 791.642.685,00
+Ingresos totales: USD 794.909.080,00
+Activos: USD 696.670.107,00
+Patrimonio: USD 107.957.764,00
+Utilidad neta: USD 8.689.948,00
+Capital suscrito: USD 5.798.550,88
+Representante legal: PAREDES VERDUGA CECILIA ALEXANDRA — cargo: DIRECTOR SUPLENTE
+Teléfono registrado: +59342598830
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

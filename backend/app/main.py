@@ -1,0 +1,74 @@
+"""FastAPI entrypoint. Thin: builds the app, wires CORS, error handlers
+and routers. All business logic lives behind the use cases."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config.settings import get_settings
+from .container import Container
+from .infrastructure.scheduler import run_pipeline_scheduler
+from .interfaces.api.errors import register_exception_handlers
+from .interfaces.api.router import api_router
+
+logging.basicConfig(level=logging.INFO)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    container = Container(settings)
+    container.seed_admin()
+    container.seed_interest_filter()
+    if settings.seed_demo:
+        container.seed_demo()
+    app.state.container = container
+
+    # Weekly company-qualification pipeline (in-app scheduler).
+    scheduler_task = None
+    if settings.company_pipeline_enabled:
+        scheduler_task = asyncio.create_task(run_pipeline_scheduler(container))
+
+    yield
+
+    if scheduler_task is not None:
+        scheduler_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await scheduler_task
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        description="Plataforma de prospección B2B (Clean Architecture + LangGraph + RAG).",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_exception_handlers(app)
+    app.include_router(api_router, prefix=settings.api_prefix)
+
+    @app.get("/", tags=["meta"])
+    def root() -> dict:
+        return {
+            "name": settings.app_name,
+            "docs": "/docs",
+            "api": settings.api_prefix,
+            "health": f"{settings.api_prefix}/health",
+        }
+
+    return app
+
+
+app = create_app()

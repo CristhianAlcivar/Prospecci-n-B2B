@@ -1,0 +1,5 @@
+Métrica de recuperación,LLM,RAG,RAG-CAG
+Context Precision (RAGAS),no definida,0.7823 ± 0.3499 (n=92),0.4183 ± 0.2659 (n=90)
+Context Recall (RAGAS),no definida,0.7548 ± 0.3533 (n=92),0.8598 ± 0.2777 (n=90)
+Recall de fuentes esperadas,0.0000 ± 0.0000 (n=135),0.7926 ± 0.2975 (n=135),0.9333 ± 0.1593 (n=135)
+Fragmentos de contexto (media),0.0000 ± 0.0000 (n=135),4.0000 ± 0.0000 (n=135),14.0000 ± 1.8688 (n=135)

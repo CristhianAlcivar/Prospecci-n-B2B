@@ -1,0 +1,41 @@
+entidad,ICP,INT,MAD,EVI,REC,S,banda,aporte_ICP,aporte_INT,aporte_MAD,aporte_EVI,aporte_REC,pesos,estado_pesos
+Incontact,0.8,0.99,0.87,0.5,0.7722,80.88,A,24.0,24.75,13.05,7.5,11.58,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+PRODUCTOS METALURGICOS SA (PROMESA),0.58,0.97,0.87,0.5,0.8556,75.03,A,17.4,24.25,13.05,7.5,12.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+CORPORACION FAVORITA C.A.,1.0,0.43,0.4,1.0,0.6778,71.92,A,30.0,10.75,6.0,15.0,10.17,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+CORPSERVIPLUS,1.0,0.43,0.4,0.45,0.9889,68.33,B,30.0,10.75,6.0,6.75,14.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+CRESIO CIA.LTDA.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+ALMACENES DE PRATI SA,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+TIENDAS INDUSTRIALES ASOCIADAS TIA S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+LA GANGA R.C.A. S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+SERVIENTREGA ECUADOR S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+ATIMASA S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+PLUS SERVICES S.A. CORPSERVIPLUS,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+FARMACIAS CUXIBAMBA FARMACUX CIA. LTDA.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+FARMACIAS SANTAMARTHA S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+F.V-AREA ANDINA S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+FARMACIAS Y COMISARIATOS DE MEDICINAS SA FARCOMED,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+COMERCIAL ETATEX C.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+CONSORCIO ECUATORIANO DE TELECOMUNICACIONES S.A. CONECEL,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+SALUDSA SISTEMA DE MEDICINA PRE-PAGADA DEL ECUADOR S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+MEGADATOS S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+PUNTONET S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+SERVICIOS DE TELECOMUNICACIONES SETEL S.A,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+VERIS S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+TIENDEC S.A.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+HOSPITAL-METROPOLITANO S.A.S.,1.0,0.3,0.15,0.5,0.6667,57.25,B,30.0,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+HALCONSATGPS,0.66,0.39,0.4,0.5,0.8556,55.88,B,19.8,9.75,6.0,7.5,12.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Callcenterecuador,0.8,0.45,0.4,0.3,0.6556,55.58,B,24.0,11.25,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+E Contact,0.8,0.45,0.4,0.3,0.6556,55.58,B,24.0,11.25,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+GOFORCUSTOMER,0.9,0.42,0.3,0.2,0.7056,55.58,B,27.0,10.5,4.5,3.0,10.58,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Crossborderbpo,0.66,0.47,0.4,0.35,0.6722,52.88,B,19.8,11.75,6.0,5.25,10.08,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+TELCONET S.A.,0.64,0.3,0.15,0.5,0.6667,46.45,C,19.2,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+OPERADORA Y PROCESADORA DE PRODUCTOS MARINOS OMARSA SA,0.58,0.3,0.15,0.5,0.6667,44.65,C,17.4,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+INDUSTRIAL PESQUERA SANTA PRISCILA S.A.,0.58,0.3,0.15,0.5,0.6667,44.65,C,17.4,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+AGROSELVATICA S.A.S.,0.58,0.3,0.15,0.5,0.6667,44.65,C,17.4,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+PROCESADORA NACIONAL DE ALIMENTOS C.A. PRONACA,0.58,0.3,0.15,0.5,0.6667,44.65,C,17.4,7.5,2.25,7.5,10.0,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Usamebpo,0.38,0.43,0.4,0.3,0.6556,42.48,C,11.4,10.75,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Xkale,0.38,0.31,0.4,0.3,0.6556,39.48,C,11.4,7.75,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+THE TESALIA SPRINGS COMPANY S.A.,0.58,0.26,0.15,0.2,0.6889,39.48,C,17.4,6.5,2.25,3.0,10.33,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Guiatic,0.38,0.27,0.4,0.3,0.6556,38.48,C,11.4,6.75,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Ecuadortoday,0.38,0.27,0.4,0.3,0.6556,38.48,C,11.4,6.75,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas
+Aeec,0.38,0.27,0.4,0.3,0.6556,38.48,C,11.4,6.75,6.0,4.5,9.83,"{""ICP"": 0.3, ""INT"": 0.25, ""MAD"": 0.15, ""EVI"": 0.15, ""REC"": 0.15}",PROVISIONAL — no validados por especialistas

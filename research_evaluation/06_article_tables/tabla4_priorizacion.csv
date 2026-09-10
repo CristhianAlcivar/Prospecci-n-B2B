@@ -1,0 +1,9 @@
+Indicador de priorización,LLM,RAG,RAG-CAG
+Ejecuciones con referencia,33,33,33
+Ejecuciones que emitieron banda,0,10,10
+Sin banda emitida (%),100.0%,69.7%,69.7%
+Accuracy,no definida,0.2000,0.0000
+Macro F1,no definida,0.4000,0.0000
+Spearman ρ,no definida,0.4372,1.0000
+Spearman p,no definida,0.2064,0.0000
+Error ordinal medio (bandas),no definida,1.4000,1.0000

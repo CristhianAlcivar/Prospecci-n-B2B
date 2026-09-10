@@ -1,0 +1,731 @@
+// API contract types (mirror the FastAPI schemas).
+
+export interface SalesProfile {
+  id: string;
+  profile_url: string;
+  name: string;
+  topic: string;
+  active: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  last_run_at: string | null;
+}
+
+export interface LeadSummary {
+  id: string;
+  full_name: string;
+  linkedin_url: string | null;
+  headline: string | null;
+  company: string | null;
+  location: string | null;
+  status: string;
+  pipeline_stage: string;
+  relevant: boolean | null;
+  relevance_reason: string | null;
+  sentiment: string | null;
+  score: number | null;
+  score_band: string | null;
+  tags: string[];
+  sales_profile_id: string | null;
+  created_at: string;
+  updated_at: string;
+  last_activity_at: string | null;
+}
+
+export interface LeadEnrichment {
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  company_domain: string | null;
+  company_size: string | null;
+  industry: string | null;
+  seniority: string | null;
+  country: string | null;
+  source: string;
+  confidence: number;
+  completeness: number;
+}
+
+export interface LeadScore {
+  value: number;
+  band: string;
+  breakdown: Record<string, number>;
+  rationale: string;
+  model: string;
+}
+
+export interface Draft {
+  id: string;
+  lead_id: string;
+  channel: string;
+  status: string;
+  content: string;
+  rationale: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  approved_at: string | null;
+  sent_at: string | null;
+}
+
+export interface TimelineItem {
+  direction: string;
+  author: string;
+  content: string;
+  created_at: string;
+  draft_id: string | null;
+}
+
+/** One marker on a participant's lane; `ends_at` turns it into a segment. */
+export interface TimelineEvent {
+  at: string;
+  ends_at: string | null;
+  kind: string; // discovery | import | enrichment | scoring | draft | approval | rejection | sent | message_in | message_out | note | summary
+  label: string;
+  detail: string;
+  channel: string | null;
+  status: string | null;
+  draft_id: string | null;
+  duration_seconds: number | null;
+}
+
+export interface TimelineParticipant {
+  key: string;
+  name: string;
+  role: string; // agent | human | contact | system
+  first_at: string | null;
+  last_at: string | null;
+  events: TimelineEvent[];
+}
+
+/** The same facts as `timeline`, regrouped by who acted (Genesys-style lanes). */
+export interface InteractionTimeline {
+  started_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  event_count: number;
+  participants: TimelineParticipant[];
+}
+
+export interface LeadDetail extends LeadSummary {
+  enrichment: LeadEnrichment | null;
+  score_detail: LeadScore | null;
+  drafts: Draft[];
+  timeline: TimelineItem[];
+  interaction_timeline: InteractionTimeline;
+}
+
+export interface NodeState {
+  name: string;
+  status: string;
+  message: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AgentRun {
+  id: string;
+  workflow: string;
+  trigger: string;
+  status: string;
+  params: Record<string, unknown>;
+  stats: Record<string, number | undefined>;
+  nodes: NodeState[];
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_seconds: number | null;
+}
+
+export interface KnowledgeDoc {
+  id: string;
+  title: string;
+  doc_type: string;
+  source: string | null;
+  chunk_count: number;
+  content_preview: string;
+  created_at: string;
+}
+
+/** One document with its full text (GET /knowledge/:id). */
+export interface KnowledgeDocDetail extends KnowledgeDoc {
+  content: string;
+}
+
+/** Result of re-embedding the whole base (POST /knowledge/reindex). */
+export interface KnowledgeReindexResult {
+  documents: number;
+  chunks: number;
+  failed: number;
+}
+
+export interface KnowledgeHit {
+  content: string;
+  score: number;
+  document_id: string | null;
+  title: string | null;
+  doc_type: string | null;
+}
+
+export interface KnowledgeSearchResult {
+  query: string;
+  hits: KnowledgeHit[];
+}
+
+export interface TechDetection {
+  domain: string;
+  detected_at: string;
+  technologies: string[];
+  category: string; // target | competitor | none | error
+  verdict: string;
+  title: string | null;
+  description: string | null;
+  stack: string[];
+  emails: string[];
+  linkedin_url: string | null;
+  error: string | null;
+}
+
+export interface ProspectHit {
+  name: string;
+  title: string | null;
+  company: string | null;
+  location: string | null;
+  linkedin_url: string | null;
+  email: string | null;
+  seniority: string | null;
+}
+
+export interface ProspectSearchResult {
+  hits: ProspectHit[];
+  total: number;
+  page: number;
+  provider: string;
+  error: string | null;
+}
+
+export interface CompanyDiscoverResult {
+  domain: string;
+  provider: string;
+  found: number;
+  created: number;
+  skipped: number;
+  error: string | null;
+  employees: ProspectHit[];
+}
+
+export interface KeyContact {
+  name: string;
+  title: string | null;
+  linkedin_url: string | null;
+  email: string | null;
+  seniority: string | null;
+}
+
+export interface FundingEvent {
+  date: string | null;
+  type: string | null;
+  amount: string | null;
+  currency: string | null;
+  investors: string | null;
+  news_url: string | null;
+}
+
+export interface TechItem {
+  name: string;
+  category: string | null;
+}
+
+/** Financial/profile detail filled by the company enrichment. */
+export interface Firmographics {
+  // Razón social legal (registro) vs. nombre comercial (marca) resueltos al
+  // promover una empresa del catálogo SuperCías.
+  razon_social?: string | null;
+  commercial_name?: string | null;
+  description?: string | null;
+  location?: string | null;
+  phone?: string | null;
+  website_url?: string | null;
+  linkedin_url?: string | null;
+  logo_url?: string | null;
+  total_funding?: string | null;
+  latest_funding_stage?: string | null;
+  latest_funding_date?: string | null;
+  funding_events?: FundingEvent[];
+  publicly_traded_symbol?: string | null;
+  market_cap?: string | null;
+  keywords?: string[];
+  revenue_notes?: string | null;
+  confidence?: number;
+  // Deeper Apollo data
+  technologies?: TechItem[];
+  departments?: Record<string, number>;
+  secondary_industries?: string[];
+  social?: Record<string, string>;
+  industry_codes?: { sic?: string[]; naics?: string[] };
+  alexa_ranking?: number | null;
+  // Buzones que la propia empresa publica en su web (contacto/nosotros),
+  // extraídos por "Traer contactos": correos de la empresa, no personas.
+  site_emails?: { email: string; source_url: string }[];
+}
+
+export interface TargetCompany {
+  id: string;
+  domain: string;
+  name: string;
+  industry: string | null;
+  size: string | null;
+  technologies: string[];
+  tech_category: string; // target | competitor | none | error | unknown
+  tech_verdict: string;
+  qualification_score: number;
+  status: string; // qualified | review | disqualified
+  source_filter: string | null;
+  research_summary: string | null;
+  fit_reason: string | null;
+  suggested_approach: string | null;
+  fit_score: number | null;
+  researched_at: string | null;
+  research_evidence: EvidenceSource[];
+  evidence_collected_at: string | null;
+  employee_count: number | null;
+  annual_revenue: string | null;
+  founded_year: number | null;
+  firmographics: Firmographics;
+  enriched_at: string | null;
+  enrichment_source: string | null; // apollo | ai_estimate | mock
+  account_score: number | null;
+  account_band: string | null; // A+ | A | B | C
+  account_breakdown: Record<string, number>;
+  pain_hypothesis: string | null;
+  value_hypothesis: string | null;
+  discovery_questions: string[];
+  brief_generated_at: string | null;
+  outreach: Record<string, string>; // email_subject, email_body, linkedin, call_script
+  outreach_generated_at: string | null;
+  buy_signals: BuySignal[];
+  signal_score: number | null;
+  signals_summary: string | null;
+  signals_checked_at: string | null;
+  last_band: string | null;
+  prepared_at: string | null;
+  // "Ya la contacté": con fecha, la cuenta sale de la rotación de prospección
+  // (no aparece en prioridades ni la retrabaja el pipeline).
+  contacted_at: string | null;
+  contact_channel: string | null; // email | linkedin | whatsapp | llamada | reunion | otro
+  contact_note: string | null;
+  people_count: number;
+  contact_count: number;
+  key_contacts: KeyContact[];
+  discovered_at: string;
+  updated_at: string;
+}
+
+export interface BuySignal {
+  category: string; // contratacion | expansion | transformacion | crecimiento | problema
+  description: string;
+  strength: string; // alta | media | baja
+  source: string | null;
+}
+
+export interface EvidenceSource {
+  url: string;
+  title: string | null;
+  source: string; // site (company's own pages) | web (search result)
+  snippet: string;
+}
+
+export interface ResearchTotals {
+  companies: number;
+  researched: number;
+  pending: number;
+  with_evidence: number;
+  evidence_pages: number;
+  evidence_site: number;
+  evidence_web: number;
+  avg_fit_score: number | null;
+  fit_high: number;
+  fit_mid: number;
+  fit_low: number;
+  with_signals: number;
+  signals_total: number;
+  by_status: Record<string, number>;
+}
+
+export interface ResearchedCompany {
+  id: string;
+  name: string;
+  domain: string;
+  status: string;
+  industry: string | null;
+  fit_score: number | null;
+  account_score: number | null;
+  account_band: string | null;
+  researched_at: string | null;
+  evidence_collected_at: string | null;
+  summary: string | null;
+  fit_reason: string | null;
+  suggested_approach: string | null;
+  evidence: EvidenceSource[];
+  evidence_site: number;
+  evidence_web: number;
+  signal_score: number | null;
+  signals_summary: string | null;
+  buy_signals_count: number;
+}
+
+export interface ResearchDashboard {
+  generated_at: string;
+  totals: ResearchTotals;
+  recent: ResearchedCompany[];
+}
+
+export interface EmploymentItem {
+  company: string | null;
+  title: string | null;
+  start: string | null;
+  end: string | null;
+  current: boolean;
+}
+
+export interface CompanyPerson {
+  id: string;
+  name: string;
+  title: string | null;
+  seniority: string | null;
+  department: string | null;
+  location: string | null;
+  email: string | null;
+  phone: string | null;
+  linkedin_url: string | null;
+  photo_url: string | null;
+  headline: string | null;
+  functions: string[];
+  employment_history: EmploymentItem[];
+  twitter_url: string | null;
+  github_url: string | null;
+  email_status: string | null;
+  // Provenance decides whether a salesperson may act on this row: `mock` rows
+  // are invented by the demo generator (no APOLLO_API_KEY) and must never be
+  // contacted, while `supercias` comes from the official Ecuadorian registry.
+  source: string; // apollo | pipeline | supercias | web | mock
+}
+
+export interface CompanyPeople {
+  items: CompanyPerson[];
+  total: number;
+  enriched_at: string | null;
+  enrichment_source: string | null;
+}
+
+export interface CompanyContact {
+  person_id: string | null;
+  name: string;
+  title: string | null;
+  seniority: string | null;
+  headline: string | null;
+  email: string | null;
+  phone: string | null;
+  // Central telefónica de la empresa (SuperCías / proveedor). Va aparte de
+  // `phone` a propósito: sirve para llegar a la persona ("llame y pregunte
+  // por…") pero NO es su línea directa.
+  company_phone: string | null;
+  linkedin_url: string | null;
+  // Mirrors the roster person's provenance (the backend copies `person.source`
+  // straight through), so a contact can be `mock` — an invented name with a
+  // plausible-looking address. Null only for legacy rows with no recorded origin.
+  source: string | null; // apollo | pipeline | supercias | web | mock
+  lead_id: string | null;
+  lead_status: string | null;
+  lead_score: number | null;
+}
+
+export interface BringContactsResult {
+  roster: number;
+  decision_makers: number;
+  targeted: number;
+  enriched: number;
+  message: string;
+}
+
+export interface CompanyEnrichResult {
+  company: TargetCompany;
+  people_count: number;
+  provider: string;
+  profile_updated: boolean;
+  error: string | null;
+}
+
+export interface ProspectFromRegistryResult {
+  needs_domain: boolean;
+  domain: string | null;
+  employees_found: number;
+  company: TargetCompany | null;
+  message: string;
+  commercial_name: string | null;
+  suggested_domain: string | null;
+}
+
+export interface WeeklyDigestItem {
+  company: TargetCompany;
+  new_this_week: boolean;
+  band_up: boolean;
+  decision_makers: number;
+}
+
+export interface BandUpgrade {
+  company_id: string;
+  name: string;
+  from_band: string;
+  to_band: string;
+}
+
+export interface DiscoverSummary {
+  discovered: number;
+  names: string[];
+  message: string;
+}
+
+export interface PrepareSummary {
+  considered: number;
+  briefs_generated: number;
+  upgrades: BandUpgrade[];
+}
+
+/** Resultado de marcar/desmarcar empresas como ya contactadas. */
+export interface MarkContactedResult {
+  updated: number;
+  skipped: number;
+  message: string;
+  companies: TargetCompany[];
+}
+
+export interface WeeklyDigest {
+  generated_at: string;
+  totals: Record<string, number>;
+  items: WeeklyDigestItem[];
+}
+
+// --- Ecuador company registry (SuperCías open data) ---
+export interface EcCompany {
+  id: string;
+  ruc: string;
+  name: string;
+  expediente: string | null;
+  company_type: string | null;
+  province: string | null;
+  ciiu_code: string | null;
+  ciiu_section: string | null;
+  activity: string | null;
+  fiscal_year: number | null;
+  revenue: number | null;
+  total_income: number | null;
+  assets: number | null;
+  equity: number | null;
+  net_profit: number | null;
+  employees: number | null;
+  has_financials: boolean;
+  // SuperCías directory contact fields — optional so payloads emitted before
+  // the directory join (or cached responses) still type-check.
+  phone?: string | null; // E.164 ("+5932…") when normalisable
+  legal_status?: string | null; // SITUACIÓN LEGAL (ACTIVA, DISOLUC.…)
+  legal_rep_name?: string | null;
+  legal_rep_title?: string | null;
+  // true = the legal representative is another company, not a person.
+  legal_rep_is_company?: boolean | null;
+  city?: string | null;
+  // Detail-only fields served by GET /ec-companies/{ruc} — optional because
+  // list/chat payloads (and older backends) omit them.
+  canton?: string | null;
+  address?: string | null;
+  subscribed_capital?: number | null;
+  incorporation_date?: string | null; // ISO date (YYYY-MM-DD) from the registry
+  last_balance_year?: number | null; // last fiscal year with a filed balance
+  directory_updated_at?: string | null; // freshness of the SuperCías directory row
+  // Probabilidad (0-100) de que necesite un contact center tipo Genesys.
+  genesys_score: number;
+  genesys_tier: string; // alto | medio | bajo
+  genesys_sector: string;
+  genesys_reason: string;
+}
+
+export interface EcCompaniesResult {
+  items: EcCompany[];
+  total: number;
+}
+
+export interface EcAppliedFilter {
+  q: string | null;
+  province: string | null;
+  min_revenue: number | null;
+  max_revenue: number | null;
+  min_employees: number | null;
+  max_employees: number | null;
+  order_by: string;
+  // Directory-era filters — optional: older backends omit them entirely.
+  legal_status?: string | null;
+  has_phone?: boolean | null;
+  city?: string | null;
+  // true = the backend dropped companies in dissolution/liquidation.
+  exclude_defunct?: boolean | null;
+}
+
+export interface EcInsightBucket {
+  label: string;
+  count: number;
+}
+
+/** Agregados de TODAS las coincidencias de una tarea (no solo de las 20
+ * filas mostradas): lo que el chat usa para informar, no solo para listar. */
+export interface EcChatInsight {
+  total: number;
+  with_phone: number;
+  with_financials: number;
+  high_fit: number;
+  revenue_total?: number | null;
+  employees_total?: number | null;
+  with_employees: number;
+  by_province: EcInsightBucket[];
+  by_activity: EcInsightBucket[];
+}
+
+/** Una tarea planificada por el orquestador y ejecutada por un trabajador. */
+export interface EcChatTaskResult {
+  label: string;
+  lookup: boolean;
+  error?: string | null;
+  applied_filter: EcAppliedFilter;
+  total: number;
+  results: EcCompany[];
+  // Solo en tareas de análisis (turnos de tipo "consultar").
+  insight?: EcChatInsight | null;
+}
+
+export interface EcChatResponse {
+  answer: string;
+  intent: string;
+  // "buscar" (responde la tabla) | "consultar" (responde el texto).
+  mode?: string;
+  // Preguntas de seguimiento sugeridas para este turno (chips clicables).
+  suggestions?: string[];
+  // Tarea principal (la primera) — forma compatible con el chat clásico.
+  applied_filter: EcAppliedFilter;
+  results: EcCompany[];
+  total: number;
+  // --- hilo conversacional persistente ---
+  conversation_id?: string | null;
+  title?: string | null;
+  // Número de secuencia del turno del asistente dentro del hilo.
+  seq?: number | null;
+  // Todas las tareas del turno (1..N, la principal primero).
+  tasks?: EcChatTaskResult[];
+}
+
+export interface EcChatConversationSummary {
+  id: string;
+  title: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EcChatConversationsResult {
+  items: EcChatConversationSummary[];
+}
+
+export interface EcChatMessage {
+  seq: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+  // Turnos del asistente: traza estructurada para re-render idéntico al vivo.
+  payload?: {
+    intent?: string;
+    mode?: string;
+    suggestions?: string[];
+    tasks?: EcChatTaskResult[];
+  } | null;
+}
+
+export interface EcChatConversationDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  // En orden de secuencia (1, 2, 3…): el diálogo completo reproducible.
+  messages: EcChatMessage[];
+}
+
+export interface EcCatalogStats {
+  total: number;
+  with_financials: number;
+  latest_year: number | null;
+}
+
+export interface InterestFilter {
+  name: string;
+  titles: string[];
+  seniorities: string[];
+  industries: string[];
+  org_locations: string[];
+  employee_ranges: string[];
+  keywords: string | null;
+  enabled: boolean;
+}
+
+export interface CompanyRunStats {
+  provider?: string;
+  companies?: number;
+  qualified?: number;
+  researched?: number;
+  contacts_saved?: number;
+  error?: string | null;
+  by_tech?: Record<string, number>;
+}
+
+export interface LeadImportResult {
+  total: number;
+  created: number;
+  skipped: number;
+}
+
+export interface DashboardStats {
+  total_leads: number;
+  relevant_leads: number;
+  avg_score: number;
+  hot_leads: number;
+  by_band: Record<string, number>;
+  by_status: Record<string, number>;
+  by_stage: Record<string, number>;
+  monitored_profiles: number;
+  active_profiles: number;
+  total_runs: number;
+  pending_drafts: number;
+}
+
+export interface WhatsAppStatus {
+  enabled: boolean;
+  connected: boolean;
+  provider: string;
+  detail: string;
+  qr: string | null;
+}
+
+export interface LeadFilters {
+  status?: string;
+  stage?: string;
+  relevant?: boolean;
+  min_score?: number;
+  search?: string;
+}
+
+export interface Health {
+  status: string;
+  app: string;
+  environment: string;
+  llm_provider: string;
+  vector_store: string;
+  crawler_provider: string;
+}

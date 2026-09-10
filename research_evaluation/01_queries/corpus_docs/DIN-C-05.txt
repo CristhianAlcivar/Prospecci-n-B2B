@@ -1,0 +1,28 @@
+# Cuenta investigada — GOFORCUSTOMER
+# doc_type=company clase=dinamico
+# fuente=target_companies · gxc.com.ec
+
+FICHA DE CUENTA INVESTIGADA — GOFORCUSTOMER
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: GOFORCUSTOMER
+Dominio: gxc.com.ec
+Industria: Contact Center
+Empleados: 110
+Fecha de la investigación: 2026-06-19
+
+Qué hace la empresa: GOFORCUSTOMER es una empresa que ofrece una plataforma de prospección B2B asistida por inteligencia artificial, enfocándose en ayudar a responsables de ventas y marketing a descubrir y priorizar leads a partir de interacciones en LinkedIn. Su propuesta se centra en la generación de reuniones cualificadas mediante un enfoque basado en señales sociales reales.
+Razón de encaje con el ICP: La empresa se dirige a responsables de ventas y marketing B2B, lo que se alinea con el perfil del ICP. Además, su enfoque en la prospección y generación de leads es relevante para el filtro de interés del usuario en call centers.
+Puntuación de encaje (fit_score) asignada: 80 sobre 100
+Enfoque de acercamiento sugerido: Se recomienda un contacto que resalte cómo la plataforma puede optimizar la prospección y mejorar la generación de leads cualificados en el sector de call centers.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: error
+Veredicto: no se pudo analizar ([SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1016))
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 14 sobre 100
+Estado: disqualified
+Resumen de señales: No se han detectado señales de intención de compra en la evidencia analizada.
+Puntuación de señales: 0

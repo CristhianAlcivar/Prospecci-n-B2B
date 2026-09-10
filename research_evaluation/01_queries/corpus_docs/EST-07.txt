@@ -1,0 +1,31 @@
+# Modelo de puntuación de cuenta y bandas A+/A/B/C
+# doc_type=playbook clase=estable
+# fuente=backend/app/domain/services/account_scoring.py → AccountScoringConfig
+
+MODELO DE PUNTUACIÓN DE CUENTA (BUYER READINESS)
+
+La puntuación de una cuenta se reparte en cuatro dimensiones sobre un total de 100 puntos:
+   - Perfil ICP / industria objetivo: hasta 40 puntos.
+   - Tamaño (número de empleados): hasta 20 puntos.
+   - Señales de compra: hasta 30 puntos.
+   - Tecnología instalada (Genesys o competencia): hasta 10 puntos.
+
+Detalle de la dimensión de tamaño (empleados):
+   - 1000 empleados o más: 20 puntos.
+   - Entre 200 y 999 empleados: 18 puntos.
+   - Entre 50 y 199 empleados: 14 puntos (50 es el umbral del ICP).
+   - Menos de 50 empleados: 6 puntos.
+   - Número de empleados desconocido: 8 puntos.
+
+Detalle de la dimensión de perfil ICP:
+   - Industria o actividad dentro del ICP: 40 puntos.
+   - Industria conocida pero fuera del objetivo: 12 puntos.
+   - Industria desconocida: 16 puntos (neutro, para no penalizar de más).
+
+Bandas de prioridad comercial según la puntuación total:
+   - Banda A+: puntuación mayor o igual a 85.
+   - Banda A: puntuación mayor o igual a 70 y menor que 85.
+   - Banda B: puntuación mayor o igual a 50 y menor que 70.
+   - Banda C: puntuación menor que 50.
+
+Nota operativa: la dimensión de señales de compra es PARCIAL. Las señales reales (contrataciones, expansión, lanzamientos) todavía no se recolectan, y por ahora se estiman a partir de la tecnología instalada y del fit de IA.

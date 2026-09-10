@@ -1,0 +1,29 @@
+# Registro SuperCías — MEGADATOS S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1791287541001
+
+FICHA DE REGISTRO MERCANTIL — MEGADATOS S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: MEGADATOS S.A.
+RUC: 1791287541001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4741.12
+Actividad económica principal: VENTA AL POR MENOR DE PROGRAMAS INFORMÁTICOS NO PERSONALIZADOS, INCLUIDOS VIDEOJUEGOS, INCLUYE CONSOLAS DE VIDEOJUEGOS EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 1995-02-28
+Número de empleados declarado: 1.551
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 313.179.675,68
+Ingresos totales: USD 315.167.789,41
+Activos: USD 227.370.998,15
+Patrimonio: USD 160.229.878,49
+Utilidad neta: USD 17.885.236,35
+Capital suscrito: USD 142.367.810,00
+Representante legal: BALAREZO POZO WASHINGTON FRANCISCO — cargo: GERENTE GENERAL
+Teléfono registrado: +59322265050
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

@@ -1,0 +1,29 @@
+# Registro SuperCías — ALMACENES DE PRATI SA
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0990011214001
+
+FICHA DE REGISTRO MERCANTIL — ALMACENES DE PRATI SA
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: ALMACENES DE PRATI SA
+RUC: 0990011214001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4719.00
+Actividad económica principal: VENTA AL POR MENOR DE GRAN VARIEDAD DE PRODUCTOS ENTRE LOS QUE NO PREDOMINAN LOS PRODUCTOS ALIMENTICIOS, LAS BEBIDAS O EL TABACO, ACTIVIDADES DE VENTA DE: PRENDAS DE VESTIR, MUEBLES, APARATOS, ARTÍCULOS DE FERRETERÍA, COSMÉTICOS, ARTÍCULOS DE JOYERÍA Y BISUTERÍA, JUGUETES, ARTÍCULOS DE DEPORTE, ETCÉTERA.
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1957-02-15
+Número de empleados declarado: 2.857
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 311.462.495,88
+Ingresos totales: USD 320.769.172,51
+Activos: USD 415.809.589,42
+Patrimonio: USD 221.705.975,02
+Utilidad neta: USD 21.762.398,26
+Capital suscrito: USD 120.000.000,00
+Representante legal: SALAZAR ALCIVAR MARTHA ELIZABETH — cargo: TERCER VICEPRESIDENTE
+Teléfono registrado: +59343731800
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

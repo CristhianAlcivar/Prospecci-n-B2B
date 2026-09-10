@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="7.550" timestamp="2026-07-17T09:41:55.659724-05:00" hostname="DESKTOP-6ED0NQ1"><testcase classname="tests.integration.test_ec_companies_api" name="test_chat_search_returns_focused_results" time="6.450"><failure message="assert 0 == 1">_live_app = (&lt;fastapi.applications.FastAPI object at 0x0000023BABD81290&gt;, &lt;starlette.testclient.TestClient object at 0x0000023BC3DA9910&gt;)
+client = &lt;starlette.testclient.TestClient object at 0x0000023BC3DA9910&gt;
+
+    def test_chat_search_returns_focused_results(_live_app, client):
+        app, _c = _live_app
+        _seed(app.state.container)
+    
+        # Test env runs the FakeLLM → keyword fallback: the message becomes the
+        # free-text query, which matches the seeded company's activity text.
+        r = client.post("/api/ec-companies/chat", json={"message": "llamadas"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+&gt;       assert body["total"] == 1
+E       assert 0 == 1
+
+tests\integration\test_ec_companies_api.py:112: AssertionError</failure></testcase></testsuite></testsuites>

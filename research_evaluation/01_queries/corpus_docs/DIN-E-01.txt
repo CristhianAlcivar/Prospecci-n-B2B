@@ -1,0 +1,21 @@
+# Evidencia web — CORPSERVIPLUS
+# doc_type=other clase=dinamico
+# fuente=target_companies.research_evidence · plusservices.ec
+
+EVIDENCIA WEB RECOLECTADA — CORPSERVIPLUS
+Fuente: páginas públicas leídas por el prototipo durante la investigación de la cuenta. Cada fragmento conserva su URL de origen.
+
+[1] PlusServices &#8211; Contact Center Solutions by GEA
+    URL: https://plusservices.ec
+    Origen: site
+    Extracto: Contáctanos Enviar Nosotros Soluciones Sectores Nuestros Clientes Ambiente PLUS Escríbenos Únete Agente IA --> Líderes gestión servicio al cliente. Nuestra experiencia lo garantiza. en de Nosotros SOMOS LÍDERES EN EL MERCADO Somos una empre
+
+[2] Plus Services S.A. Corpserviplus Perfil de Compañía - Ecuador | Finanzas y ejecutivos clave | EMIS
+    URL: https://www.emis.com/php/company-profile/EC/Plus_Services_SA_Corpserviplus_es_4910087.html
+    Origen: web
+    Extracto: $ 0.00 ( 0 ) EMIS Store --> SELECT LANGUAGE --> --> --> --> Polski --> Español --> Português --> 简体中文 --> --> --> Client log in Menu Close REQUEST A DEMO Back About EMIS Solutions News & Insights ISI Markets Data Delivery Customer Success -
+
+[3] Política para el tratamiento de datos personales
+    URL: https://protecciondedatos.plusservices.ec/
+    Origen: web
+    Extracto: POLÍTICA PARA EL TRATAMIENTO DE DATOS PERSONALES Nos complace informarle que estamos comprometidos en cumplir con todas las regulaciones vigentes de protección de datos. Queremos asegurarnos de que sus datos personales estén protegidos y qu

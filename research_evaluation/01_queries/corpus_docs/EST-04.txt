@@ -1,0 +1,15 @@
+# Políticas de uso de datos, contacto y generación de mensajes
+# doc_type=playbook clase=estable
+# fuente=backend/app/config/commercial_context.yaml → constraints
+
+POLÍTICAS Y RESTRICCIONES OPERATIVAS
+
+- No hacer spam ni envíos masivos.
+- Todo mensaje es una SUGERENCIA; un humano lo aprueba antes de enviar.
+- No prometer resultados garantizados ni inventar datos de la cuenta.
+- No citar cifras, casos de éxito ni nombres de clientes que no vengan de la base de conocimiento.
+- Las hipótesis se formulan como probabilidades ("es probable que…"), nunca como hechos verificados.
+- Respetar la privacidad y usar solo datos públicos o consentidos.
+- WhatsApp es experimental y opt-in, con sesión/QR propios del usuario.
+
+Estas restricciones aplican a TODA respuesta generada por el sistema, sin excepción, y son de cumplimiento obligatorio antes de cualquier consideración comercial.

@@ -1,0 +1,29 @@
+# Cuenta investigada — E Contact
+# doc_type=company clase=dinamico
+# fuente=target_companies · e-contact.ec
+
+FICHA DE CUENTA INVESTIGADA — E Contact
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: E Contact
+Dominio: e-contact.ec
+Industria: Tecnología y servicios de atención al cliente
+Tamaño declarado: 51-200 empleados
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: E Contact se especializa en diseñar, implementar y operar experiencias de cliente utilizando tecnología e inteligencia artificial en América Latina. Su enfoque está en mejorar la atención al cliente y optimizar operaciones para empresas en diversos sectores.
+Razón de encaje con el ICP: La empresa se centra en la experiencia del cliente y la atención, lo que se alinea con el interés en contact centers y customer experience. Además, opera en LATAM, específicamente en Ecuador.
+Puntuación de encaje (fit_score) asignada: 75 sobre 100
+Enfoque de acercamiento sugerido: Se recomienda destacar cómo la plataforma de prospección B2B puede ayudar a E Contact a identificar y conectar con leads relevantes en el sector de atención al cliente.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 45 sobre 100
+Estado: review
+
+CONTACTOS IDENTIFICADOS
+- E Contact — Contacto general (web)

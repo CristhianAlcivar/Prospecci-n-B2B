@@ -1,0 +1,29 @@
+# Registro SuperCías — COMERCIAL ETATEX C.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1790985504001
+
+FICHA DE REGISTRO MERCANTIL — COMERCIAL ETATEX C.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: COMERCIAL ETATEX C.A.
+RUC: 1790985504001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4771.11
+Actividad económica principal: VENTA AL POR MENOR DE PRENDAS DE VESTIR Y PELETERÍA EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 1989-11-14
+Número de empleados declarado: 2.870
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 141.076.758,89
+Ingresos totales: USD 144.185.388,35
+Activos: USD 159.815.790,77
+Patrimonio: USD 32.848.456,54
+Utilidad neta: USD 3.971.841,15
+Capital suscrito: USD 6.000.000,00
+Representante legal: SILKOTEX S.A. — cargo: GERENTE GENERAL
+Teléfono registrado: +59322483690
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

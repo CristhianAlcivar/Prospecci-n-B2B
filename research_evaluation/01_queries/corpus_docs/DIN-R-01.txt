@@ -1,0 +1,29 @@
+# Registro SuperCías — CORPORACION FAVORITA C.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1790016919001
+
+FICHA DE REGISTRO MERCANTIL — CORPORACION FAVORITA C.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: CORPORACION FAVORITA C.A.
+RUC: 1790016919001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4711.01
+Actividad económica principal: VENTA AL POR MENOR DE GRAN VARIEDAD DE PRODUCTOS EN TIENDAS, ENTRE LOS QUE PREDOMINAN, LOS PRODUCTOS ALIMENTICIOS, LAS BEBIDAS O EL TABACO, COMO PRODUCTOS DE PRIMERA NECESIDAD Y VARIOS OTROS TIPOS DE PRODUCTOS, COMO PRENDAS DE VESTIR, MUEBLES, APARATOS, ARTÍCULOS DE FERRETERÍA, COSMÉTICOS, ETCÉTERA.
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 1957-11-30
+Número de empleados declarado: 12.033
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 2.690.137.857,78
+Ingresos totales: USD 2.690.137.857,78
+Activos: USD 2.788.469.579,72
+Patrimonio: USD 1.946.118.211,59
+Utilidad neta: USD 163.876.842,69
+Capital suscrito: USD 900.000.000,00
+Representante legal: PEÑAHERRERA WRIGHT ALFREDO RICARDO — cargo: PROCURADOR
+Teléfono registrado: +59322996500
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

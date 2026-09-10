@@ -1,0 +1,15 @@
+# Detección de tecnología CX: producto objetivo vs. competencia
+# doc_type=playbook clase=estable
+# fuente=backend/app/infrastructure/tech_detection/signatures.py → SIGNATURES
+
+DETECCIÓN DE TECNOLOGÍA DE CONTACT CENTER (CCaaS)
+
+El sistema analiza el HTML público del sitio web de la empresa y busca firmas de tecnología. Las categorías son tres:
+
+- 'target' (el producto que vendemos): Genesys. Veredicto: ya es cliente, la oportunidad es de expansión.
+- 'competitor' (CCaaS rival, el prospecto más caliente porque es desplazable): Five9, NICE CXone, Talkdesk, Twilio Flex, Zendesk, Intercom, LivePerson, Freshworks, Avaya, Cisco, Amazon Connect. Veredicto: PROSPECTO CALIENTE.
+- 'none' (no se detecta ningún CCaaS): prospecto frío, hay que revisar.
+
+Si se detectan a la vez el producto objetivo y un competidor, prevalece 'target'.
+
+Además se detecta el stack general (no forma parte del veredicto CCaaS): Salesforce, HubSpot, Marketo, Google Analytics, Segment, Hotjar, WordPress, Shopify, Wix, Webflow, Drupal, Cloudflare, Drift.

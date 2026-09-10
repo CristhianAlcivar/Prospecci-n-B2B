@@ -1,0 +1,40 @@
+configuracion,categoria,metodo,n_ejecuciones,casos,porcentaje
+LLM,cita_incorrecta,determinista,135,0,0.0
+LLM,recuperacion_incorrecta,determinista,135,0,0.0
+LLM,abstencion_incorrecta,determinista,135,0,0.0
+LLM,error_tool,determinista,135,0,0.0
+LLM,timeout,determinista,135,0,0.0
+LLM,error_orquestador,determinista,135,0,0.0
+LLM,contexto_insuficiente,juez LLM,135,0,0.0
+LLM,mezcla_entidades,juez LLM,135,0,0.0
+LLM,informacion_desactualizada,juez LLM,135,0,0.0
+LLM,fuente_no_confiable,juez LLM,135,0,0.0
+LLM,recomendacion_sin_evidencia,juez LLM,135,0,0.0
+LLM,alucinacion,juez LLM,135,0,0.0
+LLM,TOTAL_con_algun_fallo,agregado,135,0,0.0
+RAG,cita_incorrecta,determinista,135,0,0.0
+RAG,recuperacion_incorrecta,determinista,135,6,4.44
+RAG,abstencion_incorrecta,determinista,135,41,30.37
+RAG,error_tool,determinista,135,0,0.0
+RAG,timeout,determinista,135,0,0.0
+RAG,error_orquestador,determinista,135,0,0.0
+RAG,contexto_insuficiente,juez LLM,135,29,21.48
+RAG,mezcla_entidades,juez LLM,135,1,0.74
+RAG,informacion_desactualizada,juez LLM,135,0,0.0
+RAG,fuente_no_confiable,juez LLM,135,1,0.74
+RAG,recomendacion_sin_evidencia,juez LLM,135,17,12.59
+RAG,alucinacion,juez LLM,135,8,5.93
+RAG,TOTAL_con_algun_fallo,agregado,135,64,47.41
+RAG-CAG,cita_incorrecta,determinista,135,0,0.0
+RAG-CAG,recuperacion_incorrecta,determinista,135,0,0.0
+RAG-CAG,abstencion_incorrecta,determinista,135,40,29.63
+RAG-CAG,error_tool,determinista,135,0,0.0
+RAG-CAG,timeout,determinista,135,0,0.0
+RAG-CAG,error_orquestador,determinista,135,0,0.0
+RAG-CAG,contexto_insuficiente,juez LLM,135,16,11.85
+RAG-CAG,mezcla_entidades,juez LLM,135,0,0.0
+RAG-CAG,informacion_desactualizada,juez LLM,135,4,2.96
+RAG-CAG,fuente_no_confiable,juez LLM,135,0,0.0
+RAG-CAG,recomendacion_sin_evidencia,juez LLM,135,8,5.93
+RAG-CAG,alucinacion,juez LLM,135,2,1.48
+RAG-CAG,TOTAL_con_algun_fallo,agregado,135,50,37.04

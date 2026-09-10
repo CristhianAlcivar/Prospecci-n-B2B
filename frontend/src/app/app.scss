@@ -1,0 +1,43 @@
+/* Footer: logged-in user + logout, inside the dark sidebar. */
+.sidebar .foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.foot .me {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.foot .me-name {
+  color: #e2e8f0;
+  font-weight: 600;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot .me-email {
+  color: var(--sidebar-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot .logout {
+  margin-left: auto;
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.foot .logout:hover {
+  background: var(--sidebar-active);
+  color: #fff;
+}

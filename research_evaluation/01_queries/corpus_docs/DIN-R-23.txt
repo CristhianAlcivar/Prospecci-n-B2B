@@ -1,0 +1,29 @@
+# Registro SuperCías — AGROSELVATICA S.A.S.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0993285145001
+
+FICHA DE REGISTRO MERCANTIL — AGROSELVATICA S.A.S.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: AGROSELVATICA S.A.S.
+RUC: 0993285145001
+Tipo de compañía: SOCIEDAD POR ACCIONES SIMPLIFICADA
+Código CIIU: A0122.01
+Actividad económica principal: CULTIVO DE BANANOS Y PLÁTANOS.
+Provincia: GUAYAS
+Ciudad: SAN JACINTO DE YAGUACHI
+Estado legal: ACTIVA
+Fecha de constitución: 2020-09-30
+Número de empleados declarado: 36.935
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 1.075.038,00
+Ingresos totales: USD 1.075.981,26
+Activos: USD 3.077.072,62
+Patrimonio: USD 2.254.067,10
+Utilidad neta: USD 1.632,41
+Capital suscrito: USD 589,88
+Representante legal: URIBE PEREZ JORGE EDMUNDO — cargo: PRESIDENTE
+Teléfono registrado: +59342004346
+
+Grupo en el corpus experimental: control fuera del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

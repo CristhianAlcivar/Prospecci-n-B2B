@@ -1,0 +1,17 @@
+Indicador,LLM,RAG,RAG-CAG
+Latencia media (ms),"1,166","2,097","2,465"
+Latencia mediana (ms),"1,078","1,908","2,131"
+Desviación estándar (ms),324,898,915
+Rango intercuartílico (ms),246,775,"1,159"
+P95 de latencia (ms),"1,696","3,358","4,010"
+Latencia de recuperación (ms),0,444,257
+Latencia de generación (ms),"1,166","1,653","1,676"
+Recuperaciones ejecutadas (%),0.0%,100.0%,62.2%
+Tokens promedio por consulta,295,"1,086","3,910"
+Tokens de entrada (media),234,986,"3,803"
+Tokens de salida (media),61,100,107
+Entrada servida desde caché (%),0.0%,18.0%,88.2%
+Tokens totales del experimento,"39,821","146,570","527,874"
+Costo promedio por consulta (USD),$0.000072,$0.000194,$0.000383
+Costo total experimental (USD),$0.0097,$0.0263,$0.0517
+n (ejecuciones),135,135,135

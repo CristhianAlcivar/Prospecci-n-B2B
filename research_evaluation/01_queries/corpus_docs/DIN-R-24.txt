@@ -1,0 +1,29 @@
+# Registro SuperCías — INDUSTRIAL PESQUERA SANTA PRISCILA S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0991257721001
+
+FICHA DE REGISTRO MERCANTIL — INDUSTRIAL PESQUERA SANTA PRISCILA S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: INDUSTRIAL PESQUERA SANTA PRISCILA S.A.
+RUC: 0991257721001
+Tipo de compañía: ANÓNIMA
+Código CIIU: A0321.02
+Actividad económica principal: EXPLOTACIÓN DE CRIADEROS DE CAMARONES (CAMARONERAS), CRIADEROS DE LARVAS  DE CAMARÓN (LABORATORIOS DE LARVAS DE CAMARÓN).
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1973-11-09
+Número de empleados declarado: 17.315
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 1.648.896.993,00
+Ingresos totales: USD 1.648.969.062,00
+Activos: USD 1.970.163.275,00
+Patrimonio: USD 1.247.448.541,00
+Utilidad neta: USD 129.984.818,00
+Capital suscrito: USD 188.967.680,00
+Representante legal: ESTRADA ULLOA RAUL ALFONSO — cargo: GERENTE GENERAL
+Teléfono registrado: +59346005231
+
+Grupo en el corpus experimental: control fuera del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

@@ -1,0 +1,29 @@
+# Registro SuperCías — PLUS SERVICES S.A. CORPSERVIPLUS
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0992470259001
+
+FICHA DE REGISTRO MERCANTIL — PLUS SERVICES S.A. CORPSERVIPLUS
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: PLUS SERVICES S.A. CORPSERVIPLUS
+RUC: 0992470259001
+Tipo de compañía: ANÓNIMA
+Código CIIU: N8220.01
+Actividad económica principal: ACTIVIDADES DE CENTROS QUE ATIENDEN A LLAMADAS DE CLIENTES UTILIZANDO OPERADORES HUMANOS, SISTEMAS DE DISTRIBUCIÓN AUTOMÁTICA DE LLAMADAS, SISTEMAS INFORMATIZADOS DE TELEFONÍA, SISTEMAS INTERACTIVOS DE RESPUESTA DE VOZ O MÉTODOS SIMILARES PARA RECIBIR PEDIDOS, PROPORCIONAR INFORMACIÓN SOBRE PRODUCTOS, RESPONDER A SOLICITUDES DE ASISTENCIA DE LOS CLIENTES O ATENDER RECLAMACIONES (CALL - CENTER).
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 2006-08-07
+Número de empleados declarado: 1.133
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 19.262.271,57
+Ingresos totales: USD 19.262.271,57
+Activos: USD 7.736.198,85
+Patrimonio: USD 3.236.557,26
+Utilidad neta: USD 1.305.445,54
+Capital suscrito: USD 500,00
+Representante legal: JOSE LUIS RODRIGUEZ LIZALDE — cargo: PRESIDENTE
+Teléfono registrado: +59342598201
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

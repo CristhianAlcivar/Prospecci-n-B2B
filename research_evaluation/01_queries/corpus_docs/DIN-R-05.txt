@@ -1,0 +1,29 @@
+# Registro SuperCías — CONSORCIO ECUATORIANO DE TELECOMUNICACIONES S.A. CONECEL
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1791251237001
+
+FICHA DE REGISTRO MERCANTIL — CONSORCIO ECUATORIANO DE TELECOMUNICACIONES S.A. CONECEL
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: CONSORCIO ECUATORIANO DE TELECOMUNICACIONES S.A. CONECEL
+RUC: 1791251237001
+Tipo de compañía: ANÓNIMA
+Código CIIU: J6120.01
+Actividad económica principal: OPERACIÓN, MANTENIMIENTO O FACILITACIÓN DEL ACCESO A SERVICIOS DE TRANSMISIÓN DE VOZ, DATOS, TEXTO, SONIDO Y VÍDEO UTILIZANDO UNA INFRAESTRUCTURA DE TELECOMUNICACIONES INALÁMBRICAS. INCLUYE LAS ACTIVIDADES DE MANTENIMIENTO Y EXPLOTACIÓN DE REDES DE RADIO BÚSQUEDA Y DE TELEFONÍA MÓVIL Y OTRAS REDES DE TELECOMUNICACIONES INALÁMBRICAS.
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1993-06-30
+Número de empleados declarado: 3.302
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 1.030.666.288,95
+Ingresos totales: USD 1.030.666.288,95
+Activos: USD 1.405.416.908,72
+Patrimonio: USD 580.609.855,19
+Utilidad neta: USD 153.383.089,10
+Capital suscrito: USD 12.000.000,00
+Representante legal: CAMPOS GARCIA MARCO ANTONIO — cargo: APODERADO GENERAL
+Teléfono registrado: +59345004040
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

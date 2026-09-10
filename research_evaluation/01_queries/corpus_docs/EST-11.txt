@@ -1,0 +1,29 @@
+# Heurística de fit Genesys por sector del registro mercantil
+# doc_type=playbook clase=estable
+# fuente=backend/app/domain/services/genesys_fit.py → score_genesys_fit
+
+HEURÍSTICA DE FIT GENESYS A PARTIR DE DATOS DEL REGISTRO (SUPERCÍAS)
+
+Se estima la probabilidad (0-100) de que una empresa necesite un contact center, usando solo actividad CIIU, número de empleados y facturación. Es determinista y no requiere llamadas externas.
+
+Puntos base por sector detectado:
+   - BPO / Call center: base 60 puntos (sector de atención al cliente)
+   - Banca / Financiero: base 58 puntos (sector de atención al cliente)
+   - Seguros: base 55 puntos (sector de atención al cliente)
+   - Telecomunicaciones: base 55 puntos (sector de atención al cliente)
+   - Servicios públicos: base 48 puntos (sector de atención al cliente)
+   - Salud: base 45 puntos (sector de atención al cliente)
+   - Aerolíneas / Pasajeros: base 45 puntos (sector de atención al cliente)
+   - Retail / Comercio masivo: base 42 puntos (sector de atención al cliente)
+   - Servicios al cliente: base 36 puntos (sector de atención al cliente)
+   - Cualquier otro sector: base 12 puntos (no es sector de atención).
+
+Puntos adicionales por número de empleados: 1000 o más: +25; 500-999: +20; 200-499: +15; 50-199: +10; 10-49: +5; menos de 10: +2.
+
+Puntos adicionales por facturación anual: 50 millones USD o más: +15; 10-50 millones: +12; 5-10 millones: +8; 1-5 millones: +5; menos de 1 millón: +2.
+
+Si la empresa NO pertenece a un sector de atención al cliente, el tamaño y la facturación cuentan la mitad y la puntuación total se topa en 35 puntos: una minera grande no es comprador de CCaaS.
+
+Bandas resultantes: 'alto' si la puntuación es mayor o igual a 65; 'medio' si es mayor o igual a 40 y menor que 65; 'bajo' si es menor que 40.
+
+El código CIIU N8220 (centros de atención de llamadas) identifica a un call center de forma exacta y manda sobre el texto de la actividad.

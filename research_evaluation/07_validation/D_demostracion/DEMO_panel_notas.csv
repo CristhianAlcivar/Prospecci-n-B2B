@@ -1,0 +1,6 @@
+ORIGEN,id,nombre,titulo_academico,cargo,anios_experiencia,C1,C2,C3,C4,C5,C6,C7
+DEMOSTRACION,E1,Especialista de demostración 1,Magíster en Ciencia de Datos,Arquitecto de soluciones de inteligencia artificial,8,5,4,4,5,4,3,5
+DEMOSTRACION,E2,Especialista de demostración 2,Doctor en Ciencias de la Computación,Investigador principal en sistemas de información,12,4,3,4,5,4,3,4
+DEMOSTRACION,E3,Especialista de demostración 3,Magíster en Inteligencia Artificial Aplicada,Gerente de transformación digital,10,5,4,5,4,4,4,5
+DEMOSTRACION,E4,Especialista de demostración 4,Magíster en Big Data y Analítica,Jefe de arquitectura de datos,9,4,4,4,5,5,3,4
+DEMOSTRACION,E5,Especialista de demostración 5,Magíster en Ingeniería de Software,Líder técnico de plataformas conversacionales,7,5,4,4,4,4,4,5

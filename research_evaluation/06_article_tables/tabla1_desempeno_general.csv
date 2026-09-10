@@ -1,0 +1,6 @@
+Métrica,LLM,RAG,RAG-CAG
+Faithfulness (RAGAS),no definida,0.8508 ± 0.2397 (n=99),0.8194 ± 0.2962 (n=89)
+Answer Relevancy (RAGAS),0.0000 ± 0.0000 (n=135),0.5084 ± 0.4105 (n=102),0.5317 ± 0.3681 (n=90)
+Cobertura de citas,no definida,0.6593 ± 0.4757 (n=135),0.6667 ± 0.4732 (n=135)
+Citas válidas (proporción),no definida,1.0000 ± 0.0000 (n=89),1.0000 ± 0.0000 (n=90)
+Recall de fuentes esperadas,0.0000 ± 0.0000 (n=135),0.7926 ± 0.2975 (n=135),0.9333 ± 0.1593 (n=135)

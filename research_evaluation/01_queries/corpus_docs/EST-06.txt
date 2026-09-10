@@ -1,0 +1,24 @@
+# Reglas de calificación de una empresa (0-100)
+# doc_type=playbook clase=estable
+# fuente=backend/app/domain/services/company_qualification.py → QualificationConfig
+
+REGLAS DE CALIFICACIÓN DE EMPRESA
+
+La puntuación de calificación de una empresa se calcula de forma determinista sumando cuatro componentes, con tope en 100:
+
+1) Puntos base por tecnología CX detectada en su sitio web:
+   - Usa un CCaaS de la competencia (Five9, NICE, Talkdesk, ...): +55 puntos. Es el caso principal: oportunidad de desplazamiento.
+   - No se detecta ningún CCaaS (greenfield): +30 puntos.
+   - Ya usa Genesys (nuestro producto): +15 puntos. Es expansión, no venta nueva, por eso es la prioridad más baja.
+   - El sitio no fue accesible: +10 puntos.
+
+2) Contactos identificados: +4 puntos por contacto, con tope de 16 puntos.
+
+3) Decisores identificados: +6 puntos por decisor, con tope de 18 puntos.
+
+4) Ajuste por investigación con IA (fit_score de 0 a 100): mueve la puntuación ±10 puntos alrededor de un valor neutro de 50. La investigación refina la puntuación pero nunca la domina.
+
+Estados resultantes según la puntuación total:
+   - qualified (calificada): puntuación mayor o igual a 60.
+   - review (a revisar): puntuación mayor o igual a 35 y menor que 60.
+   - disqualified (descartada): puntuación menor que 35.

@@ -1,0 +1,29 @@
+# Registro SuperCías — PROCESADORA NACIONAL DE ALIMENTOS C.A. PRONACA
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1790319857001
+
+FICHA DE REGISTRO MERCANTIL — PROCESADORA NACIONAL DE ALIMENTOS C.A. PRONACA
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: PROCESADORA NACIONAL DE ALIMENTOS C.A. PRONACA
+RUC: 1790319857001
+Tipo de compañía: ANÓNIMA
+Código CIIU: C1010.11
+Actividad económica principal: EXPLOTACIÓN DE MATADEROS QUE REALIZAN ACTIVIDADES DE SACRIFICIO, FAENAMIENTO, PREPARACIÓN, PRODUCCIÓN Y EMPACADO DE CARNE FRESCA REFRIGERADA O CONGELADA EN CANALES O PIEZAS O PORCIONES INDIVIDUALES DE: BOVINO, PORCINO, OVINO, CAPRINO.
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 1977-05-18
+Número de empleados declarado: 7.445
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 1.133.424.282,57
+Ingresos totales: USD 1.140.583.802,85
+Activos: USD 825.022.581,12
+Patrimonio: USD 367.220.202,95
+Utilidad neta: USD 27.718.692,30
+Capital suscrito: USD 333.335.000,00
+Representante legal: BADER REHPANI GABRIEL ANGEL — cargo: GERENTE GENERAL
+Teléfono registrado: +59323976400
+
+Grupo en el corpus experimental: control fuera del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

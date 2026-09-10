@@ -1,0 +1,29 @@
+# Registro SuperCías — TIENDEC S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1792103568001
+
+FICHA DE REGISTRO MERCANTIL — TIENDEC S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: TIENDEC S.A.
+RUC: 1792103568001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4771.11
+Actividad económica principal: VENTA AL POR MENOR DE PRENDAS DE VESTIR Y PELETERÍA EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 2007-09-12
+Número de empleados declarado: 1.739
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 94.434.148,09
+Ingresos totales: USD 98.048.158,60
+Activos: USD 101.176.686,70
+Patrimonio: USD 25.787.647,63
+Utilidad neta: USD 3.465.075,03
+Capital suscrito: USD 3.000.000,00
+Representante legal: SILKOTEX S.A. — cargo: GERENTE
+Teléfono registrado: +59322805209
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

@@ -1,0 +1,29 @@
+# Cuenta investigada — Xkale
+# doc_type=company clase=dinamico
+# fuente=target_companies · xkale.com
+
+FICHA DE CUENTA INVESTIGADA — Xkale
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Xkale
+Dominio: xkale.com
+Industria: Ciberseguridad
+Tamaño declarado: null
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: Xkale se especializa en crear experiencias que impactan a clientes y empleados, enfocándose en la ciberseguridad. Su objetivo es minimizar riesgos digitales mediante innovación y tecnología, sirviendo a empresas que buscan mejorar su experiencia del cliente.
+Razón de encaje con el ICP: Xkale no tiene un enfoque directo en contact centers, aunque su interés en la experiencia del cliente puede ser relevante. Sin embargo, no se detectó CCaaS, lo que sugiere un prospecto frío.
+Puntuación de encaje (fit_score) asignada: 40 sobre 100
+Enfoque de acercamiento sugerido: Se podría abordar la conversación desde la perspectiva de cómo mejorar la experiencia del cliente en el ámbito de la ciberseguridad, destacando la importancia de la prospección cualificada en este sector.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 38 sobre 100
+Estado: review
+
+CONTACTOS IDENTIFICADOS
+- Xkale — Contacto general (web)

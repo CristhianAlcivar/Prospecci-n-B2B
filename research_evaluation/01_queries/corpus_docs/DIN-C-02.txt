@@ -1,0 +1,28 @@
+# Cuenta investigada — PRODUCTOS METALURGICOS SA (PROMESA)
+# doc_type=company clase=dinamico
+# fuente=target_companies · promesa.com.ec
+
+FICHA DE CUENTA INVESTIGADA — PRODUCTOS METALURGICOS SA (PROMESA)
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: PRODUCTOS METALURGICOS SA (PROMESA)
+Dominio: promesa.com.ec
+Industria: VENTA AL POR MAYOR DE ARTÍCULOS DE FERRETERÍAS Y CERRADURAS: MARTILLOS, SIERRAS, DESTORNILLADORES, Y OTRAS HERRAMIENTAS 
+Empleados: 390
+Fecha de la investigación: 2026-07-16
+
+Qué hace la empresa: Productos Metalúrgicos S.A. (Promesa) es una empresa ecuatoriana que se dedica al comercio mayorista de madera y otros materiales de construcción. Su enfoque está en servir a empresas del sector de la construcción y comercio en Ecuador.
+Razón de encaje con el ICP: Promesa utiliza Zendesk, lo que indica que tienen un enfoque en atención al cliente y gestión de relaciones, alineándose con la necesidad de mejorar su prospección y ventas.
+Puntuación de encaje (fit_score) asignada: 80 sobre 100
+Enfoque de acercamiento sugerido: Se recomienda un contacto que resalte cómo la plataforma de prospección B2B puede optimizar su gestión de leads y mejorar la conversión de ventas.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: competitor
+Veredicto: PROSPECTO CALIENTE — usa competidor: Zendesk
+Tecnologías detectadas en el sitio: Zendesk
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 0 sobre 100
+Estado: review
+Resumen de señales: No se han detectado señales de intención de compra en este momento.
+Puntuación de señales: 0

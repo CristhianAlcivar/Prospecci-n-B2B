@@ -1,0 +1,29 @@
+# Registro SuperCías — HOSPITAL-METROPOLITANO S.A.S.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1793178138001
+
+FICHA DE REGISTRO MERCANTIL — HOSPITAL-METROPOLITANO S.A.S.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: HOSPITAL-METROPOLITANO S.A.S.
+RUC: 1793178138001
+Tipo de compañía: SOCIEDAD POR ACCIONES SIMPLIFICADA
+Código CIIU: Q8610.03
+Actividad económica principal: ACTIVIDADES A CORTO Y A LARGO PLAZO DE LOS HOSPITALES ESPECIALIZADOS, ES DECIR, ACTIVIDADES MÉDICAS, DE DIAGNÓSTICO Y DE TRATAMIENTO (HOSPITALES PARA ENFERMOS MENTALES, CENTROS DE REHABILITACIÓN, HOSPITALES PARA ENFERMEDADES INFECCIOSAS, DE MATERNIDAD, SANATORIOS ESPECIALIZADOS, ETCÉTERA).
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 2021-08-24
+Número de empleados declarado: 1.010
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 86.046.777,00
+Ingresos totales: USD 86.046.777,00
+Activos: USD 76.303.897,00
+Patrimonio: USD 34.123.403,00
+Utilidad neta: USD 4.466.650,00
+Capital suscrito: USD 25.000.001,00
+Representante legal: CONTRERAS CEVALLOS FRANCISCO JAVIER — cargo: GERENTE GENERAL
+Teléfono registrado: +59323998000
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

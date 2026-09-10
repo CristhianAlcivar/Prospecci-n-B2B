@@ -1,0 +1,26 @@
+# Cuenta investigada — THE TESALIA SPRINGS COMPANY S.A.
+# doc_type=company clase=dinamico
+# fuente=target_companies · THE TESALIA SPRINGS COMPANY S.A.
+
+FICHA DE CUENTA INVESTIGADA — THE TESALIA SPRINGS COMPANY S.A.
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: THE TESALIA SPRINGS COMPANY S.A.
+Industria: PRODUCCIÓN DE AGUAS MINERALES NATURALES Y OTRAS AGUAS EMBOTELLADAS.
+Empleados: 2.010
+Fecha de la investigación: 2026-06-16
+
+Qué hace la empresa: THE TESALIA SPRINGS COMPANY S.A. se dedica a la producción y comercialización de agua mineral natural. Su enfoque está en ofrecer productos de alta calidad a consumidores y empresas en Ecuador.
+Razón de encaje con el ICP: La empresa opera en la industria de bebidas y no se relaciona directamente con el sector B2B de prospección y ventas, aunque podría tener un interés indirecto en mejorar sus procesos comerciales.
+Puntuación de encaje (fit_score) asignada: 40 sobre 100
+Enfoque de acercamiento sugerido: Considerar un enfoque en la mejora de la prospección y generación de leads para su equipo de ventas, resaltando cómo la plataforma puede ayudar a identificar oportunidades en el mercado.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: unknown
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 0 sobre 100
+Estado: review
+Resumen de señales: No se han detectado señales de intención de compra en CX/contact center para THE TESALIA SPRINGS COMPANY S.A.
+Puntuación de señales: 0

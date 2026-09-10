@@ -1,0 +1,79 @@
+# ===========================================================================
+# CAG — Cached/static commercial context (Seteinfo · Genesys Cloud).
+#
+# Se inyecta VERBATIM en cada llamada al LLM, así que aquí va solo lo que es
+# cierto para TODAS las cuentas y cabe en unas pocas líneas: a quién vendemos,
+# cómo sonamos, qué no debemos hacer nunca.
+#
+# Lo que NO va aquí: casos de éxito, cifras, precios, fichas de producto y
+# manejo de objeciones. Eso es largo y específico por cuenta → va a la BASE DE
+# CONOCIMIENTO (Conocimiento → Subir documento), donde el RAG recupera solo el
+# fragmento que aplica y el brief puede citar la fuente. Una cifra escrita aquí
+# viaja a todos los prompts sin respaldo trazable.
+#
+# Se recarga solo al guardar el archivo (no hace falta reiniciar el contenedor).
+# ===========================================================================
+
+brand_tone: >
+  Consultivo, cercano y directo. Español neutro de Ecuador. Se abre
+  conversación con una hipótesis de negocio, no con un pitch de producto.
+  Sin tecnicismos vacíos, sin promesas de resultados, sin urgencia fabricada.
+
+icp: >
+  Empresas en Ecuador de 50 empleados o más (idealmente 200+) con operación
+  real de atención al cliente: banca, cooperativas y financieras, seguros,
+  retail, salud, educación, logística y telecomunicaciones, además de call
+  centers, BPO y operaciones de cobranza. El interlocutor es quien responde
+  por la experiencia del cliente o por la operación de contacto: gerencia de
+  Servicio al Cliente, CX, Operaciones, Contact Center, Transformación Digital
+  o Tecnología.
+
+icp_keywords:
+  - experiencia del cliente
+  - customer experience
+  - contact center
+  - call center
+  - centros de llamadas
+  - atención al cliente
+  - servicio al cliente
+  - omnicanal
+  - cobranza
+  - bpo
+  - transformación digital
+  - operaciones
+
+offer: >
+  Implementación y acompañamiento de Genesys Cloud: unifica voz, WhatsApp, web
+  y canales digitales en una sola plataforma de contacto, con automatización,
+  IA conversacional, gestión del recurso humano (WEM) y analítica de servicio.
+
+differentiators:
+  - Plataforma única para voz y canales digitales, en lugar de herramientas separadas por canal.
+  - Analítica e IA sobre todas las interacciones, no solo sobre la telefonía.
+  - Implementación local en Ecuador, con acompañamiento en español.
+
+# Cuándo decir que NO encaja. Sin esto, un modelo al que se le pide encontrar
+# un dolor siempre encuentra uno — incluso en cuentas que deberíamos soltar.
+disqualifiers:
+  - Operación de atención muy pequeña (pocos agentes) o sin canal de contacto propio.
+  - Empresa disuelta, en liquidación o sin actividad reciente en el registro.
+  - Sin interlocutor identificable en CX, Operaciones, Servicio al Cliente o TI.
+
+constraints:
+  - No hacer spam ni envíos masivos.
+  - Todo mensaje es una SUGERENCIA; un humano lo aprueba antes de enviar.
+  - No prometer resultados garantizados ni inventar datos de la cuenta.
+  - No citar cifras, casos de éxito ni nombres de clientes que no vengan de la base de conocimiento.
+  - Las hipótesis se formulan como probabilidades ("es probable que…"), nunca como hechos verificados.
+  - Respetar la privacidad y usar solo datos públicos o consentidos.
+  - WhatsApp es experimental y opt-in, con sesión/QR propios del usuario.
+
+languages:
+  - es
+
+# Overrides for the domain LeadScoringPolicy weights (see scoring_policy.py).
+scoring_rules:
+  relevant_yes: 30
+  sentiment_positive: 20
+  engagement_comment: 15
+  email_bonus: 5

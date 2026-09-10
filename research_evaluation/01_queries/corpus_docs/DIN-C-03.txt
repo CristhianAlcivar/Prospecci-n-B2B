@@ -1,0 +1,28 @@
+# Cuenta investigada — HALCONSATGPS
+# doc_type=company clase=dinamico
+# fuente=target_companies · halconsat.com
+
+FICHA DE CUENTA INVESTIGADA — HALCONSATGPS
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: HALCONSATGPS
+Dominio: halconsat.com
+Industria: SUMINISTRO DE APLICACIONES ESPECIALIZADAS DE TELECOMUNICACIONES, COMO DETECCIÓN POR SATÉLITE, TELEMETRÍA DE COMUNICACION
+Empleados: 1
+Fecha de la investigación: 2026-07-16
+
+Qué hace la empresa: HALCONSATGPS ofrece servicios de rastreo satelital y logística, utilizando tecnología de inteligencia artificial para proteger vehículos y optimizar modelos de negocio. Su enfoque está en brindar un servicio de alta calidad a empresas en Ecuador y Colombia.
+Razón de encaje con el ICP: La empresa se enfoca en tecnología y servicios que pueden ser de interés para responsables de ventas y marketing B2B, aunque no se detectó CCaaS.
+Puntuación de encaje (fit_score) asignada: 60 sobre 100
+Enfoque de acercamiento sugerido: Contactar a HALCONSATGPS resaltando cómo la plataforma de prospección B2B puede ayudarles a optimizar su proceso de ventas y generar leads cualificados.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 0 sobre 100
+Estado: review
+Resumen de señales: No se detectan señales de intención de compra en soluciones de CX/contact center en este momento.
+Puntuación de señales: 0

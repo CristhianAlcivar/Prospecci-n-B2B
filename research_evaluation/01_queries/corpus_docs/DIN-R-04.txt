@@ -1,0 +1,29 @@
+# Registro SuperCías — FARMACIAS Y COMISARIATOS DE MEDICINAS SA FARCOMED
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1790710319001
+
+FICHA DE REGISTRO MERCANTIL — FARMACIAS Y COMISARIATOS DE MEDICINAS SA FARCOMED
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: FARMACIAS Y COMISARIATOS DE MEDICINAS SA FARCOMED
+RUC: 1790710319001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4772.01
+Actividad económica principal: VENTA AL POR MENOR DE PRODUCTOS FARMACÉUTICOS EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: PICHINCHA
+Ciudad: SANGOLQUÍ
+Estado legal: ACTIVA
+Fecha de constitución: 1985-08-14
+Número de empleados declarado: 4.489
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 556.531.974,00
+Ingresos totales: USD 566.765.824,00
+Activos: USD 423.140.891,00
+Patrimonio: USD 34.274.713,00
+Utilidad neta: USD 2.463.030,00
+Capital suscrito: USD 39.949.560,00
+Representante legal: MARTINEZ CASTAÑON ARTURO ALEJANDRO — cargo: DIRECTOR GENERAL
+Teléfono registrado: +59323829800
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

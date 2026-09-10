@@ -1,0 +1,12 @@
+# Señales de NO encaje (descalificadores)
+# doc_type=playbook clase=estable
+# fuente=backend/app/config/commercial_context.yaml → disqualifiers
+
+CUÁNDO DECIR QUE UNA EMPRESA NO ENCAJA
+
+Una cuenta se descarta (o se marca como no prioritaria) cuando presenta cualquiera de estas señales:
+- Operación de atención muy pequeña (pocos agentes) o sin canal de contacto propio.
+- Empresa disuelta, en liquidación o sin actividad reciente en el registro.
+- Sin interlocutor identificable en CX, Operaciones, Servicio al Cliente o TI.
+
+Regla de uso: si se cumple un descalificador, NO se debe forzar el encaje ni construir una hipótesis de dolor artificial. Un modelo al que se le pide encontrar un dolor siempre encuentra uno, incluso en cuentas que deberíamos soltar.

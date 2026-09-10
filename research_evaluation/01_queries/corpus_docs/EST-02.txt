@@ -1,0 +1,14 @@
+# Oferta: Genesys Cloud y diferenciadores
+# doc_type=offer clase=estable
+# fuente=backend/app/config/commercial_context.yaml → offer, differentiators
+
+OFERTA COMERCIAL DE SETEINFO
+
+Implementación y acompañamiento de Genesys Cloud: unifica voz, WhatsApp, web y canales digitales en una sola plataforma de contacto, con automatización, IA conversacional, gestión del recurso humano (WEM) y analítica de servicio.
+
+Diferenciadores frente a la alternativa:
+- Plataforma única para voz y canales digitales, en lugar de herramientas separadas por canal.
+- Analítica e IA sobre todas las interacciones, no solo sobre la telefonía.
+- Implementación local en Ecuador, con acompañamiento en español.
+
+La solución que Seteinfo ofrece a una empresa con necesidad de atención al cliente multicanal es la implementación y acompañamiento de Genesys Cloud. No se ofrecen otros productos.

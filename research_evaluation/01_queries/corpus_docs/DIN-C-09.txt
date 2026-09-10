@@ -1,0 +1,29 @@
+# Cuenta investigada — Guiatic
+# doc_type=company clase=dinamico
+# fuente=target_companies · guiatic.com
+
+FICHA DE CUENTA INVESTIGADA — Guiatic
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Guiatic
+Dominio: guiatic.com
+Industria: Tecnología de la Información y Comunicaciones
+Tamaño declarado: null
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: Guiatic es una plataforma que conecta a compradores con proveedores de tecnología en Colombia y Latinoamérica, ofreciendo información detallada sobre soluciones de software, hardware y servicios tecnológicos. Su enfoque está en facilitar la búsqueda de soluciones tecnológicas para empresas de diversos tamaños.
+Razón de encaje con el ICP: No se detectó CCaaS en la empresa, lo que indica que no están directamente relacionados con contact centers. Además, su enfoque es más amplio en tecnología en general.
+Puntuación de encaje (fit_score) asignada: 30 sobre 100
+Enfoque de acercamiento sugerido: Se podría abordar a Guiatic destacando la importancia de la prospección B2B para conectar con proveedores de tecnología, enfatizando cómo la plataforma puede ayudar a mejorar su oferta de servicios.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 36 sobre 100
+Estado: review
+
+CONTACTOS IDENTIFICADOS
+- Guiatic — Contacto general (web)

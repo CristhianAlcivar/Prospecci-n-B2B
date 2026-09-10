@@ -1,0 +1,31 @@
+# Cuenta investigada — Crossborderbpo
+# doc_type=company clase=dinamico
+# fuente=target_companies · crossborderbpo.com
+
+FICHA DE CUENTA INVESTIGADA — Crossborderbpo
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Crossborderbpo
+Dominio: crossborderbpo.com
+Industria: BPO / Contact Center
+Empleados: 28
+Fecha de la investigación: 2026-06-13
+
+Qué hace la empresa: Crossborderbpo es un proveedor de servicios de call center y BPO en Ecuador, especializado en ofrecer soporte bilingüe a clientes de EE. UU. Su enfoque incluye la colaboración con universidades para emplear estudiantes bilingües y proporcionar servicios de alta calidad a precios competitivos.
+Razón de encaje con el ICP: La empresa se dedica a servicios de call center en Ecuador, lo que se alinea con el filtro de interés del usuario. Además, su enfoque en el mercado B2B es relevante para el ICP.
+Puntuación de encaje (fit_score) asignada: 80 sobre 100
+Enfoque de acercamiento sugerido: Se recomienda un contacto que resalte la capacidad de generar leads cualificados y la importancia de la prospección basada en señales sociales, lo que puede ser valioso para su crecimiento.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 45 sobre 100
+Estado: review
+Resumen de señales: No se han detectado señales de intención de compra en este momento.
+Puntuación de señales: 0
+
+CONTACTOS IDENTIFICADOS
+- Crossborderbpo — Contacto general (web)

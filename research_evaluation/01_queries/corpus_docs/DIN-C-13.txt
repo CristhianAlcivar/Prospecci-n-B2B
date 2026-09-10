@@ -1,0 +1,28 @@
+# Cuenta investigada — Aeec
+# doc_type=company clase=dinamico
+# fuente=target_companies · aeec.ec
+
+FICHA DE CUENTA INVESTIGADA — Aeec
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Aeec
+Dominio: aeec.ec
+Industria: Asociaciones profesionales
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: AEEC es una asociación sin fines de lucro que promueve las mejores prácticas en la Experiencia del Cliente en Ecuador, reuniendo a empresas y profesionales interesados en la gestión óptima de CX.
+Razón de encaje con el ICP: AEEC se enfoca en la experiencia del cliente, pero no se detectó CCaaS y su enfoque es más hacia la comunidad que hacia la implementación de soluciones tecnológicas específicas.
+Puntuación de encaje (fit_score) asignada: 30 sobre 100
+Enfoque de acercamiento sugerido: Se podría abordar la asociación destacando la importancia de la prospección en la mejora de la experiencia del cliente y cómo la plataforma puede ayudar a sus miembros a generar leads cualificados.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 36 sobre 100
+Estado: review
+
+CONTACTOS IDENTIFICADOS
+- Aeec — Contacto general (web)

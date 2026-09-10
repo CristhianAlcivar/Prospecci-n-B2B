@@ -1,0 +1,29 @@
+# Registro SuperCías — FARMACIAS CUXIBAMBA FARMACUX CIA. LTDA.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1191751422001
+
+FICHA DE REGISTRO MERCANTIL — FARMACIAS CUXIBAMBA FARMACUX CIA. LTDA.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: FARMACIAS CUXIBAMBA FARMACUX CIA. LTDA.
+RUC: 1191751422001
+Tipo de compañía: RESPONSABILIDAD LIMITADA
+Código CIIU: G4772.02
+Actividad económica principal: VENTA AL POR MENOR DE PRODUCTOS NATURISTAS EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: LOJA
+Ciudad: LOJA
+Estado legal: ACTIVA
+Fecha de constitución: 2014-01-03
+Número de empleados declarado: 1.204
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 79.847.483,65
+Ingresos totales: USD 79.928.736,79
+Activos: USD 25.636.778,48
+Patrimonio: USD 6.841.216,23
+Utilidad neta: USD 1.489.217,28
+Capital suscrito: USD 571,93
+Representante legal: PALACIOS SOTO EDWIN YOVANNI — cargo: GERENTE GENERAL
+Teléfono registrado: +59372584999
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

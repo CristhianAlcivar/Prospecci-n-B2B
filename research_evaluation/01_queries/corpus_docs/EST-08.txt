@@ -1,0 +1,16 @@
+# Modelo de puntuación de un lead (persona)
+# doc_type=playbook clase=estable
+# fuente=backend/app/domain/services/scoring_policy.py + scoring_rules del CAG
+
+MODELO DE PUNTUACIÓN DE UN LEAD (PERSONA)
+
+La puntuación de una persona se calcula sumando señales independientes:
+   - Marcado como relevante: +30. Relevancia desconocida: +10. No relevante: 0.
+   - Sentimiento positivo: +20; neutro: +8; negativo: -5; desconocido: +5.
+   - Interacción por comentario: +15; por repost: +12; por reacción o like: +6.
+   - Correo electrónico disponible: +5.
+   - Completitud del enriquecimiento: hasta +10 (proporcional).
+   - Relevancia temática: hasta +10 (proporcional).
+   - Antigüedad/seniority del cargo: c-level: +25; founder: +25; owner: +22; vp: +22; director: +18; head: +16; manager: +12; lead: +10; cualquier otro cargo: +5.
+
+Los pesos de relevancia, sentimiento, comentario y correo se pueden sobrescribir desde el contexto comercial estático (CAG).

@@ -1,0 +1,28 @@
+# Cuenta investigada — CORPSERVIPLUS
+# doc_type=company clase=dinamico
+# fuente=target_companies · plusservices.ec
+
+FICHA DE CUENTA INVESTIGADA — CORPSERVIPLUS
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: CORPSERVIPLUS
+Dominio: plusservices.ec
+Industria: ACTIVIDADES DE CENTROS QUE ATIENDEN A LLAMADAS DE CLIENTES UTILIZANDO OPERADORES HUMANOS, SISTEMAS DE DISTRIBUCIÓN AUTOM
+Empleados: 1.100
+Fecha de la investigación: 2026-08-09
+
+Qué hace la empresa: CORPSERVIPLUS es una empresa ecuatoriana especializada en servicios de atención al cliente, incluyendo telemercadeo y cobranzas. Su enfoque está en ofrecer soluciones personalizadas para mejorar la experiencia del cliente en diversas industrias.
+Razón de encaje con el ICP: La empresa tiene una operación de atención al cliente y se alinea con el ICP, aunque no se detectó CCaaS en su oferta actual.
+Puntuación de encaje (fit_score) asignada: 70 sobre 100
+Enfoque de acercamiento sugerido: Se sugiere un contacto consultivo, explorando cómo la implementación de Genesys Cloud podría optimizar sus operaciones de atención al cliente.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 0 sobre 100
+Estado: review
+Resumen de señales: No se han detectado señales de intención de compra en la empresa CORPSERVIPLUS.
+Puntuación de señales: 0

@@ -1,0 +1,62 @@
+# Full stack: Postgres + pgvector, FastAPI backend, Angular (nginx) frontend.
+# Host ports chosen to avoid clashes with other local projects.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: prospeccion
+      POSTGRES_PASSWORD: prospeccion
+      POSTGRES_DB: prospeccion
+    ports:
+      - "5544:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prospeccion -d prospeccion"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    environment:
+      ENVIRONMENT: docker
+      DATABASE_URL: postgresql+psycopg://prospeccion:prospeccion@postgres:5432/prospeccion
+      VECTOR_STORE: auto
+      CORS_ORIGINS: http://localhost:4300
+      SEED_DEMO: ${SEED_DEMO:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-384}
+      CRAWLER_PROVIDER: ${CRAWLER_PROVIDER:-mock}
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      APOLLO_API_KEY: ${APOLLO_API_KEY:-}
+      SEARCH_API_PROVIDER: ${SEARCH_API_PROVIDER:-serper}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      COMPANY_RESEARCH_ENABLED: ${COMPANY_RESEARCH_ENABLED:-true}
+      COMPANY_RESEARCH_MAX: ${COMPANY_RESEARCH_MAX:-20}
+      COMPANY_RESEARCH_DEEP: ${COMPANY_RESEARCH_DEEP:-true}
+      COMPANY_RESEARCH_MAX_PAGES: ${COMPANY_RESEARCH_MAX_PAGES:-5}
+      JWT_SECRET: ${JWT_SECRET:-dev-insecure-jwt-secret-change-me}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-480}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@seteinfo.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-changeme123}
+      SEED_WORKSPACE_NAME: ${SEED_WORKSPACE_NAME:-Seteinfo}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4300:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

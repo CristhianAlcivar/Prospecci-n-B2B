@@ -1,0 +1,28 @@
+# Registro SuperCías — TELCONET S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0991327371001
+
+FICHA DE REGISTRO MERCANTIL — TELCONET S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: TELCONET S.A.
+RUC: 0991327371001
+Tipo de compañía: ANÓNIMA
+Código CIIU: J6110.01
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1995-09-14
+Número de empleados declarado: 5.382
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 317.568.865,89
+Ingresos totales: USD 320.134.820,21
+Activos: USD 715.798.080,76
+Patrimonio: USD 207.353.580,91
+Utilidad neta: USD 7.797.659,31
+Capital suscrito: USD 189.770.652,00
+Representante legal: KROCHIN LAPENTTY IGOR — cargo: PRESIDENTE EJECUTIVO
+Teléfono registrado: +59342680555
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

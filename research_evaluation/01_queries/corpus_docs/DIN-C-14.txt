@@ -1,0 +1,26 @@
+# Cuenta investigada — Callcenterecuador
+# doc_type=company clase=dinamico
+# fuente=target_companies · callcenterecuador.com
+
+FICHA DE CUENTA INVESTIGADA — Callcenterecuador
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: Callcenterecuador
+Dominio: callcenterecuador.com
+Industria: Contact Center
+Tamaño declarado: 51-200 empleados
+Fecha de la investigación: 2026-06-10
+
+Qué hace la empresa: Callcenterecuador ofrece soluciones de contact center y outsourcing, enfocándose en mejorar la experiencia del cliente a través de una plataforma de omnicanalidad. Sirve a empresas que buscan optimizar sus procesos de atención al cliente y ventas.
+Razón de encaje con el ICP: La empresa se centra en la experiencia del cliente y la omnicanalidad, lo que se alinea con el interés en customer experience. Además, su enfoque en soluciones de contact center es relevante para el filtro de interés.
+Puntuación de encaje (fit_score) asignada: 75 sobre 100
+Enfoque de acercamiento sugerido: Se sugiere destacar cómo la plataforma de prospección B2B puede ayudar a Callcenterecuador a generar leads cualificados y mejorar su estrategia de ventas.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 35 sobre 100
+Estado: review

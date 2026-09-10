@@ -1,0 +1,15 @@
+Categoría de error,Método,LLM,RAG,RAG-CAG
+abstencion incorrecta,determinista,0 (0.0%),41 (30.4%),40 (29.6%)
+contexto insuficiente,juez LLM,0 (0.0%),29 (21.5%),16 (11.8%)
+recomendacion sin evidencia,juez LLM,0 (0.0%),17 (12.6%),8 (5.9%)
+alucinacion,juez LLM,0 (0.0%),8 (5.9%),2 (1.5%)
+recuperacion incorrecta,determinista,0 (0.0%),6 (4.4%),0 (0.0%)
+informacion desactualizada,juez LLM,0 (0.0%),0 (0.0%),4 (3.0%)
+fuente no confiable,juez LLM,0 (0.0%),1 (0.7%),0 (0.0%)
+mezcla entidades,juez LLM,0 (0.0%),1 (0.7%),0 (0.0%)
+cita incorrecta,determinista,0 (0.0%),0 (0.0%),0 (0.0%)
+error orquestador,determinista,0 (0.0%),0 (0.0%),0 (0.0%)
+error tool,determinista,0 (0.0%),0 (0.0%),0 (0.0%)
+timeout,determinista,0 (0.0%),0 (0.0%),0 (0.0%)
+TOTAL con algun fallo,agregado,0 (0.0%),64 (47.4%),50 (37.0%)
+n (ejecuciones),,135,135,135

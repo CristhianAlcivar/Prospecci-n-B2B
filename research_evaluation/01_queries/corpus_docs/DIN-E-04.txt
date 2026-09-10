@@ -1,0 +1,31 @@
+# Evidencia web — Incontact
+# doc_type=other clase=dinamico
+# fuente=target_companies.research_evidence · incontact.com.ec
+
+EVIDENCIA WEB RECOLECTADA — Incontact
+Fuente: páginas públicas leídas por el prototipo durante la investigación de la cuenta. Cada fragmento conserva su URL de origen.
+
+[1] Incontact - Ecuador
+    URL: https://incontact.com.ec
+    Origen: site
+    Extracto: Inicio Quiénes Somos Nuestros Clientes Servicios Incontact Lab Incontact Market Incontact Media Noticias Contacto info@incontact.com.ec 0999003929 / 022466675 Incontact-ecuador o @incontact.com.ec INCONTACT BUSSINESS CENTER Incontact ofrece
+
+[2] Quiénes Somos
+    URL: https://incontact.com.ec/index.php/quienes-somos
+    Origen: site
+    Extracto: Inicio Quiénes Somos Nuestros Clientes Servicios Incontact Lab Incontact Market Incontact Media Noticias Contacto info@incontact.com.ec 0999003929 / 022466675 Incontact-ecuador o @incontact.com.ec Quiénes Somos Nuestra Empresa Incontact, of
+
+[3] Servicios
+    URL: https://incontact.com.ec/index.php/servicios
+    Origen: site
+    Extracto: Inicio Quiénes Somos Nuestros Clientes Servicios Incontact Lab Incontact Market Incontact Media Noticias Contacto info@incontact.com.ec 0999003929 / 022466675 Incontact-ecuador o @incontact.com.ec Servicios Lo que ofrecemos Incontact, ofrec
+
+[4] Incontact Lab
+    URL: https://incontact.com.ec/index.php/servicios/incontact-lab
+    Origen: site
+    Extracto: Inicio Quiénes Somos Nuestros Clientes Servicios Incontact Lab Incontact Market Incontact Media Noticias Contacto info@incontact.com.ec 0999003929 / 022466675 Incontact-ecuador o @incontact.com.ec Incontact Lab Capacitación y Entrenamiento:
+
+[5] Incontact Market
+    URL: https://incontact.com.ec/index.php/servicios/contact-center
+    Origen: site
+    Extracto: Inicio Quiénes Somos Nuestros Clientes Servicios Incontact Lab Incontact Market Incontact Media Noticias Contacto info@incontact.com.ec 0999003929 / 022466675 Incontact-ecuador o @incontact.com.ec Incontact Market Contact Center: Permite re

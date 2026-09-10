@@ -1,0 +1,60 @@
+doc_id,document_id_db,title,doc_type,knowledge_class,source,chars,chunks,corpus_version
+EST-01,5f24314f4f4a46ea87207a2657c9ada9,Perfil de Cliente Ideal (ICP),playbook,estable,"backend/app/config/commercial_context.yaml → icp, icp_keywords",1327,3,corpus-v1-2026-08-11
+EST-02,57a8a894b84443d99860a7cbcb7ea8c9,Oferta: Genesys Cloud y diferenciadores,offer,estable,"backend/app/config/commercial_context.yaml → offer, differentiators",720,2,corpus-v1-2026-08-11
+EST-03,4b475d69075f4aff8073fc4283444119,Señales de NO encaje (descalificadores),playbook,estable,backend/app/config/commercial_context.yaml → disqualifiers,614,1,corpus-v1-2026-08-11
+EST-04,4c4ad8319dea4a0ea5427bb9fee162c2,"Políticas de uso de datos, contacto y generación de mensajes",playbook,estable,backend/app/config/commercial_context.yaml → constraints,717,2,corpus-v1-2026-08-11
+EST-05,72989f9a670c411f8aee852c2560bd4b,Tono de marca y estilo de comunicación,playbook,estable,"backend/app/config/commercial_context.yaml → brand_tone, languages",406,1,corpus-v1-2026-08-11
+EST-06,55f6cbf7ac4f411d9006f62e4ba1dbec,Reglas de calificación de una empresa (0-100),playbook,estable,backend/app/domain/services/company_qualification.py → QualificationConfig,1141,2,corpus-v1-2026-08-11
+EST-07,58389ad3c0c24699940b121bb6af1cfd,Modelo de puntuación de cuenta y bandas A+/A/B/C,playbook,estable,backend/app/domain/services/account_scoring.py → AccountScoringConfig,1356,3,corpus-v1-2026-08-11
+EST-08,d6d2daa05d4645dfb366fddbda7c9477,Modelo de puntuación de un lead (persona),playbook,estable,backend/app/domain/services/scoring_policy.py + scoring_rules del CAG,794,2,corpus-v1-2026-08-11
+EST-09,b7bd726f1a834779a1f1bb23ebcb4325,Criterios para identificar a un decisor,playbook,estable,backend/app/domain/services/company_qualification.py → is_decision_maker,484,1,corpus-v1-2026-08-11
+EST-10,7ecff486865241d2b37cac55b66417c0,Detección de tecnología CX: producto objetivo vs. competencia,playbook,estable,backend/app/infrastructure/tech_detection/signatures.py → SIGNATURES,855,2,corpus-v1-2026-08-11
+EST-11,cde852ccf42c4118bcaae46796d2c35e,Heurística de fit Genesys por sector del registro mercantil,playbook,estable,backend/app/domain/services/genesys_fit.py → score_genesys_fit,1766,3,corpus-v1-2026-08-11
+EST-12,1baaf2f4a5da4d9780dc8b9f38e260b4,Guion de apertura consultiva y preguntas de discovery,playbook,estable,backend/app/application/agents/consultive_agent.py → estructura y plantilla,1007,2,corpus-v1-2026-08-11
+DIN-C-01,d9961b32882f4b74aaa46feef9b0ac14,Cuenta investigada — CORPSERVIPLUS,company,dinamico,target_companies · plusservices.ec,1468,3,corpus-v1-2026-08-11
+DIN-C-02,2435b32f5edd4627a226ddc6a3d72d45,Cuenta investigada — PRODUCTOS METALURGICOS SA (PROMESA),company,dinamico,target_companies · promesa.com.ec,1543,3,corpus-v1-2026-08-11
+DIN-C-03,e25fcd74c2294db7b823a7a7bbe31bf9,Cuenta investigada — HALCONSATGPS,company,dinamico,target_companies · halconsat.com,1520,3,corpus-v1-2026-08-11
+DIN-C-04,2d114a7d54bb4333b620b316f7921126,Cuenta investigada — Incontact,company,dinamico,target_companies · incontact.com.ec,1641,3,corpus-v1-2026-08-11
+DIN-C-05,e7e46548a84b4a6e9866d0a2e1b6fe51,Cuenta investigada — GOFORCUSTOMER,company,dinamico,target_companies · gxc.com.ec,1689,3,corpus-v1-2026-08-11
+DIN-C-06,ce67179b25ea48eaa7eca19d477d4560,Cuenta investigada — THE TESALIA SPRINGS COMPANY S.A.,company,dinamico,target_companies · THE TESALIA SPRINGS COMPANY S.A.,1465,3,corpus-v1-2026-08-11
+DIN-C-07,bde2df07305d4738b2aeb0f832cb35c5,Cuenta investigada — CORPORACION FAVORITA C.A.,company,dinamico,target_companies · corporacionfavorita.com,1692,3,corpus-v1-2026-08-11
+DIN-C-08,d1c2efd03cec413bab6251398286a0e2,Cuenta investigada — Crossborderbpo,company,dinamico,target_companies · crossborderbpo.com,1573,3,corpus-v1-2026-08-11
+DIN-C-09,020361c12795478f8403f7d674555102,Cuenta investigada — Guiatic,company,dinamico,target_companies · guiatic.com,1483,3,corpus-v1-2026-08-11
+DIN-C-10,d0124d418c2d4a2ca9886ee7577dd315,Cuenta investigada — Xkale,company,dinamico,target_companies · xkale.com,1420,3,corpus-v1-2026-08-11
+DIN-C-11,6d71ba4addad4be8a68f3657e8cf2688,Cuenta investigada — Ecuadortoday,company,dinamico,target_companies · ecuadortoday.media,1200,2,corpus-v1-2026-08-11
+DIN-C-12,3a17ae49616f43d8b8b2a3d2a893a8c8,Cuenta investigada — E Contact,company,dinamico,target_companies · e-contact.ec,1443,3,corpus-v1-2026-08-11
+DIN-C-13,f37871f6e53348988864e322714dee07,Cuenta investigada — Aeec,company,dinamico,target_companies · aeec.ec,1321,3,corpus-v1-2026-08-11
+DIN-C-14,6b0ce858f456423aa8cf9dad20daefff,Cuenta investigada — Callcenterecuador,company,dinamico,target_companies · callcenterecuador.com,1376,3,corpus-v1-2026-08-11
+DIN-C-15,ee2b43c7511e4e5ca8e25f4b0d3706a4,Cuenta investigada — Usamebpo,company,dinamico,target_companies · usamebpo.com,1377,3,corpus-v1-2026-08-11
+DIN-E-01,b1559754e08a4d88bccbde7c04e7b2f4,Evidencia web — CORPSERVIPLUS,other,dinamico,target_companies.research_evidence · plusservices.ec,1386,3,corpus-v1-2026-08-11
+DIN-E-02,86add5fa8aed460ba8a36901653555e8,Evidencia web — PRODUCTOS METALURGICOS SA (PROMESA),other,dinamico,target_companies.research_evidence · promesa.com.ec,1460,3,corpus-v1-2026-08-11
+DIN-E-03,fc0558592ea84b3f9f3c931d89f862a1,Evidencia web — HALCONSATGPS,other,dinamico,target_companies.research_evidence · halconsat.com,1494,3,corpus-v1-2026-08-11
+DIN-E-04,b175bea257a34d4ebc5b7dc94a20d98e,Evidencia web — Incontact,other,dinamico,target_companies.research_evidence · incontact.com.ec,1910,4,corpus-v1-2026-08-11
+DIN-E-05,fe0d9059db594610bc85b61aa6e35ff3,Evidencia web — CORPORACION FAVORITA C.A.,other,dinamico,target_companies.research_evidence · corporacionfavorita.com,2454,5,corpus-v1-2026-08-11
+DIN-E-06,e656379a0b714ce8a755806a7a1ad41c,Evidencia web — Crossborderbpo,other,dinamico,target_companies.research_evidence · crossborderbpo.com,543,1,corpus-v1-2026-08-11
+DIN-R-01,b89b66a5726349548321f1238770e1b9,Registro SuperCías — CORPORACION FAVORITA C.A.,company,dinamico,ec_companies (SuperCías) · RUC 1790016919001,1311,3,corpus-v1-2026-08-11
+DIN-R-02,62576ba404c54f44829c00cc70efd1dd,Registro SuperCías — TIENDAS INDUSTRIALES ASOCIADAS TIA S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0990017514001,1333,3,corpus-v1-2026-08-11
+DIN-R-03,0fd876f6f39048aa86266869e5535f72,Registro SuperCías — TELCONET S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0991327371001,942,2,corpus-v1-2026-08-11
+DIN-R-04,da64f88e08584431b23c0bcc2df3d457,Registro SuperCías — FARMACIAS Y COMISARIATOS DE MEDICINAS SA FARCOMED,company,dinamico,ec_companies (SuperCías) · RUC 1790710319001,1137,2,corpus-v1-2026-08-11
+DIN-R-05,2fb7119e03214e3d8ca03e3432461f47,Registro SuperCías — CONSORCIO ECUATORIANO DE TELECOMUNICACIONES S.A. CONECEL,company,dinamico,ec_companies (SuperCías) · RUC 1791251237001,1404,3,corpus-v1-2026-08-11
+DIN-R-06,824e25bf86344a0dadcd8b45e2cdfc0b,Registro SuperCías — CRESIO CIA.LTDA.,company,dinamico,ec_companies (SuperCías) · RUC 0791740150001,1066,2,corpus-v1-2026-08-11
+DIN-R-07,bf0071743abc4480a3d7d325ef4a976b,Registro SuperCías — COMERCIAL ETATEX C.A.,company,dinamico,ec_companies (SuperCías) · RUC 1790985504001,1060,2,corpus-v1-2026-08-11
+DIN-R-08,f799eadde1254699825c27b25d2d3960,Registro SuperCías — ALMACENES DE PRATI SA,company,dinamico,ec_companies (SuperCías) · RUC 0990011214001,1308,3,corpus-v1-2026-08-11
+DIN-R-09,3600d95c9af74185b53061af5cd8b01b,Registro SuperCías — SERVIENTREGA ECUADOR S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0991285679001,1448,3,corpus-v1-2026-08-11
+DIN-R-10,db5b3c8d564d4127bf0327d293d19150,Registro SuperCías — LA GANGA R.C.A. S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0990633436001,1111,2,corpus-v1-2026-08-11
+DIN-R-11,484791307bda4867b3ce0bae213021ed,Registro SuperCías — ATIMASA S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0991331859001,1075,2,corpus-v1-2026-08-11
+DIN-R-12,64b38b2f243d485ba8ff7ec6f9d512d5,Registro SuperCías — FARMACIAS SANTAMARTHA S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1391753195001,1058,2,corpus-v1-2026-08-11
+DIN-R-13,e686e972bc3940fb8c3d5cebe68c534c,Registro SuperCías — TIENDEC S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1792103568001,1032,2,corpus-v1-2026-08-11
+DIN-R-14,d926787614c14685be122e4181b33453,Registro SuperCías — MEGADATOS S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1791287541001,1138,2,corpus-v1-2026-08-11
+DIN-R-15,3b37b085a904476bb7fb0666c1e68c36,Registro SuperCías — SALUDSA SISTEMA DE MEDICINA PRE-PAGADA DEL ECUADOR S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1791257049001,1090,2,corpus-v1-2026-08-11
+DIN-R-16,72d76a232623420f9470e14760abce1f,Registro SuperCías — SERVICIOS DE TELECOMUNICACIONES SETEL S.A,company,dinamico,ec_companies (SuperCías) · RUC 1791847652001,1207,2,corpus-v1-2026-08-11
+DIN-R-17,dce5469aa0804326b48351aeca927e77,Registro SuperCías — VERIS S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1792040531001,1146,2,corpus-v1-2026-08-11
+DIN-R-18,c8b02232dbdc4135ae00063c3c7e4ed8,Registro SuperCías — F.V-AREA ANDINA S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1790208087001,1185,2,corpus-v1-2026-08-11
+DIN-R-19,02019e46e1a64f87863837decba87f68,Registro SuperCías — FARMACIAS CUXIBAMBA FARMACUX CIA. LTDA.,company,dinamico,ec_companies (SuperCías) · RUC 1191751422001,1102,2,corpus-v1-2026-08-11
+DIN-R-20,5ff3c14559fb4f1ca5e1214e401f80b0,Registro SuperCías — PLUS SERVICES S.A. CORPSERVIPLUS,company,dinamico,ec_companies (SuperCías) · RUC 0992470259001,1391,3,corpus-v1-2026-08-11
+DIN-R-21,e6b4b44e2c2d4847a1a9a6af08a11781,Registro SuperCías — PUNTONET S.A.,company,dinamico,ec_companies (SuperCías) · RUC 1791290151001,1135,2,corpus-v1-2026-08-11
+DIN-R-22,6b609fef792d460eb830fbf940fa6f88,Registro SuperCías — HOSPITAL-METROPOLITANO S.A.S.,company,dinamico,ec_companies (SuperCías) · RUC 1793178138001,1326,3,corpus-v1-2026-08-11
+DIN-R-23,0ec5267624994fc5b14fc32acbe67026,Registro SuperCías — AGROSELVATICA S.A.S.,company,dinamico,ec_companies (SuperCías) · RUC 0993285145001,1041,2,corpus-v1-2026-08-11
+DIN-R-24,64a71193a1fd4842bba2f3b5a20c5c95,Registro SuperCías — INDUSTRIAL PESQUERA SANTA PRISCILA S.A.,company,dinamico,ec_companies (SuperCías) · RUC 0991257721001,1165,2,corpus-v1-2026-08-11
+DIN-R-25,ca7952a1296a456194053b339e4bad5c,Registro SuperCías — PROCESADORA NACIONAL DE ALIMENTOS C.A. PRONACA,company,dinamico,ec_companies (SuperCías) · RUC 1790319857001,1286,3,corpus-v1-2026-08-11
+DIN-R-26,ff139ab4cb434260acb43d83a9662e97,Registro SuperCías — OPERADORA Y PROCESADORA DE PRODUCTOS MARINOS OMARSA SA,company,dinamico,ec_companies (SuperCías) · RUC 0990608504001,1197,2,corpus-v1-2026-08-11

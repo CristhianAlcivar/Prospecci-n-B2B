@@ -1,0 +1,10 @@
+# Criterios para identificar a un decisor
+# doc_type=playbook clase=estable
+# fuente=backend/app/domain/services/company_qualification.py → is_decision_maker
+
+CÓMO SE IDENTIFICA A UN DECISOR
+
+Un contacto se considera decisor cuando su cargo o su nivel de seniority contiene alguna de estas palabras clave:
+chief, ceo, cto, coo, cmo, cxo, cio, founder, owner, president, vp, vice president, head, director, gerente, manager, lead, responsable.
+
+La comparación no distingue mayúsculas ni minúsculas y se aplica sobre el cargo y el seniority concatenados. Los decisores suman más puntos que un contacto ordinario en la calificación de la empresa.

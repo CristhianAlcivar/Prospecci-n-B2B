@@ -1,0 +1,29 @@
+# Registro SuperCías — F.V-AREA ANDINA S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1790208087001
+
+FICHA DE REGISTRO MERCANTIL — F.V-AREA ANDINA S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: F.V-AREA ANDINA S.A.
+RUC: 1790208087001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4752.05
+Actividad económica principal: VENTA AL POR MENOR DE EQUIPO SANITARIO Y MATERIAL DE FONTANERÍA: CAÑERÍAS, CONEXIONES, TUBERÍAS DE CAUCHO, ACCESORIOS, GRIFOS Y MATERIAL DE CALEFACCIÓN Y CALEFONES EN ESTABLECIMIENTOS ESPECIALIZADOS.
+Provincia: PICHINCHA
+Ciudad: COTOGCHOA
+Estado legal: ACTIVA
+Fecha de constitución: 1975-05-23
+Número de empleados declarado: 1.476
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 87.831.903,64
+Ingresos totales: USD 88.255.258,25
+Activos: USD 86.008.992,81
+Patrimonio: USD 47.414.517,06
+Utilidad neta: USD 3.812.483,51
+Capital suscrito: USD 30.180.000,00
+Representante legal: MACHADO DELTELL PABLO — cargo: PRESIDENTE EJECUTIVO
+Teléfono registrado: +59322332233
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

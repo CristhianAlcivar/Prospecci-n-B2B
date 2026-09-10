@@ -1,0 +1,28 @@
+# Cuenta investigada — CORPORACION FAVORITA C.A.
+# doc_type=company clase=dinamico
+# fuente=target_companies · corporacionfavorita.com
+
+FICHA DE CUENTA INVESTIGADA — CORPORACION FAVORITA C.A.
+Fuente: investigación automática del CompanyResearchAgent del prototipo sobre el sitio web público de la empresa y resultados de búsqueda accesibles.
+
+Empresa: CORPORACION FAVORITA C.A.
+Dominio: corporacionfavorita.com
+Industria: VENTA AL POR MENOR DE GRAN VARIEDAD DE PRODUCTOS EN TIENDAS, ENTRE LOS QUE PREDOMINAN, LOS PRODUCTOS ALIMENTICIOS, LAS B
+Empleados: 13.000
+Fecha de la investigación: 2026-06-16
+
+Qué hace la empresa: Corporación Favorita C.A. es una empresa ecuatoriana que opera en el sector retail, ofreciendo productos y servicios a través de supermercados y otras áreas comerciales. Sirve a un amplio segmento de clientes en Ecuador y otros cinco países de América Latina.
+Razón de encaje con el ICP: La empresa tiene un enfoque en la mejora continua y la atención al cliente, lo que puede alinearse con la propuesta de valor de prospección B2B. Sin embargo, no se detectó un CCaaS, lo que sugiere que podrían no estar buscando activamente soluciones de call center.
+Puntuación de encaje (fit_score) asignada: 70 sobre 100
+Enfoque de acercamiento sugerido: Proponer una mejora en la prospección y gestión de clientes a través de herramientas digitales que optimicen su relación con los consumidores.
+
+TECNOLOGÍA DE CONTACT CENTER DETECTADA
+Categoría tecnológica: none
+Veredicto: sin CCaaS detectado — prospecto frío / revisar
+Tecnologías detectadas en el sitio: ninguna.
+
+ESTADO EN EL PIPELINE COMERCIAL
+Puntuación de calificación: 0 sobre 100
+Estado: review
+Resumen de señales: No se han detectado señales de intención de compra en soluciones de CX/contact center para Corporación Favorita C.A.
+Puntuación de señales: 0

@@ -1,0 +1,26 @@
+# Evidencia web — HALCONSATGPS
+# doc_type=other clase=dinamico
+# fuente=target_companies.research_evidence · halconsat.com
+
+EVIDENCIA WEB RECOLECTADA — HALCONSATGPS
+Fuente: páginas públicas leídas por el prototipo durante la investigación de la cuenta. Cada fragmento conserva su URL de origen.
+
+[1] Contacts
+    URL: https://halconsat.com
+    Origen: site
+    Extracto: Inicio Rastreo Equipo Contactos HALCONSAT Protege tu vehículo con tecnología de inteligencia artificial avanzada, ofreciendo rastreo en tiempo real, alertas inteligentes y control total desde cualquier lugar PONEMOS A TU DISPOSICIÓN UNA PLA
+
+[2] Contacts
+    URL: https://halconsat.com/Contactos/
+    Origen: site
+    Extracto: Inicio Rastreo Equipo Contactos HALCONSAT Protege tu vehículo con tecnología de inteligencia artificial avanzada, ofreciendo rastreo en tiempo real, alertas inteligentes y control total desde cualquier lugar Contáctanos Ecuador: Ibarra - Qu
+
+[3] Contacts
+    URL: https://halconsat.com/Acerca-de/
+    Origen: site
+    Extracto: Inicio Rastreo Equipo Contactos HALCONSAT Protege tu vehículo con tecnología de inteligencia artificial avanzada, ofreciendo rastreo en tiempo real, alertas inteligentes y control total desde cualquier lugar MISIÓN Otorgar herramientas tecn
+
+[4] Protección de Datos
+    URL: https://halconsat.com/Protección-de-Datos-1/
+    Origen: site
+    Extracto: Inicio Rastreo Equipo Contactos Protección de Datos Halconsat, en su condición de titular y encargada del banco de datos personales, no traspasará, bajo ninguna modalidad y a ninguna empresa que no pertenezca a Halconsat, los datos personal

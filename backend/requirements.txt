@@ -1,0 +1,24 @@
+# ============================================================
+# Core runtime — installs cleanly and lets the app run locally
+# with SQLite + fake LLM/crawler (no API keys, no Postgres).
+# ============================================================
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3
+SQLAlchemy>=2.0.30,<2.1
+alembic>=1.13
+psycopg[binary]>=3.1          # PostgreSQL driver (unused by SQLite)
+pgvector>=0.3                 # pgvector SQLAlchemy helpers
+python-multipart>=0.0.9       # multipart form uploads
+httpx>=0.27                   # external HTTP adapters + TestClient
+PyYAML>=6.0                   # CAG static context config
+numpy>=1.26                   # embedding math / cosine similarity
+
+# --- Auth: JWT access tokens + password hashing ---
+PyJWT>=2.8                    # encode/decode HS256 access tokens
+bcrypt>=4.1                   # password hashing (prebuilt wheels on Windows)
+
+# Agent orchestration. The ProspectingGraph degrades gracefully
+# to a built-in sequential runner if this import is unavailable.
+langgraph>=0.2

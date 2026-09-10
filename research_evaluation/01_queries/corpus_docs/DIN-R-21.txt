@@ -1,0 +1,29 @@
+# Registro SuperCías — PUNTONET S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 1791290151001
+
+FICHA DE REGISTRO MERCANTIL — PUNTONET S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: PUNTONET S.A.
+RUC: 1791290151001
+Tipo de compañía: ANÓNIMA
+Código CIIU: J6190.04
+Actividad económica principal: ACTIVIDADES DE REVENTA DE SERVICIOS DE TELECOMUNICACIONES (SUMINISTRO DE SERVICIOS TELEFÓNICOS Y DE INTERNET EN INSTALACIONES ABIERTAS AL PÚBLICO: CABINAS TELEFÓNICAS Y CIBERCAFÉS.)
+Provincia: PICHINCHA
+Ciudad: QUITO
+Estado legal: ACTIVA
+Fecha de constitución: 1995-05-03
+Número de empleados declarado: 1.128
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 88.875.166,28
+Ingresos totales: USD 89.809.156,35
+Activos: USD 76.918.768,47
+Patrimonio: USD 20.659.076,84
+Utilidad neta: USD 4.768.946,07
+Capital suscrito: USD 6.800.000,00
+Representante legal: ERQU INVEST S.A.S. — cargo: PRESIDENTE
+Teléfono registrado: +59322989900
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

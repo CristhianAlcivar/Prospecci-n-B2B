@@ -1,0 +1,16 @@
+# Perfil de Cliente Ideal (ICP)
+# doc_type=playbook clase=estable
+# fuente=backend/app/config/commercial_context.yaml → icp, icp_keywords
+
+PERFIL DE CLIENTE IDEAL (ICP) DE SETEINFO
+
+Empresas en Ecuador de 50 empleados o más (idealmente 200+) con operación real de atención al cliente: banca, cooperativas y financieras, seguros, retail, salud, educación, logística y telecomunicaciones, además de call centers, BPO y operaciones de cobranza. El interlocutor es quien responde por la experiencia del cliente o por la operación de contacto: gerencia de Servicio al Cliente, CX, Operaciones, Contact Center, Transformación Digital o Tecnología.
+
+Criterios explícitos que definen si una empresa cumple el ICP:
+- País: Ecuador.
+- Tamaño mínimo: 50 empleados. Tamaño ideal: 200 empleados o más.
+- Debe tener una operación real de atención al cliente.
+- Industrias objetivo: banca, cooperativas y financieras, seguros, retail, salud, educación, logística, telecomunicaciones, call centers, BPO y operaciones de cobranza.
+- Interlocutor válido: quien responde por la experiencia del cliente o por la operación de contacto (gerencia de Servicio al Cliente, CX, Operaciones, Contact Center, Transformación Digital o Tecnología).
+
+Palabras clave que señalan encaje con el ICP: experiencia del cliente, customer experience, contact center, call center, centros de llamadas, atención al cliente, servicio al cliente, omnicanal, cobranza, bpo, transformación digital, operaciones.

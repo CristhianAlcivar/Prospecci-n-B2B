@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+
+from ..controllers.ec_companies_controller import (
+    EcChatController,
+    EcCompaniesController,
+)
+from ..schemas.ec_companies import (
+    ChatConversationDetailOut,
+    ChatConversationsResult,
+    ChatRequest,
+    ChatResponse,
+    EcCompaniesResult,
+    EcCompanyOut,
+)
+from ...domain.repositories.ec_company_repository import EcCompanyFilter
+from .deps import get_ec_chat_controller, get_ec_companies_controller
+
+router = APIRouter(tags=["ec-companies"])
+
+
+@router.post("/ec-companies/chat", response_model=ChatResponse)
+def chat_search(
+    body: ChatRequest,
+    ctrl: EcChatController = Depends(get_ec_chat_controller),
+):
+    """Ask in plain language. The orchestrator plans 1..N search tasks,
+    workers run them in parallel, and the turn is stored in a persistent
+    conversation: pass ``conversation_id`` to continue a thread (follow-ups
+    inherit the previous filters), omit it to start a new one."""
+    return ctrl.chat(body)
+
+
+@router.get("/ec-companies/chat/conversations", response_model=ChatConversationsResult)
+def list_chat_conversations(
+    ctrl: EcChatController = Depends(get_ec_chat_controller),
+):
+    """The workspace's search threads, most recently active first."""
+    return ctrl.conversations()
+
+
+@router.get(
+    "/ec-companies/chat/conversations/{conversation_id}",
+    response_model=ChatConversationDetailOut,
+)
+def get_chat_conversation(
+    conversation_id: str,
+    ctrl: EcChatController = Depends(get_ec_chat_controller),
+):
+    """Full thread with its messages in sequence order (seq 1, 2, 3…)."""
+    return ctrl.conversation(conversation_id)
+
+
+@router.get("/ec-companies", response_model=EcCompaniesResult)
+def list_ec_companies(
+    q: str | None = None,
+    province: str | None = None,
+    ciiu: str | None = None,
+    activity: str | None = None,
+    company_type: str | None = None,
+    min_revenue: float | None = None,
+    max_revenue: float | None = None,
+    min_employees: int | None = None,
+    max_employees: int | None = None,
+    has_financials: bool | None = None,
+    legal_status: str | None = None,
+    has_phone: bool | None = None,
+    city: str | None = None,
+    exclude_defunct: bool = False,
+    order_by: str = "revenue",
+    descending: bool = True,
+    limit: int = Query(50, le=200),
+    offset: int = 0,
+    ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
+):
+    """Search Ecuador's company registry (SuperCías open data).
+
+    ``order_by`` accepts revenue | employees | net_profit | assets | name |
+    genesys_score (contact-center fit); ``exclude_defunct=true`` hides
+    dissolved/liquidated companies while keeping rows whose SITUACIÓN LEGAL
+    is unknown.
+    """
+    filter_kwargs: dict = dict(
+        q=q,
+        province=province,
+        ciiu=ciiu,
+        activity=activity,
+        company_type=company_type,
+        min_revenue=min_revenue,
+        max_revenue=max_revenue,
+        min_employees=min_employees,
+        max_employees=max_employees,
+        has_financials=has_financials,
+        legal_status=legal_status,
+        has_phone=has_phone,
+        city=city,
+        order_by=order_by,
+        descending=descending,
+        limit=limit,
+        offset=offset,
+    )
+    # `exclude_defunct` is being added to EcCompanyFilter in a parallel
+    # change; the guard keeps this router importable and working whether or
+    # not that field has landed yet (the param is simply ignored until then).
+    if "exclude_defunct" in EcCompanyFilter.__dataclass_fields__:
+        filter_kwargs["exclude_defunct"] = exclude_defunct
+    return ctrl.list(EcCompanyFilter(**filter_kwargs))
+
+
+@router.get("/ec-companies/stats")
+def ec_companies_stats(
+    ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
+):
+    """Catalogue size + freshness (how many rows, how many with financials)."""
+    return ctrl.stats()
+
+
+@router.get("/ec-companies/{ruc}", response_model=EcCompanyOut)
+def get_ec_company(
+    ruc: str,
+    ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
+):
+    return ctrl.get(ruc)

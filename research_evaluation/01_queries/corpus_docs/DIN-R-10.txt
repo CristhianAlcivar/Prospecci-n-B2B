@@ -1,0 +1,29 @@
+# Registro SuperCías — LA GANGA R.C.A. S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0990633436001
+
+FICHA DE REGISTRO MERCANTIL — LA GANGA R.C.A. S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: LA GANGA R.C.A. S.A.
+RUC: 0990633436001
+Tipo de compañía: ANÓNIMA
+Código CIIU: G4759.05
+Actividad económica principal: VENTA AL POR MENOR DE ELECTRODOMÉSTICOS EN ESTABLECIMIENTOS ESPECIALIZADOS: REFRIGERADORAS, COCINAS, MICROONDAS, ETCÉTERA.
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1983-05-27
+Número de empleados declarado: 1.973
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 174.004.726,73
+Ingresos totales: USD 174.695.499,39
+Activos: USD 329.612.343,45
+Patrimonio: USD 27.828.891,78
+Utilidad neta: USD 2.936.150,28
+Capital suscrito: USD 23.326.493,00
+Representante legal: CHAVIRA DURAN GABRIEL FERNANDO — cargo: VICEPRESIDENTE
+Teléfono registrado: +59342593100
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.

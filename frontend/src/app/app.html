@@ -1,0 +1,36 @@
+@if (user(); as u) {
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <b>TIDSEC</b>
+          <small>Prospección B2B</small>
+        </div>
+      </div>
+      <nav class="nav">
+        @for (group of groups; track group.title) {
+          <div class="section">{{ group.title }}</div>
+          @for (item of group.items; track item.path) {
+            <a [routerLink]="item.path" routerLinkActive="active">
+              <span class="ico">{{ item.icon }}</span>{{ item.label }}
+            </a>
+          }
+        }
+      </nav>
+      <div class="foot">
+        <div class="me">
+          <span class="me-name">{{ u.full_name }}</span>
+          <span class="me-email">{{ u.email }}</span>
+        </div>
+        <button class="logout" type="button" (click)="logout()">Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <div class="content">
+      <router-outlet />
+    </div>
+  </div>
+} @else {
+  <router-outlet />
+}

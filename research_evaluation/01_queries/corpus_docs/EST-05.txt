@@ -1,0 +1,10 @@
+# Tono de marca y estilo de comunicación
+# doc_type=playbook clase=estable
+# fuente=backend/app/config/commercial_context.yaml → brand_tone, languages
+
+TONO DE MARCA DE SETEINFO
+
+Consultivo, cercano y directo. Español neutro de Ecuador. Se abre conversación con una hipótesis de negocio, no con un pitch de producto. Sin tecnicismos vacíos, sin promesas de resultados, sin urgencia fabricada.
+
+Idioma de toda comunicación con el prospecto: es (español neutro de Ecuador).
+Una conversación se abre con una hipótesis de negocio, nunca con un pitch de producto.

@@ -1,0 +1,29 @@
+# Registro SuperCías — SERVIENTREGA ECUADOR S.A.
+# doc_type=company clase=dinamico
+# fuente=ec_companies (SuperCías) · RUC 0991285679001
+
+FICHA DE REGISTRO MERCANTIL — SERVIENTREGA ECUADOR S.A.
+Fuente: Superintendencia de Compañías, Valores y Seguros del Ecuador (datos abiertos oficiales).
+
+Razón social: SERVIENTREGA ECUADOR S.A.
+RUC: 0991285679001
+Tipo de compañía: ANÓNIMA
+Código CIIU: H5320.00
+Actividad económica principal: SERVICIOS DE RECOLECCIÓN, CLASIFICACIÓN, TRANSPORTE Y ENTREGA (NACIONAL O INTERNACIONAL) DE CORRESPONDENCIA ORDINARIA Y PAQUETES (QUE CUMPLAN DETERMINADAS ESPECIFICACIONES) POR PARTE DE EMPRESAS NO SUJETAS A LA OBLIGACIÓN DE SERVICIO UNIVERSAL. LA ACTIVIDAD PUEDE REALIZARSE EN UNO O VARIOS MEDIOS DE TRANSPORTE PROPIOS (TRANSPORTE PRIVADO) O DE TRANSPORTE PÚBLICO. INCLUYE LA DISTRIBUCIÓN Y ENTREGA DE CORRESPONDENCIA Y PAQUETES Y LA ENTREGA A DOMICILIO.
+Provincia: GUAYAS
+Ciudad: GUAYAQUIL
+Estado legal: ACTIVA
+Fecha de constitución: 1994-07-04
+Número de empleados declarado: 2.107
+Año del último balance presentado: 2025
+Ejercicio fiscal de las cifras: 2025
+Ingresos / ventas: USD 93.317.319,87
+Ingresos totales: USD 94.700.553,58
+Activos: USD 54.044.381,18
+Patrimonio: USD 15.227.347,95
+Utilidad neta: USD 11.552.918,49
+Capital suscrito: USD 5.600.000,00
+Representante legal: CASTELLANOS TALERO ARMANDO — cargo: GERENTE GENERAL
+Teléfono registrado: +59343732000
+
+Grupo en el corpus experimental: sector del ICP. Esta ficha proviene del registro oficial y es información dinámica: cambia con cada actualización de balances y del directorio de compañías.
