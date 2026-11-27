@@ -19,6 +19,7 @@ from ...domain.entities.target_company import TargetCompany
 from ..llm_json import extract_json_object, str_list
 from ..ports.llm import LLMPort
 from ..prompt_context import SALES_DOC_TYPES, ContextAssembler, PromptContext
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.consultive")
 
@@ -78,7 +79,7 @@ class ConsultiveHypothesisAgent:
     def _ask(self, company: TargetCompany, ctx: PromptContext) -> dict | None:
         try:
             raw = self._llm.complete(
-                self._prompt(company, ctx), system=_SYSTEM, temperature=0.4, max_tokens=500
+                self._prompt(company, ctx), system=with_untrusted_notice(_SYSTEM), temperature=0.4, max_tokens=500
             )
         except Exception as exc:  # provider/network failure -> template
             logger.warning("consultive LLM failed for %s: %s", company.domain, exc)
@@ -92,7 +93,7 @@ class ConsultiveHypothesisAgent:
         if c.size or c.employee_count:
             evidence.append(f"- Tamaño: {c.employee_count or c.size} empleados")
         if c.research_summary:
-            evidence.append(f"- Qué hace: {c.research_summary[:500]}")
+            evidence.append(f"- Qué hace: {wrap_untrusted(c.research_summary[:500])}")
         if c.tech_verdict:
             evidence.append(f"- Tecnología CX detectada: {c.tech_verdict}")
         if c.technologies:

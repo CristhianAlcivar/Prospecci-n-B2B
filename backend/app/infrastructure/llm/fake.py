@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import re
 
-from ...application.ports.llm import LLMPort
+from ...application.ports.llm import SIMULATED_PREFIX, LLMPort
 
 
 class FakeLLM(LLMPort):
     @property
     def name(self) -> str:
         return "fake"
+
+    @property
+    def is_simulated(self) -> bool:
+        return True
 
     def complete(
         self,
@@ -25,7 +29,7 @@ class FakeLLM(LLMPort):
             return self._outreach(prompt)
         if "resume" in low:
             return "Conversación inicial registrada; a la espera de respuesta del lead."
-        return "[respuesta simulada del proveedor LLM 'fake']"
+        return f"{SIMULATED_PREFIX} del proveedor LLM 'fake']"
 
     def _outreach(self, prompt: str) -> str:
         name = self._field(prompt, "nombre")

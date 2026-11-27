@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 from ..llm_json import clamp_int, extract_json_object
 from ..ports.llm import LLMPort
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.ec_identity")
 
@@ -162,7 +163,7 @@ class EcIdentityResolver:
         activity: str,
         candidates: list[str],
     ) -> dict | None:
-        listed = "\n".join(f"- {d}" for d in candidates) or "- (ninguno)"
+        listed = wrap_untrusted("\n".join(f"- {d}" for d in candidates)) or "- (ninguno)"
         prompt = _PROMPT.format(
             name=name,
             ruc=ruc or "—",
@@ -172,7 +173,7 @@ class EcIdentityResolver:
         )
         try:
             raw = self._llm.complete(
-                prompt, system=_SYSTEM, temperature=0.0, max_tokens=300
+                prompt, system=with_untrusted_notice(_SYSTEM), temperature=0.0, max_tokens=300
             )
         except Exception as exc:  # provider/network failure -> caller asks user
             logger.warning("identity LLM failed for %s: %s", name, exc)

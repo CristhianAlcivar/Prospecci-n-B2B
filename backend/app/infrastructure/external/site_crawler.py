@@ -30,6 +30,7 @@ import httpx
 
 from ...application.ports.web_intel import PageContent, SearchHit, WebIntel, WebIntelPort
 from ..tech_detection.signatures import extract_title, extract_visible_text
+from .safe_http import safe_get
 from .web_scraping_search import _DENY, _UA
 
 logger = logging.getLogger("prospeccion.webintel")
@@ -649,11 +650,10 @@ class HttpWebIntel(WebIntelPort):
     # --- helpers --------------------------------------------------------
     def _get(self, url: str) -> str | None:
         try:
-            resp = httpx.get(
+            resp = safe_get(
                 url,
                 headers={"User-Agent": _UA, "Accept-Language": "es,en;q=0.8"},
                 timeout=self._timeout,
-                follow_redirects=True,
             )
             if resp.status_code >= 400:
                 return None

@@ -61,8 +61,9 @@ from typing import TYPE_CHECKING, Protocol
 from .. import progress
 from ..errors import NotFoundError, ValidationError
 from ..llm_json import extract_json_object
-from ..ports.llm import LLMPort
+from ..ports.llm import LLMPort, is_simulated_text
 from ..ports.tax_registry import TaxRegistryPort
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 from ..use_cases.company_chat import (
     coverage_note,
     describe_criteria,
@@ -1009,6 +1010,8 @@ class SearchOrchestrator:
             logger.warning("search synthesis LLM failed: %s", exc)
             return deterministic
         answer = (raw or "").strip()
+        if is_simulated_text(answer):
+            return deterministic  # placeholder of the offline LLM: never shown
         return answer[:1500] if answer else deterministic
 
     def _investigation_answer(
@@ -1032,9 +1035,12 @@ class SearchOrchestrator:
                 _SALES_PROMPT.format(
                     history=history_block(history),
                     message=message,
-                    ficha=ficha_block(intel, o.results[0] if o.results else None),
+                    # The ficha carries scraped web text: fence it.
+                    ficha=wrap_untrusted(
+                        ficha_block(intel, o.results[0] if o.results else None)
+                    ),
                 ),
-                system=_SALES_SYSTEM,
+                system=with_untrusted_notice(_SALES_SYSTEM),
                 temperature=0.3,
                 max_tokens=600,
             )
@@ -1042,6 +1048,8 @@ class SearchOrchestrator:
             logger.warning("sales advisor LLM failed: %s", exc)
             return fallback + tail
         answer = (raw or "").strip()
+        if is_simulated_text(answer):
+            answer = ""  # placeholder of the offline LLM: show the real text
         return (answer[:2000] if answer else fallback) + tail
 
     @staticmethod

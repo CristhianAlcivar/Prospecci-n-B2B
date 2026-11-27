@@ -14,6 +14,7 @@ import httpx
 from ...application.dto.external import TechDetection
 from ...application.ports.tech_detector import TechDetectorPort
 from ...domain.clock import utcnow
+from ..external.safe_http import safe_get
 from .signatures import (
     category_of,
     detect_in_html,
@@ -51,9 +52,7 @@ class HttpTechDetector(TechDetectorPort):
         last_exc: Exception | None = None
         for url in urls:
             try:
-                resp = httpx.get(
-                    url, headers=_HEADERS, timeout=self._timeout, follow_redirects=True
-                )
+                resp = safe_get(url, headers=_HEADERS, timeout=self._timeout)
                 html = resp.text
                 found = detect_in_html(html)
                 return TechDetection(

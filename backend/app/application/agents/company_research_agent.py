@@ -33,6 +33,7 @@ from ..ports.context import CommercialContextPort
 from ..ports.llm import LLMPort
 from ..ports.web_intel import WebIntel, WebIntelPort
 from ..web_scope import home_country, scope_to_country
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.research")
 
@@ -445,7 +446,7 @@ class CompanyResearchAgent:
                 self._research_prompt(
                     company, intel, filter_summary, dossier, topic_queries or {}, final=final
                 ),
-                system=_SYSTEM,
+                system=with_untrusted_notice(_SYSTEM),
                 temperature=0.2,
                 max_tokens=1600,
             )
@@ -498,14 +499,16 @@ class CompanyResearchAgent:
             )
         if intel is not None:
             if intel.title:
-                evidence.append(f"- Título de la web: {intel.title}")
+                evidence.append(f"- Título de la web: {wrap_untrusted(intel.title)}")
             if intel.description:
-                evidence.append(f"- Meta descripción: {intel.description}")
+                evidence.append(f"- Meta descripción: {wrap_untrusted(intel.description)}")
             if intel.stack:
                 evidence.append(f"- Stack web detectado: {', '.join(intel.stack)}")
             if intel.page_text and not (dossier and dossier.pages):
                 # The dossier supersedes the single-page homepage text.
-                evidence.append(f"- Texto visible de la portada:\n{intel.page_text}")
+                evidence.append(
+                    f"- Texto visible de la portada:\n{wrap_untrusted(intel.page_text)}"
+                )
         if c.key_contacts:
             roles = ", ".join(filter(None, (k.title for k in c.key_contacts)))[:300]
             evidence.append(f"- Contactos conocidos: {len(c.key_contacts)} ({roles or 's/d'})")
@@ -520,7 +523,9 @@ class CompanyResearchAgent:
                 tag = f" (tema: {topic})" if topic else ""
                 head = f"### [{label}]{tag} {p.url}" + (f" — {p.title}" if p.title else "")
                 keywords = _TOPICS[topic]["keywords"] if topic else _ALL_KEYWORDS
-                pages.append(f"{head}\n{select_passages(p.text, keywords, _PAGE_CHARS)}")
+                pages.append(
+                    f"{head}\n{wrap_untrusted(select_passages(p.text, keywords, _PAGE_CHARS))}"
+                )
             blocks.append("## PÁGINAS LEÍDAS\n" + "\n\n".join(pages))
 
         if dossier is not None and dossier.hits:
@@ -606,7 +611,7 @@ class CompanyResearchAgent:
         lines = ["## RESULTADOS DE BÚSQUEDA (fragmentos del buscador)"]
         for label, rows in groups.items():
             lines.append(f"### Tema: {label}")
-            lines.extend(rows)
+            lines.append(wrap_untrusted("\n".join(rows)))
         return "\n".join(lines)
 
     # --- skill 2: search-query planning -------------------------------
@@ -630,7 +635,9 @@ class CompanyResearchAgent:
             "directorios, rankings o noticias. Devuelve SOLO un array JSON de strings."
         )
         try:
-            raw = self._llm.complete(prompt, system=_SYSTEM, temperature=0.5, max_tokens=300)
+            raw = self._llm.complete(
+                prompt, system=with_untrusted_notice(_SYSTEM), temperature=0.5, max_tokens=300
+            )
         except Exception as exc:
             logger.warning("query planning LLM failed: %s", exc)
             return []

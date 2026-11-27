@@ -15,6 +15,7 @@ from ...domain.entities.message_draft import MessageDraft
 from ...domain.value_objects.enums import DraftChannel
 from ..ports.llm import LLMPort
 from ..prompt_context import SALES_DOC_TYPES, ContextAssembler, PromptContext
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 _SYSTEM = (
     "Eres un asistente de ventas B2B. Redactas mensajes de prospección "
@@ -41,7 +42,7 @@ class OutreachAgent:
         sentiment = lead.sentiment.value if lead.sentiment else "desconocido"
         lead_block = f"""## DATOS DEL LEAD
 - nombre: {lead.full_name}
-- titular: {lead.headline or "n/d"}
+- titular: {wrap_untrusted(lead.headline) or "n/d"}
 - empresa: {lead.company or "n/d"}
 - tema: {icp or "n/d"}
 - sentimiento: {sentiment}
@@ -53,7 +54,7 @@ con un gancho personalizado basado en el titular del lead y una llamada a la
 acción suave. No incluyas asunto ni firma."""
         prompt = "\n\n".join([*ctx.blocks(), lead_block, task])
 
-        content = self._llm.complete(prompt, system=_SYSTEM, temperature=0.5, max_tokens=300).strip()
+        content = self._llm.complete(prompt, system=with_untrusted_notice(_SYSTEM), temperature=0.5, max_tokens=300).strip()
 
         band = lead.score_band.value if lead.score_band else "n/d"
         rationale = (

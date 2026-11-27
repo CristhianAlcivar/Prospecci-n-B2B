@@ -19,6 +19,7 @@ from ..ports.llm import LLMPort
 from ..ports.web_intel import WebIntel, WebIntelPort
 from ..prompt_context import SALES_DOC_TYPES, ContextAssembler, PromptContext
 from ..web_scope import home_country, scope_to_country
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.buy_signals")
 
@@ -132,7 +133,9 @@ class BuySignalAgent:
         blocks: list[str] = []
         evidence: list[dict] = []
         if company.research_summary:
-            blocks.append(f"Investigación previa: {company.research_summary[:500]}")
+            blocks.append(
+                "Investigación previa: " + wrap_untrusted(company.research_summary[:500])
+            )
         if company.tech_verdict:
             blocks.append(f"Tecnología CX detectada: {company.tech_verdict}")
         intel = dossier if dossier is not None and dossier.has_web_evidence() else None
@@ -144,14 +147,16 @@ class BuySignalAgent:
             pages = sorted(intel.pages, key=lambda p: 0 if p.source == "web" else 1)
             for p in pages[:_MAX_PAGES]:
                 head = f"[{p.url}]" + (f" {p.title}" if p.title else "")
-                blocks.append(f"{head}\n{select_passages(p.text, _SIGNAL_KEYWORDS, _PAGE_CHARS)}")
+                blocks.append(
+                    f"{head}\n{wrap_untrusted(select_passages(p.text, _SIGNAL_KEYWORDS, _PAGE_CHARS))}"
+                )
             snippets = [
                 f"- [{h.url}] " + " — ".join(filter(None, (h.title, h.snippet)))
                 for h in intel.hits[:_MAX_SNIPPETS]
                 if h.title or h.snippet
             ]
             if snippets:
-                blocks.append("Resultados de búsqueda:\n" + "\n".join(snippets))
+                blocks.append("Resultados de búsqueda:\n" + wrap_untrusted("\n".join(snippets)))
             evidence = intel.as_evidence()
         return "\n\n".join(blocks), evidence
 
@@ -174,7 +179,7 @@ class BuySignalAgent:
         try:
             raw = self._llm.complete(
                 self._prompt(company, evidence),
-                system=_SYSTEM,
+                system=with_untrusted_notice(_SYSTEM),
                 temperature=0.2,
                 max_tokens=600,
             )

@@ -82,3 +82,13 @@ def _no_recent_people_extractions():
     people_scrape_agent._CACHE.clear()
     yield
     people_scrape_agent._CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_dns(monkeypatch):
+    """The SSRF guard resolves hostnames; tests must never touch real DNS.
+    Every name resolves to a public documentation-range address unless a test
+    overrides ``safe_http._resolve`` itself."""
+    from app.infrastructure.external import safe_http
+
+    monkeypatch.setattr(safe_http, "_resolve", lambda host: ["93.184.216.34"])

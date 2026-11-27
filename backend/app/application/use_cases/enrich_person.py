@@ -48,6 +48,12 @@ class EnrichPerson:
         )
         if rec is None:
             return person  # provider had nothing — leave the row unchanged
+        if rec.source == "mock" and person.source != "mock":
+            # Demo/simulated data must never touch a real row: nothing in it
+            # is a verified fact about this person.
+            return person
+        # An inferred address is not a confirmed contact: never adopt it.
+        guessed = (rec.email_status or "").lower() == "guessed"
 
         # Overlay the richer data (keep existing values when the match is blank).
         # The name too: search rows arrive with the last name censored
@@ -60,7 +66,8 @@ class EnrichPerson:
         person.seniority = rec.seniority or person.seniority
         person.department = rec.department or person.department
         person.location = rec.location or person.location
-        person.email = rec.email or person.email
+        if not guessed:
+            person.email = rec.email or person.email
         person.phone = rec.phone or person.phone
         person.linkedin_url = rec.linkedin_url or person.linkedin_url
         person.photo_url = rec.photo_url or person.photo_url
@@ -78,7 +85,7 @@ class EnrichPerson:
             "employment_history": rec.employment_history or prev.get("employment_history") or [],
             "twitter": rec.twitter_url or prev.get("twitter"),
             "github": rec.github_url or prev.get("github"),
-            "email_status": rec.email_status or prev.get("email_status"),
+            "email_status": (None if guessed else rec.email_status) or prev.get("email_status"),
             # Also backfill it: a row first found by another channel has no
             # apollo_id until a match answers with one.
             "apollo_id": prev.get("apollo_id") or (rec.raw or {}).get("id"),
