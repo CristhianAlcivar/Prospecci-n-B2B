@@ -14,6 +14,7 @@ from ...domain.entities.target_company import TargetCompany
 from ..llm_json import extract_json_object
 from ..ports.llm import LLMPort
 from ..prompt_context import SALES_DOC_TYPES, ContextAssembler, PromptContext
+from ..untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.outreach_account")
 
@@ -63,7 +64,7 @@ class ConsultiveOutreachAgent:
     def _ask(self, company: TargetCompany) -> dict | None:
         try:
             raw = self._llm.complete(
-                self._prompt(company), system=_SYSTEM, temperature=0.6, max_tokens=700
+                self._prompt(company), system=with_untrusted_notice(_SYSTEM), temperature=0.6, max_tokens=700
             )
         except Exception as exc:  # provider/network failure -> template
             logger.warning("outreach LLM failed for %s: %s", company.domain, exc)
@@ -77,13 +78,13 @@ class ConsultiveOutreachAgent:
         if c.employee_count or c.size:
             ev.append(f"- Tamaño: {c.employee_count or c.size} empleados")
         if c.research_summary:
-            ev.append(f"- Qué hace: {c.research_summary[:300]}")
+            ev.append(f"- Qué hace: {wrap_untrusted(c.research_summary[:300])}")
         if c.tech_verdict:
             ev.append(f"- Tecnología CX: {c.tech_verdict}")
         if c.pain_hypothesis:
-            ev.append(f"- Dolor probable: {c.pain_hypothesis}")
+            ev.append(f"- Dolor probable: {wrap_untrusted(c.pain_hypothesis)}")
         if c.value_hypothesis:
-            ev.append(f"- Hipótesis de valor: {c.value_hypothesis}")
+            ev.append(f"- Hipótesis de valor: {wrap_untrusted(c.value_hypothesis)}")
         if c.discovery_questions:
             ev.append("- Preguntas de discovery: " + " / ".join(c.discovery_questions[:3]))
         # A named decision-maker makes the messages feel personal.

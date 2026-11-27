@@ -24,6 +24,7 @@ from ...application.llm_json import clamp_int, extract_json_object
 from ...application.ports.company_enrichment import CompanyEnrichmentPort
 from ...application.ports.llm import LLMPort
 from ...application.ports.web_intel import WebIntelPort
+from ...application.untrusted import with_untrusted_notice, wrap_untrusted
 
 logger = logging.getLogger("prospeccion.enrichment")
 
@@ -107,7 +108,9 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
         evidence = self._collect_evidence(domain, name)
         prompt = self._estimate_prompt(domain, name, evidence)
         try:
-            raw = self._llm.complete(prompt, system=_SYSTEM, temperature=0.2, max_tokens=500)
+            raw = self._llm.complete(
+                prompt, system=with_untrusted_notice(_SYSTEM), temperature=0.2, max_tokens=500
+            )
         except Exception as exc:
             logger.warning("AI firmographics failed for %s: %s", domain, exc)
             return None
@@ -158,7 +161,7 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
         for p in intel.pages[:_MAX_PROMPT_PAGES]:
             label = "WEB EXTERNA" if p.source == "web" else "SITIO DE LA EMPRESA"
             head = f"### [{label}] {p.url}" + (f" — {p.title}" if p.title else "")
-            blocks.append(f"{head}\n{p.text[:_PAGE_CHARS]}")
+            blocks.append(f"{head}\n{wrap_untrusted(p.text[:_PAGE_CHARS])}")
         return "\n\n".join(blocks)
 
     @staticmethod

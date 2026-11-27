@@ -32,6 +32,8 @@ from ..ports.llm import LLMPort
 from ..ports.web_intel import SearchHit, WebIntel, WebIntelPort
 from ..web_scope import DEFAULT_COUNTRY, home_country, keep_local_hits, scope_to_country
 
+from ..untrusted import with_untrusted_notice, wrap_untrusted
+
 logger = logging.getLogger("prospeccion.people_scrape")
 
 _SYSTEM = (
@@ -223,9 +225,9 @@ class PeopleScrapeAgent:
             return {}
         blocks = [
             f"### {name}\n"
-            + "\n".join(
+            + wrap_untrusted("\n".join(
                 f"- {h.url} — " + " — ".join(filter(None, (h.title, h.snippet))) for h in hits
-            )
+            ))
             for name, hits in evidence.items()
         ]
         prompt = (
@@ -241,7 +243,7 @@ class PeopleScrapeAgent:
         )
         try:
             raw = self._llm.complete(
-                prompt, system=_DETAIL_SYSTEM, temperature=0.1, max_tokens=900
+                prompt, system=with_untrusted_notice(_DETAIL_SYSTEM), temperature=0.1, max_tokens=900
             )
         except Exception as exc:
             logger.warning("person detail LLM failed for %s: %s", company_name, exc)
@@ -402,7 +404,7 @@ class PeopleScrapeAgent:
         ordered = sorted(dossier.pages, key=lambda p: 0 if cls._is_leadership(p) else 1)
         for p in ordered[:_MAX_PAGES]:
             head = f"### {p.url}" + (f" — {p.title}" if p.title else "")
-            pages.append(f"{head}\n{select_passages(p.text, _ROLE_KEYWORDS, _PAGE_CHARS)}")
+            pages.append(f"{head}\n{wrap_untrusted(select_passages(p.text, _ROLE_KEYWORDS, _PAGE_CHARS))}")
         if pages:
             blocks.append("## PÁGINAS LEÍDAS (evidencia)\n" + "\n\n".join(pages))
         snippets = [
@@ -411,7 +413,9 @@ class PeopleScrapeAgent:
             if h.title or h.snippet
         ]
         if snippets:
-            blocks.append("## RESULTADOS DE BÚSQUEDA (evidencia)\n" + "\n".join(snippets))
+            blocks.append(
+                "## RESULTADOS DE BÚSQUEDA (evidencia)\n" + wrap_untrusted("\n".join(snippets))
+            )
         social = [
             f"- {h.url} — " + " — ".join(filter(None, (h.title, h.snippet)))
             for h in profiles[:_MAX_PROFILES]
@@ -419,7 +423,7 @@ class PeopleScrapeAgent:
         if social:
             blocks.append(
                 "## PERFILES PÚBLICOS DE LINKEDIN (título y extracto del buscador)\n"
-                + "\n".join(social)
+                + wrap_untrusted("\n".join(social))
             )
         return "\n\n".join(blocks)
 
@@ -439,7 +443,9 @@ class PeopleScrapeAgent:
             "Si no hay personas, devuelve personas: []."
         )
         try:
-            raw = self._llm.complete(prompt, system=_SYSTEM, temperature=0.1, max_tokens=1800)
+            raw = self._llm.complete(
+                prompt, system=with_untrusted_notice(_SYSTEM), temperature=0.1, max_tokens=1800
+            )
         except Exception as exc:
             logger.warning("people scrape LLM failed for %s: %s", company.domain, exc)
             return None
