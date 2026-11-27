@@ -66,6 +66,7 @@ products:
 
   genesys_cloud_cx:
     name: "Genesys Cloud CX"
+    synonyms: ["genesys", "genesys cloud", "genesys cloud cx", "plataforma de contact center"]   # palabras con que se nombra al producto en el chat
     description: "Plataforma omnicanal de contact center en la nube."
     use_cases:
       - key: contact_center_omnicanal
@@ -110,26 +111,32 @@ products:
 
   agentes_ia:
     name: "Agentes de IA"
+    synonyms: ["agentes de ia", "agente de ia", "agentes ia", "agentes de inteligencia artificial", "agentes conversacionales", "asistentes virtuales", "chatbot", "chatbots", "voicebot", "ia conversacional"]   # palabras con que se nombra al producto en el chat
     description: "Inteligencia artificial conversacional por texto y voz para automatizar y asistir la atención y la gestión con clientes."
     use_cases:
       - key: ventas
         name: "Ventas"
+        synonyms: ["automatizar ventas", "automatizar la venta", "calificar prospectos"]
         description: "Agentes que califican y atienden prospectos y clientes en procesos comerciales."
         titles: ["Gerente comercial", "Gerente de ventas", "Director comercial"]
       - key: cobranzas
         name: "Cobranzas"
+        synonyms: ["automatizar cobranzas", "automatizar la cobranza", "automatizar la gestion de cobranza", "cobranza automatizada", "cobranzas automatizadas", "recordatorios de pago"]
         description: "Agentes que gestionan recordatorios y negociación de pagos con la cartera."
         titles: ["Gerente de cartera", "Jefe de cobranzas", "Gerente de recuperación"]
       - key: atencion_cliente
         name: "Atención al cliente"
+        synonyms: ["automatizar la atencion al cliente", "automatizar atencion al cliente", "atencion automatizada"]
         description: "Agentes que resuelven consultas frecuentes de clientes por texto y voz."
         titles: ["Gerente de contact center", "Gerente de experiencia del cliente"]
       - key: soporte_tecnico
         name: "Soporte técnico"
+        synonyms: ["soporte tecnico automatizado", "automatizar el soporte"]
         description: "Agentes que diagnostican y resuelven incidencias de primer nivel."
         titles: ["Gerente de operaciones", "Gerente de soporte"]
       - key: agendamiento
         name: "Agendamiento"
+        synonyms: ["agendar citas", "automatizar el agendamiento", "automatizar citas"]
         description: "Agentes que coordinan citas y reservas con clientes."
         titles: ["Gerente de operaciones", "Gerente de experiencia del cliente"]
       - key: automatizacion_interna
@@ -176,6 +183,7 @@ products:
 
   socialhub:
     name: "SocialHub"
+    synonyms: ["socialhub", "social hub", "gestion de redes sociales"]   # palabras con que se nombra al producto en el chat
     description: "Unifica en una sola vista los comentarios y mensajes de las redes sociales."
     use_cases:
       - key: gestion_redes
@@ -208,6 +216,7 @@ products:
 
   smartnoc:
     name: "SmartNOC"
+    synonyms: ["smartnoc", "smart noc", "monitoreo de genesys"]   # palabras con que se nombra al producto en el chat
     description: "Monitoreo en la nube de los recursos de Genesys Cloud (licencias, troncales) con alertas por email y WhatsApp."
     use_cases:
       - key: monitoreo_genesys
@@ -236,6 +245,7 @@ products:
 
   cx_video:
     name: "CX Video"
+    synonyms: ["cx video", "atencion por video", "videollamada", "video atencion"]   # palabras con que se nombra al producto en el chat
     description: "Canal de video entre agente y cliente, con sesiones inmediatas o agendadas."
     use_cases:
       - key: atencion_video
@@ -266,6 +276,7 @@ products:
 
   cloud_code:
     name: "Cloud Code"
+    synonyms: ["cloud code", "desarrollo a la medida", "integraciones de sistemas"]   # palabras con que se nombra al producto en el chat
     description: "Integraciones y desarrollo de software a la medida."
     use_cases:
       - key: integraciones
@@ -302,6 +313,7 @@ products:
 
   consultoria_cx:
     name: "Consultoría CX"
+    synonyms: ["consultoria cx", "consultoria de experiencia del cliente", "consultoria de experiencia"]   # palabras con que se nombra al producto en el chat
     description: "Consultoría tecnológica de experiencia de cliente."
     use_cases:
       - key: diseno_experiencia
@@ -334,6 +346,7 @@ products:
 
   contact_center_bpo:
     name: "Contact Center y Back Office"
+    synonyms: ["contact center tercerizado", "tercerizar la atencion", "externalizar la atencion", "servicio de bpo", "outsourcing de contact center", "back office"]   # palabras con que se nombra al producto en el chat
     description: "Servicio externalizado de contact center y back office."
     use_cases:
       - key: externalizacion_atencion

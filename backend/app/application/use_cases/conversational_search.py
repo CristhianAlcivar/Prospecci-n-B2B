@@ -17,6 +17,7 @@ from ..agents.search_orchestrator import (
     SearchOrchestrator,
     build_payload,
 )
+from ..discovery.patch import StatePatch, describe_patch, parse_patch
 from ..errors import NotFoundError, ValidationError
 from ...domain.entities.search_conversation import (
     SearchChatMessage,
@@ -55,9 +56,19 @@ class ConversationalCompanySearch:
         message: str,
         conversation_id: str | None = None,
         user_id: str | None = None,
+        context: object = None,
+        patch: object = None,
+        limit: int | None = None,
     ) -> ConversationalSearchOutcome:
         text = (message or "").strip()
-        if not text:
+        # A patch is the UI's deterministic path: it needs no message. A
+        # message with a patch is ambiguous (which one wins?), so it is refused.
+        parsed_patch: StatePatch | None = parse_patch(patch) if patch is not None else None
+        if parsed_patch is not None and parsed_patch.empty:
+            parsed_patch = None
+        if parsed_patch is not None and text:
+            raise ValidationError("Envía un mensaje o un patch, no ambos")
+        if not text and parsed_patch is None:
             raise ValidationError("El mensaje no puede estar vacío")
         conversation: SearchConversation | None = None
         if conversation_id:
@@ -71,13 +82,24 @@ class ConversationalCompanySearch:
                 workspace_id=workspace_id, created_by=user_id
             )
         history = list(conversation.messages)[-self._history_limit :]
-        search = self._orchestrator.run(
-            text,
-            history,
-            **_context_kwargs(
-                self._orchestrator.run, workspace_id=workspace_id, user_id=user_id
-            ),
-        )
+        if parsed_patch is not None:
+            # Readable content for the thread ("Quitar filtro: ventas mínimas").
+            text = describe_patch(parsed_patch)
+            search = self._orchestrator.run_patch(
+                parsed_patch, history, context=context, limit=limit, label=text
+            )
+        else:
+            search = self._orchestrator.run(
+                text,
+                history,
+                **_context_kwargs(
+                    self._orchestrator.run,
+                    workspace_id=workspace_id,
+                    user_id=user_id,
+                    context=context,
+                    limit=limit,
+                ),
+            )
         if not conversation.title:
             conversation.title = (search.title or text)[:120]
         user_message = conversation.add_message("user", text)

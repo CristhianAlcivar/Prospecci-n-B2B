@@ -115,7 +115,8 @@ def test_plan_with_two_tasks_runs_both_workers_and_keeps_order():
     assert res.primary.lookup is True
     # interpret_task guardrails applied per task: hallucinated bound dropped.
     assert res.primary.filter.min_revenue is None
-    assert res.tasks[1].filter.province == "Guayas"
+    # La provincia se normaliza (sin acentos, mayúsculas) contra las 24 de Ecuador.
+    assert res.tasks[1].filter.province == "GUAYAS"
     assert res.tasks[1].total == 2
     assert res.intent.startswith("Comparar TRANSFERUNION")
     assert res.title == "TRANSFERUNION vs call centers"
@@ -367,9 +368,10 @@ def test_consult_turn_computes_the_insight_and_feeds_it_to_the_advisor():
     assert "Pregunta del usuario" in advisor_prompt  # asesor, no sintetizador
 
 
-def test_search_turn_does_not_pay_for_aggregates():
-    """Modo "buscar": ni agregados ni llamada de síntesis — el camino barato
-    de siempre."""
+def test_search_turn_computes_aggregates_but_skips_the_synthesis_call():
+    """Modo "buscar": sin llamada de síntesis (el camino barato de siempre),
+    pero con agregados: los indicadores de la tabla (afinidad alta, con
+    teléfono, por país) salen del insight de CADA búsqueda (contrato it. 1)."""
     repo = _InsightRepo(
         {"software": [_company(name="SOFTWARE ANDINO SA")]}, _insight()
     )
@@ -381,10 +383,10 @@ def test_search_turn_does_not_pay_for_aggregates():
 
     res = orch.run("empresas de software")
 
-    assert repo.insight_calls == 0
+    assert repo.insight_calls == 1
     assert len(llm.prompts) == 1  # solo el planner
     assert res.mode == "buscar"
-    assert res.primary.insight is None
+    assert res.primary.insight is not None
 
 
 def test_consult_turn_can_answer_from_history_without_querying():
@@ -521,7 +523,7 @@ def test_suggestions_after_no_results_offer_to_widen_the_search():
 
     res = orch.run("call centers en Bolívar")
 
-    assert "Búscalas en todo el país, no solo en Bolívar" in res.suggestions
+    assert "Búscalas en todo el país, no solo en BOLIVAR" in res.suggestions
 
 
 def test_suggestions_for_one_company_are_about_that_company():
@@ -533,7 +535,10 @@ def test_suggestions_for_one_company_are_about_that_company():
     # Sales-judgement chips are worded as investigation commands, so clicking
     # them really runs the ficha de venta instead of promising it.
     assert "Investiga a CONTACT CENTER GUAYAS SA para venta" in res.suggestions
-    assert "Muéstrame empresas parecidas en GUAYAS" in res.suggestions
+    # "Empresas parecidas" se quitó: no hay modelo de similitud, y un chip no
+    # puede prometer lo que el chat no hace. Se ofrece algo que sí corre.
+    assert not any("parecidas" in c for c in res.suggestions)
+    assert "Explica la afinidad de CONTACT CENTER GUAYAS SA" in res.suggestions
     assert "¿Por qué encajaría con un contact center?" not in res.suggestions
 
 
@@ -661,7 +666,7 @@ def test_investigar_task_runs_the_sales_intel_and_the_llm_advises_from_the_ficha
     # Real next steps, each one an action the chat performs.
     assert res.suggestions == [
         "Prepárame la llamada con ACME S.A.",
-        "Muéstrame empresas parecidas en GUAYAS",
+        "Explica la afinidad de ACME S.A.",
         "Actualiza la investigación de ACME S.A.",
     ]
     # The ficha travels in the payload: reopening the thread replays it.

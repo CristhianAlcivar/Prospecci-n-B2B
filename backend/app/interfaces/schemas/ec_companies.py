@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...domain.entities.ec_company import EcCompany
 from ...domain.services.genesys_fit import score_genesys_fit
@@ -194,10 +196,38 @@ class EcCompaniesResult(BaseModel):
     coverage_note: str | None = None
 
 
+class ChatContext(BaseModel):
+    """Lo que la UI tiene elegido en pantalla (se aplica como filtro del usuario)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    countries: list[str] = Field(default_factory=list)
+    product: str | None = None
+
+
+class ChatPatch(BaseModel):
+    """Cambio determinista sobre el estado de la última búsqueda del hilo.
+    Los campos admitidos en ``set``/``remove`` se validan contra el contrato
+    (422 si hay uno desconocido)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    set: dict[str, Any] = Field(default_factory=dict)
+    remove: list[str] = Field(default_factory=list)
+    select: list[str] = Field(default_factory=list)
+    deselect: list[str] = Field(default_factory=list)
+    offset: int | None = Field(default=None, ge=0)
+
+
 class ChatRequest(BaseModel):
-    message: str
+    # Vacío solo es válido con ``patch`` (el parche no pasa por el planificador).
+    message: str = ""
     # Continue an existing thread; omit (or null) to start a new conversation.
     conversation_id: str | None = None
+    context: ChatContext | None = None
+    patch: ChatPatch | None = None
+    # Tamaño de página (por defecto 20).
+    limit: int | None = Field(default=None, ge=1, le=100)
 
 
 class AppliedFilter(BaseModel):
@@ -227,6 +257,10 @@ class AppliedFilter(BaseModel):
     # results (the chat's default for sector searches). Default False =
     # "not applied", mirroring the EcCompanyFilter field.
     exclude_defunct: bool = False
+    # --- iteración 1 ---
+    countries: list[str] = Field(default_factory=list)
+    product: str | None = None
+    min_tier: str | None = None
 
 
 class InsightBucket(BaseModel):
@@ -247,6 +281,37 @@ class ChatInsight(BaseModel):
     with_employees: int = 0
     by_province: list[InsightBucket] = Field(default_factory=list)
     by_activity: list[InsightBucket] = Field(default_factory=list)
+    # --- iteración 1 ---
+    by_country: list[tuple[str, int]] = Field(default_factory=list)
+    # Empresas con tier "alta" para el producto activo (o Genesys), sobre todo
+    # el universo de coincidencias.
+    high_affinity: int | None = None
+    # Responsables identificados: null = aún no disponible (nunca se muestra como 0).
+    with_people: int | None = None
+
+
+class StateFilterOut(BaseModel):
+    field: str
+    label: str
+    value: str | int | float | bool | None
+    origin: str  # user | inherited | default
+    removable: bool = True
+
+
+class ChatState(BaseModel):
+    """Memoria de la búsqueda tras el turno (forma exacta del contrato)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    objective: str | None = None
+    product: str | None = None
+    use_case: str | None = None
+    countries: list[str] = Field(default_factory=list)
+    filters: list[StateFilterOut] = Field(default_factory=list)
+    order_by: str | None = None
+    result_set_id: str | None = None
+    selected: list[str] = Field(default_factory=list)
+    excluded: list[str] = Field(default_factory=list)
 
 
 class SalesFindingOut(BaseModel):
@@ -336,6 +401,14 @@ class ChatTaskResult(BaseModel):
     insight: ChatInsight | None = None
     # Present only for kind="investigar" once the company was resolved.
     sales_intel: SalesIntelOut | None = None
+    # --- iteración 1: paginación, restricciones descartadas y explicación ---
+    offset: int = 0
+    limit: int = 20
+    has_more: bool = False
+    # Lo que el validador del plan descartó o corrigió (el redactor lo explica).
+    notes: list[str] = Field(default_factory=list)
+    # Solo en la intención explicar_puntuacion: la puntuación completa.
+    score_explanation: ProductScoreOut | None = None
 
 
 class ChatResponse(BaseModel):
@@ -357,6 +430,10 @@ class ChatResponse(BaseModel):
     seq: int | None = None
     # Every task the orchestrator ran for this turn (1..N, primary first).
     tasks: list[ChatTaskResult] = Field(default_factory=list)
+    # --- iteración 1 ---
+    state: ChatState | None = None
+    intent_type: str | None = None
+    notes: list[str] = Field(default_factory=list)
 
 
 class ChatMessageOut(BaseModel):
