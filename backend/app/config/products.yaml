@@ -1,0 +1,367 @@
+# Catálogo comercial de productos SETEINFO y reglas de puntuación.
+#
+# IMPORTANTE: los pesos, las afinidades por sector, los umbrales y los
+# criterios de ICP de este archivo son VALORES INICIALES y están SUJETOS A
+# VALIDACIÓN COMERCIAL. Ajustarlos aquí (no en prompts ni en código) basta:
+# el archivo se recarga solo cuando cambia su fecha de modificación. Si se
+# cambia cualquier regla, súbase también scoring.model_version para que el
+# script scripts/score_products.py recalcule las puntuaciones guardadas.
+#
+# Lectura de números: afinidad 0-100 = qué tan bien encaja el sector con el
+# producto; NO es probabilidad de cierre.
+#
+# Claves de target_industries (peso 0-100):
+#   sector: clave de app/domain/services/sectors.py
+#   ciiu:   prefijo CIIU explícito, p. ej. "K64"
+#
+# Cada producto puede sobrescribir cualquier valor del bloque `scoring`
+# con su propio bloque `scoring:` (se fusiona clave a clave).
+version: "2026-11-27.1"
+disclaimer: "Afinidad estimada a partir de datos del registro; no es probabilidad de cierre."
+
+# Cargos que nunca se proponen como comprador (ningún producto puede
+# incluirlos en `titles` ni en sus casos de uso; se valida al cargar).
+excluded_titles:
+  - "Representante legal"
+
+scoring:
+  model_version: "scoring-2026-11-27.1"
+  priority_weights:
+    affinity: 0.40
+    economic_capacity: 0.30
+    contactability: 0.15
+    data_quality: 0.15
+  # priority >= alta -> "alta"; priority >= media -> "media"; si no "baja".
+  tiers:
+    alta: 65
+    media: 40
+  confidence:
+    # "alta" exige sector por código CIIU, todos los componentes y estos mínimos.
+    high_min_data_quality: 50
+    high_min_contactability: 25
+  # Ajuste de afinidad por encaje de tamaño con el ICP (solo si el tamaño es conocido).
+  size_fit:
+    max_bonus: 10      # puntos si supera 10x el mínimo del ICP
+    max_penalty: 20    # puntos de penalización cuando el tamaño es casi nulo frente al mínimo (proporcional)
+  # Capacidad económica: escala logarítmica entre piso (0 pts) y techo (100 pts).
+  economic:
+    revenue_floor_usd: 100000
+    revenue_ceiling_usd: 100000000
+    employees_floor: 5
+    employees_ceiling: 1000
+    revenue_share: 0.6   # peso de ventas cuando hay ventas y empleados
+  contactability:
+    phone: 45
+    email: 30
+    website: 25
+  data_quality:
+    completeness_share: 0.7   # el resto lo aporta la antigüedad del balance
+    # puntos de frescura según años desde el último balance (0, 1, 2, 3, 4+)
+    freshness_by_age: [100, 100, 66, 33, 0]
+  # Tipos de cambio a USD (moneda -> factor). Vacío: importes en otra moneda
+  # cuentan como DESCONOCIDOS; nunca se convierten a ojo.
+  fx_to_usd: {}
+
+products:
+
+  genesys_cloud_cx:
+    name: "Genesys Cloud CX"
+    description: "Plataforma omnicanal de contact center en la nube."
+    use_cases:
+      - key: contact_center_omnicanal
+        name: "Contact center omnicanal"
+        description: "Atender voz, chat, correo y redes desde una sola plataforma en la nube."
+        titles: ["Gerente de contact center", "Gerente de operaciones"]
+      - key: experiencia_cliente
+        name: "Experiencia del cliente"
+        description: "Unificar la experiencia de cliente y medir la calidad de atención."
+        titles: ["Gerente de experiencia del cliente", "Director de CX"]
+    target_industries:
+      - {sector: call_center, weight: 95}
+      - {sector: cobranza, weight: 85}
+      - {sector: banca, weight: 90}
+      - {sector: financiero, weight: 75}
+      - {sector: seguros, weight: 85}
+      - {sector: medicina_prepagada, weight: 85}
+      - {sector: telecomunicaciones, weight: 90}
+      - {sector: servicios_publicos, weight: 70}
+      - {sector: salud, weight: 60}
+      - {sector: aerolineas_turismo, weight: 60}
+      - {sector: retail, weight: 55}
+      - {sector: courier, weight: 50}
+      - {sector: educacion, weight: 35}
+      - {sector: hoteles, weight: 30}
+      - {sector: software, weight: 25}
+    default_affinity: 20
+    icp:
+      min_employees: 50
+      min_revenue_usd: 2000000
+      traits: ["Opera un centro de contacto propio o tercerizado", "Alto volumen de interacciones con clientes"]
+    relevant_traits: ["Más de 20 agentes", "Atención por varios canales", "Plataforma de contact center obsoleta o on-premise"]
+    departments: ["Contact center", "Operaciones", "Experiencia del cliente", "Tecnología"]
+    titles:
+      - "Gerente de contact center"
+      - "Gerente de operaciones"
+      - "Gerente de experiencia del cliente"
+      - "Gerente de tecnología"
+    affinity_criteria: ["Sector con atención masiva a clientes", "Tamaño suficiente para un contact center"]
+    prerequisites: []
+    needs_validation: ["Plataforma de contact center actual", "Número de agentes"]
+
+  agentes_ia:
+    name: "Agentes de IA"
+    description: "Inteligencia artificial conversacional por texto y voz para automatizar y asistir la atención y la gestión con clientes."
+    use_cases:
+      - key: ventas
+        name: "Ventas"
+        description: "Agentes que califican y atienden prospectos y clientes en procesos comerciales."
+        titles: ["Gerente comercial", "Gerente de ventas", "Director comercial"]
+      - key: cobranzas
+        name: "Cobranzas"
+        description: "Agentes que gestionan recordatorios y negociación de pagos con la cartera."
+        titles: ["Gerente de cartera", "Jefe de cobranzas", "Gerente de recuperación"]
+      - key: atencion_cliente
+        name: "Atención al cliente"
+        description: "Agentes que resuelven consultas frecuentes de clientes por texto y voz."
+        titles: ["Gerente de contact center", "Gerente de experiencia del cliente"]
+      - key: soporte_tecnico
+        name: "Soporte técnico"
+        description: "Agentes que diagnostican y resuelven incidencias de primer nivel."
+        titles: ["Gerente de operaciones", "Gerente de soporte"]
+      - key: agendamiento
+        name: "Agendamiento"
+        description: "Agentes que coordinan citas y reservas con clientes."
+        titles: ["Gerente de operaciones", "Gerente de experiencia del cliente"]
+      - key: automatizacion_interna
+        name: "Automatización interna"
+        description: "Agentes que atienden consultas internas de empleados y procesos."
+        titles: ["Gerente de tecnología", "Gerente de operaciones"]
+      - key: asistencia_operadores
+        name: "Asistencia a operadores humanos"
+        description: "Agentes que sugieren respuestas y resumen interacciones para los operadores."
+        titles: ["Gerente de contact center", "Gerente de operaciones"]
+    target_industries:
+      - {sector: cobranza, weight: 95}
+      - {sector: call_center, weight: 90}
+      - {sector: banca, weight: 85}
+      - {sector: financiero, weight: 85}
+      - {sector: seguros, weight: 80}
+      - {sector: medicina_prepagada, weight: 80}
+      - {sector: telecomunicaciones, weight: 85}
+      - {sector: retail, weight: 70}
+      - {sector: servicios_publicos, weight: 65}
+      - {sector: salud, weight: 60}
+      - {sector: educacion, weight: 55}
+      - {sector: aerolineas_turismo, weight: 55}
+      - {sector: courier, weight: 55}
+      - {sector: hoteles, weight: 45}
+      - {sector: software, weight: 40}
+    default_affinity: 25
+    icp:
+      min_employees: 30
+      min_revenue_usd: 1000000
+      traits: ["Volumen alto de interacciones repetitivas", "Cartera de clientes extensa"]
+    relevant_traits: ["Gestión de cartera vencida", "Equipos comerciales grandes", "Atención por WhatsApp o telefonía"]
+    departments: ["Cobranzas", "Cartera", "Comercial", "Operaciones", "Contact center"]
+    titles:
+      - "Gerente de cartera"
+      - "Jefe de cobranzas"
+      - "Gerente de recuperación"
+      - "Gerente de operaciones"
+      - "Gerente comercial"
+      - "Gerente de ventas"
+    affinity_criteria: ["Interacciones repetitivas de alto volumen", "Cobranza o venta telefónica"]
+    prerequisites: []
+    needs_validation: ["Caso de uso prioritario (ventas, cobranzas, atención)", "Canales actuales de atención"]
+
+  socialhub:
+    name: "SocialHub"
+    description: "Unifica en una sola vista los comentarios y mensajes de las redes sociales."
+    use_cases:
+      - key: gestion_redes
+        name: "Gestión de redes sociales"
+        description: "Responder comentarios y mensajes de varias redes desde un solo lugar."
+        titles: ["Gerente de marketing", "Gerente de experiencia del cliente"]
+    target_industries:
+      - {sector: retail, weight: 85}
+      - {sector: telecomunicaciones, weight: 85}
+      - {sector: banca, weight: 70}
+      - {sector: financiero, weight: 65}
+      - {sector: seguros, weight: 65}
+      - {sector: aerolineas_turismo, weight: 75}
+      - {sector: hoteles, weight: 65}
+      - {sector: educacion, weight: 65}
+      - {sector: courier, weight: 55}
+      - {sector: servicios_publicos, weight: 50}
+      - {sector: salud, weight: 50}
+    default_affinity: 20
+    icp:
+      min_employees: 30
+      min_revenue_usd: 1000000
+      traits: ["Marca con presencia activa en redes sociales"]
+    relevant_traits: ["Alto volumen de menciones y mensajes", "Equipo de community management"]
+    departments: ["Marketing", "Experiencia del cliente", "Atención al cliente"]
+    titles: ["Gerente de marketing", "Gerente de experiencia del cliente", "Jefe de atención al cliente"]
+    affinity_criteria: ["Marca de consumo masivo con atención en redes"]
+    prerequisites: []
+    needs_validation: ["Redes sociales en las que atiende", "Volumen mensual de mensajes"]
+
+  smartnoc:
+    name: "SmartNOC"
+    description: "Monitoreo en la nube de los recursos de Genesys Cloud (licencias, troncales) con alertas por email y WhatsApp."
+    use_cases:
+      - key: monitoreo_genesys
+        name: "Monitoreo de Genesys Cloud"
+        description: "Vigilar licencias y troncales y recibir alertas oportunas."
+        titles: ["Gerente de tecnología", "Jefe de infraestructura", "Gerente de operaciones"]
+    target_industries:
+      - {sector: call_center, weight: 80}
+      - {sector: banca, weight: 70}
+      - {sector: telecomunicaciones, weight: 70}
+      - {sector: seguros, weight: 65}
+      - {sector: financiero, weight: 60}
+      - {sector: medicina_prepagada, weight: 60}
+      - {sector: cobranza, weight: 70}
+    default_affinity: 10
+    icp:
+      min_employees: 100
+      min_revenue_usd: 5000000
+      traits: ["Usa Genesys Cloud"]
+    relevant_traits: ["Operación de contact center crítica", "Varias troncales y licencias"]
+    departments: ["Tecnología", "Infraestructura", "Operaciones", "Contact center"]
+    titles: ["Gerente de tecnología", "Jefe de infraestructura", "Gerente de operaciones"]
+    affinity_criteria: ["Contact center de tamaño medio o grande"]
+    prerequisites: ["Usar Genesys Cloud"]
+    needs_validation: ["Usa Genesys Cloud (requisito previo)", "Cantidad de licencias y troncales"]
+
+  cx_video:
+    name: "CX Video"
+    description: "Canal de video entre agente y cliente, con sesiones inmediatas o agendadas."
+    use_cases:
+      - key: atencion_video
+        name: "Atención por video"
+        description: "Atender o asesorar a clientes por video, al instante o con cita."
+        titles: ["Gerente de experiencia del cliente", "Gerente de contact center"]
+    target_industries:
+      - {sector: banca, weight: 80}
+      - {sector: financiero, weight: 70}
+      - {sector: seguros, weight: 75}
+      - {sector: medicina_prepagada, weight: 70}
+      - {sector: salud, weight: 75}
+      - {sector: educacion, weight: 60}
+      - {sector: retail, weight: 50}
+      - {sector: telecomunicaciones, weight: 55}
+      - {sector: aerolineas_turismo, weight: 40}
+    default_affinity: 15
+    icp:
+      min_employees: 50
+      min_revenue_usd: 2000000
+      traits: ["Asesoría o venta consultiva a distancia"]
+    relevant_traits: ["Trámites que hoy exigen visita presencial", "Venta consultiva de alto valor"]
+    departments: ["Experiencia del cliente", "Contact center", "Canales digitales"]
+    titles: ["Gerente de experiencia del cliente", "Gerente de contact center", "Gerente de canales digitales"]
+    affinity_criteria: ["Servicios que se benefician de la atención presencial a distancia"]
+    prerequisites: []
+    needs_validation: ["Procesos que hoy requieren atención presencial"]
+
+  cloud_code:
+    name: "Cloud Code"
+    description: "Integraciones y desarrollo de software a la medida."
+    use_cases:
+      - key: integraciones
+        name: "Integraciones"
+        description: "Conectar sistemas propios y de terceros con plataformas de atención."
+        titles: ["Gerente de tecnología", "Arquitecto de soluciones"]
+      - key: desarrollo_medida
+        name: "Desarrollo a la medida"
+        description: "Construir aplicaciones específicas para necesidades del negocio."
+        titles: ["Gerente de tecnología", "Jefe de desarrollo"]
+    target_industries:
+      - {sector: banca, weight: 70}
+      - {sector: financiero, weight: 70}
+      - {sector: seguros, weight: 65}
+      - {sector: telecomunicaciones, weight: 70}
+      - {sector: call_center, weight: 65}
+      - {sector: retail, weight: 60}
+      - {sector: servicios_publicos, weight: 55}
+      - {sector: salud, weight: 50}
+      - {sector: courier, weight: 50}
+      - {sector: educacion, weight: 45}
+      - {sector: software, weight: 40}
+    default_affinity: 25
+    icp:
+      min_employees: 50
+      min_revenue_usd: 2000000
+      traits: ["Sistemas heterogéneos que requieren integración"]
+    relevant_traits: ["Varios sistemas internos", "Procesos con poca automatización"]
+    departments: ["Tecnología", "Arquitectura", "Desarrollo"]
+    titles: ["Gerente de tecnología", "Arquitecto de soluciones", "Jefe de desarrollo"]
+    affinity_criteria: ["Empresa con operación apoyada en múltiples sistemas"]
+    prerequisites: []
+    needs_validation: ["Sistemas a integrar", "Capacidad interna de desarrollo"]
+
+  consultoria_cx:
+    name: "Consultoría CX"
+    description: "Consultoría tecnológica de experiencia de cliente."
+    use_cases:
+      - key: diseno_experiencia
+        name: "Diseño de la experiencia"
+        description: "Diagnosticar y rediseñar el recorrido y los canales de atención."
+        titles: ["Gerente de experiencia del cliente", "Director de CX"]
+    target_industries:
+      - {sector: banca, weight: 80}
+      - {sector: financiero, weight: 70}
+      - {sector: seguros, weight: 75}
+      - {sector: medicina_prepagada, weight: 70}
+      - {sector: telecomunicaciones, weight: 80}
+      - {sector: retail, weight: 65}
+      - {sector: servicios_publicos, weight: 60}
+      - {sector: salud, weight: 60}
+      - {sector: aerolineas_turismo, weight: 55}
+      - {sector: educacion, weight: 50}
+      - {sector: call_center, weight: 60}
+    default_affinity: 20
+    icp:
+      min_employees: 80
+      min_revenue_usd: 3000000
+      traits: ["Iniciativa de mejora de experiencia de cliente"]
+    relevant_traits: ["Quejas o baja satisfacción", "Transformación digital en curso"]
+    departments: ["Experiencia del cliente", "Operaciones", "Tecnología"]
+    titles: ["Gerente de experiencia del cliente", "Director de CX", "Gerente de operaciones"]
+    affinity_criteria: ["Sector donde la experiencia de cliente diferencia"]
+    prerequisites: []
+    needs_validation: ["Iniciativa vigente de experiencia de cliente"]
+
+  contact_center_bpo:
+    name: "Contact Center y Back Office"
+    description: "Servicio externalizado de contact center y back office."
+    use_cases:
+      - key: externalizacion_atencion
+        name: "Externalización de la atención"
+        description: "Tercerizar la atención de clientes y los procesos de respaldo."
+        titles: ["Gerente de operaciones", "Gerente de contact center"]
+    target_industries:
+      - {sector: banca, weight: 70}
+      - {sector: financiero, weight: 75}
+      - {sector: seguros, weight: 75}
+      - {sector: medicina_prepagada, weight: 70}
+      - {sector: telecomunicaciones, weight: 75}
+      - {sector: retail, weight: 70}
+      - {sector: servicios_publicos, weight: 65}
+      - {sector: courier, weight: 55}
+      - {sector: educacion, weight: 45}
+      - {sector: salud, weight: 45}
+      # Quien ya es BPO es competidor o socio, no comprador natural.
+      - {sector: call_center, weight: 25}
+      - {sector: cobranza, weight: 30}
+    default_affinity: 15
+    icp:
+      min_employees: 100
+      min_revenue_usd: 5000000
+      traits: ["Atención al cliente propia que desea externalizar"]
+    relevant_traits: ["Picos de demanda", "Costos de operación altos en atención"]
+    departments: ["Operaciones", "Contact center", "Compras"]
+    titles: ["Gerente de operaciones", "Gerente de contact center", "Gerente de compras"]
+    affinity_criteria: ["Empresa grande con atención masiva y sin foco en operarla"]
+    prerequisites: []
+    needs_validation: ["Intención de externalizar", "Volumen de interacciones mensual"]
