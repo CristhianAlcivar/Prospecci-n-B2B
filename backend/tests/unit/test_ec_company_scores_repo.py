@@ -81,7 +81,12 @@ def test_runner_recomputes_when_model_version_changes(env):
 
 def test_order_by_priority_nulls_last_and_filters(env):
     sf, repo = env
-    _run(sf, product_keys=["genesys_cloud_cx"], country="EC", limit=2)  # la taller queda sin puntuar
+    _run(sf, product_keys=["genesys_cloud_cx"], country="EC")
+    # La taller queda sin puntuar. Se borra a mano: con ``limit`` el runner
+    # elige por id (aleatorio), así que no se puede fijar cuál queda fuera.
+    with sf() as s:
+        s.query(EcCompanyScoreModel).filter(EcCompanyScoreModel.ruc == "1390000000001").delete()
+        s.commit()
     flt = EcCompanyFilter(countries=("EC",), product_key="genesys_cloud_cx", order_by="priority")
     rows = repo.list(flt)
     assert [c.name for c in rows][-1] == "TALLER SIN DATOS"  # nulos al final
