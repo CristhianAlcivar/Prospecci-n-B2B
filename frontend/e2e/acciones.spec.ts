@@ -83,6 +83,7 @@ test('todos los botones visibles de /buscar hacen algo', async ({ page, consoleE
   // Investigar para venta (fila): emite la petición; la interceptamos
   await page.getByRole('button', { name: 'Investigar para venta' }).first().click();
   await expect.poll(() => sent.length).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
   consoleErrors.length = 0; // el 503 lo provoca la propia intercepción de la prueba
 
   // Nueva conversación y conversaciones guardadas
