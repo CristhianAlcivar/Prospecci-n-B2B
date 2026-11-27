@@ -19,7 +19,7 @@ def test_enrich_person_fills_history(_live_app, client):
         company_id=company.id,
         name="María García",
         title="Analista",
-        source="apollo",
+        source="mock",  # demo rows may still be filled with demo data
     )
     container.company_people_repo.replace_for_company(company.id, [person])
 

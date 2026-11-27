@@ -72,12 +72,13 @@ def test_bring_contacts_reveals_emails(_live_app, client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["decision_makers"] >= 1
-    # Test env uses the fallback provider → a deterministic demo email.
-    assert body["enriched"] >= 1
+    # Test env uses the fallback provider: it must NOT invent an email, and
+    # a demo answer is never counted as a revealed contact.
+    assert body["enriched"] == 0
 
     contacts = client.get(f"/api/companies/{company.id}/contacts").json()
     carla = next(c for c in contacts if c["name"] == "Carla Directora")
-    assert carla["email"]
+    assert not carla["email"]
 
 
 def test_contacts_expose_the_company_switchboard_for_direct_line_less_rows(

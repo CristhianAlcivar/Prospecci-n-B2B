@@ -177,7 +177,9 @@ def test_fallback_provider_is_deterministic_and_labeled_mock():
     assert dir1.provider == "mock"
     assert len(dir1.employees) >= 8
     assert [e.name for e in dir1.employees] == [e.name for e in dir2.employees]
-    assert all(e.email and e.email.endswith("@acme.com") for e in dir1.employees)
+    assert all(e.email is None and e.phone is None for e in dir1.employees)
+    m = fb.match_person(name="Ana Perez", company="Acme")
+    assert m.email is None and m.phone is None and m.email_status != "guessed"
 
 
 def test_refresh_unifies_the_same_person_written_differently():

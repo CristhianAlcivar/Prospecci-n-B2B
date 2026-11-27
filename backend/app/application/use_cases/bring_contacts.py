@@ -111,7 +111,13 @@ class BringCompanyContacts:
             except Exception:  # pragma: no cover - best-effort per person
                 logger.exception("contact enrich failed for %s", p.name)
                 continue
-            if updated.email:
+            # Only a real, confirmed address counts as "revealed": demo rows
+            # and inferred ("guessed") emails are not contacts.
+            if (
+                updated.email
+                and updated.source != "mock"
+                and ((updated.details or {}).get("email_status") or "").lower() != "guessed"
+            ):
                 enriched += 1
 
         with_email = sum(1 for p in self._people.list_by_company(company_id) if p.email)

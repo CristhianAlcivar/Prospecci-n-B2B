@@ -581,8 +581,6 @@ def test_enrich_person_relabels_a_mock_row_filled_with_real_data(people):
     [
         ("pipeline", "apollo"),  # a provider must not claim our own finding
         ("supercias", "apollo"),  # nor relabel the official registry
-        ("web", "mock"),  # the demo fallback answers every match with "mock"
-        ("apollo", "mock"),
     ],
 )
 def test_enrich_person_never_downgrades_a_better_source(people, row_source, match_source):
@@ -601,6 +599,50 @@ def test_enrich_person_never_downgrades_a_better_source(people, row_source, matc
 
     assert updated.title == "Gerente"  # the overlay still happened
     assert people.get(person.id).source == row_source  # the label did not
+
+
+@pytest.mark.parametrize("row_source", ["web", "apollo", "pipeline"])
+def test_enrich_person_ignores_mock_match_on_a_real_row(people, row_source):
+    """Demo data (and inferred emails) must never overwrite a real row."""
+    company = _company()
+    person = _person(company.id, "Ana Torres", source=row_source)
+    person.email = "ana@real.com"
+    person.title = "Directora"
+    people.add_people(company.id, [person])
+    uc = EnrichPerson(
+        _MemCompanies(company),
+        people,
+        _MatchProvider(
+            EmployeeRecord(
+                name="Ana Torres", title="Gerente", email="ana.torres@inventado.com",
+                email_status="guessed", source="mock",
+            )
+        ),
+    )
+    updated = uc.execute(WS, company.id, person.id)
+    assert updated.email == "ana@real.com"
+    assert updated.title == "Directora"
+    assert people.get(person.id).source == row_source
+
+
+def test_enrich_person_never_adopts_a_guessed_email_from_a_real_provider(people):
+    company = _company()
+    person = _person(company.id, "Ana Torres", source="apollo")
+    person.email = None
+    people.add_people(company.id, [person])
+    uc = EnrichPerson(
+        _MemCompanies(company),
+        people,
+        _MatchProvider(
+            EmployeeRecord(
+                name="Ana Torres", title="Gerente", email="ana@x.com",
+                email_status="guessed", source="apollo",
+            )
+        ),
+    )
+    updated = uc.execute(WS, company.id, person.id)
+    assert not updated.email
+    assert updated.title == "Gerente"
 
 
 # --- bring_contacts' defensive detour --------------------------------------

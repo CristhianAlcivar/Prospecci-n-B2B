@@ -24,7 +24,6 @@ from ...application.llm_json import clamp_int, extract_json_object
 from ...application.ports.company_enrichment import CompanyEnrichmentPort
 from ...application.ports.llm import LLMPort
 from ...application.ports.web_intel import WebIntelPort
-from ...domain.services.text import slugify
 
 logger = logging.getLogger("prospeccion.enrichment")
 
@@ -223,14 +222,17 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
             seniority=seniority,
             department=department,
             location=_HQ_CITIES[seed % len(_HQ_CITIES)],
-            email=f"{slugify(name)}@{slugify(org)}.com",
+            # Never invent a contact: a pattern-built address looks real and
+            # gets stored as if it were. Demo rows carry no email/phone.
+            email=None,
+            phone=None,
             headline=f"{title} en {org}",
             functions=[department.lower()],
             employment_history=[
                 {"company": org, "title": title, "start": "2021", "end": None, "current": True},
                 {"company": "Empresa anterior", "title": prev_title, "start": "2017", "end": "2021", "current": False},
             ],
-            email_status="guessed",
+            email_status=None,
             source="mock",
         )
 
@@ -245,7 +247,6 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
             first = _FIRST_NAMES[(seed + i * 7) % len(_FIRST_NAMES)]
             last = _LAST_NAMES[(seed // 5 + i * 11) % len(_LAST_NAMES)]
             title, seniority, department = _ROLES[(seed // 9 + i * 5) % len(_ROLES)]
-            email = f"{slugify(first)}.{slugify(last)}@{domain}"
             employees.append(
                 EmployeeRecord(
                     name=f"{first} {last}",
@@ -253,7 +254,8 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
                     seniority=seniority,
                     department=department,
                     location=_HQ_CITIES[(seed + i) % len(_HQ_CITIES)],
-                    email=email,
+                    email=None,
+                    phone=None,
                     source="mock",
                     raw={"mock": True},
                 )
