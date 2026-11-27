@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -377,9 +378,26 @@ class EcCompanyModel(Base):
     not workspace-scoped). Refreshed by scripts/ingest_supercias.py."""
 
     __tablename__ = "ec_companies"
+    # Identidad multipaís (country, ruc). El único actual sobre ``ruc`` se
+    # conserva: los RUC de EC (13 dígitos) y PE (11) no colisionan.
+    __table_args__ = (
+        Index("uq_ec_companies_country_ruc", "country", "ruc", unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     ruc: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    country: Mapped[str] = mapped_column(
+        String(2), index=True, default="EC", server_default="EC"
+    )
+    # Moneda original de los importes (revenue, assets…); nunca se convierte.
+    currency: Mapped[str | None] = mapped_column(
+        String(3), nullable=True, default="USD", server_default="USD"
+    )
+    # Situación TRIBUTARIA (SRI/SUNAT); distinta de legal_status (societaria).
+    tax_status: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    website: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Procedencia de los datos: {"supercias": {...}, ...}
+    data_sources: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     name: Mapped[str] = mapped_column(String(500), index=True)
     expediente: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
     company_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -425,6 +443,35 @@ class EcCompanyModel(Base):
     # score_genesys_fit() calculation.
     genesys_score: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class EcCompanyScoreModel(Base):
+    """Puntuación precalculada de una empresa del catálogo para un producto.
+
+    Existe para filtrar, ordenar y agregar por producto EN SQL sobre todo el
+    universo (cientos de miles de filas). La explicación completa
+    (factors, available, missing…) NO se guarda: se calcula en vivo con el
+    mismo motor al abrir el detalle. Se recalcula con scripts/score_products.py.
+    """
+
+    __tablename__ = "ec_company_scores"
+    __table_args__ = (
+        Index("ix_ec_company_scores_product_priority", "product_key", "priority"),
+        Index("ix_ec_company_scores_product_tier", "product_key", "tier"),
+    )
+
+    country: Mapped[str] = mapped_column(String(2), primary_key=True)
+    ruc: Mapped[str] = mapped_column(String(20), primary_key=True)
+    product_key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    affinity: Mapped[int] = mapped_column(Integer)
+    economic_capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    contactability: Mapped[int] = mapped_column(Integer)
+    data_quality: Mapped[int] = mapped_column(Integer)
+    priority: Mapped[int] = mapped_column(Integer)
+    tier: Mapped[str] = mapped_column(String(5))
+    confidence: Mapped[str] = mapped_column(String(5))
+    model_version: Mapped[str] = mapped_column(String(60))
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class InterestFilterModel(Base):

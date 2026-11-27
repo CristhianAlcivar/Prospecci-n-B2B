@@ -36,6 +36,19 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    # Permite a pruebas/scripts inyectar una conexión ya abierta:
+    #   cfg.attributes["connection"] = conn
+    injected = config.attributes.get("connection")
+    if injected is not None:
+        context.configure(
+            connection=injected,
+            target_metadata=target_metadata,
+            render_as_batch=True,
+            compare_type=True,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+        return
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

@@ -7,7 +7,15 @@ from ..entities.ec_company import EcCompany
 
 # genesys_score is orderable so the DB can rank by fit BEFORE the LIMIT cut;
 # ordering by revenue first used to hide high-fit / mid-revenue companies.
-_ORDERABLE = {"revenue", "employees", "net_profit", "assets", "name", "genesys_score"}
+# "priority" ordena por la puntuación precalculada del producto activo
+# (tabla ec_company_scores), con nulos al final.
+_ORDERABLE = {
+    "revenue", "employees", "net_profit", "assets", "name", "genesys_score", "priority",
+}
+
+# Producto que se usa para ordenar/contar cuando el filtro no nombra ninguno.
+DEFAULT_PRODUCT_KEY = "genesys_cloud_cx"
+TIER_RANK = {"baja": 0, "media": 1, "alta": 2}
 
 
 @dataclass
@@ -45,6 +53,13 @@ class EcCompanyFilter:
     # teléfono" promise must not include them.
     has_phone: bool | None = None
     city: str | None = None  # partial, case-insensitive (ILIKE-style)
+    # --- multipaís y puntuación por producto (iteración 1) ---
+    # Vacío = todos los países. Valores: "EC", "PE".
+    countries: tuple[str, ...] = ()
+    # Producto activo (clave de products.yaml): une la tabla de puntuaciones.
+    product_key: str | None = None
+    # "alta" | "media": nivel MÍNIMO del producto activo (o Genesys si no hay).
+    min_tier: str | None = None
     order_by: str = "revenue"  # one of _ORDERABLE
     descending: bool = True
     limit: int = 50
@@ -81,11 +96,39 @@ class EcCompanyInsight:
     # (etiqueta, cuántas) ordenado de mayor a menor, top N.
     by_province: list[tuple[str, int]] = field(default_factory=list)
     by_activity: list[tuple[str, int]] = field(default_factory=list)
+    # (país, cuántas), de mayor a menor.
+    by_country: list[tuple[str, int]] = field(default_factory=list)
+    # Empresas con tier "alta" para el producto activo (o Genesys), sobre TODO
+    # el conjunto filtrado. 0 si aún no se han calculado las puntuaciones.
+    high_affinity: int = 0
+
+
+@dataclass(frozen=True)
+class StoredProductScore:
+    """Fila precalculada de ``ec_company_scores`` (solo los números; la
+    explicación se calcula en vivo con el motor)."""
+
+    product_key: str
+    affinity: int
+    economic_capacity: int | None
+    contactability: int
+    data_quality: int
+    priority: int
+    tier: str
+    confidence: str
+    model_version: str
 
 
 class EcCompanyRepository(ABC):
     @abstractmethod
-    def get_by_ruc(self, ruc: str) -> EcCompany | None: ...
+    def get_by_ruc(self, ruc: str, country: str | None = None) -> EcCompany | None: ...
+
+    @abstractmethod
+    def scores_for(
+        self, keys: list[tuple[str, str]]
+    ) -> dict[tuple[str, str], list[StoredProductScore]]:
+        """Puntuaciones precalculadas por (country, ruc)."""
+        ...
 
     @abstractmethod
     def list(self, flt: EcCompanyFilter) -> list[EcCompany]: ...

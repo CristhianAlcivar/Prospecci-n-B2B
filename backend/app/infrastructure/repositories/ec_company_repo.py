@@ -2,17 +2,19 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import case, delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ...domain.entities.ec_company import EcCompany
 from ...domain.repositories.ec_company_repository import (
+    DEFAULT_PRODUCT_KEY,
     HIGH_FIT_SCORE,
     EcCompanyFilter,
     EcCompanyInsight,
     EcCompanyRepository,
+    StoredProductScore,
 )
-from ..database.models import EcCompanyModel
+from ..database.models import EcCompanyModel, EcCompanyScoreModel
 from .mappers import ec_company_to_entity, ec_company_to_model
 
 _ORDER_COLUMNS = {
@@ -24,6 +26,8 @@ _ORDER_COLUMNS = {
     # Precomputed fit column: lets the DB rank by fit before the LIMIT cut
     # (ordering by revenue first hid high-fit / mid-revenue companies).
     "genesys_score": EcCompanyModel.genesys_score,
+    # Puntuación precalculada del producto activo (join en _apply).
+    "priority": EcCompanyScoreModel.priority,
 }
 
 
@@ -35,14 +39,69 @@ class SqlEcCompanyRepository(EcCompanyRepository):
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sf = session_factory
 
-    def get_by_ruc(self, ruc: str) -> EcCompany | None:
+    def get_by_ruc(self, ruc: str, country: str | None = None) -> EcCompany | None:
         with self._sf() as s:
-            row = s.scalars(
-                select(EcCompanyModel).where(EcCompanyModel.ruc == ruc.strip())
-            ).first()
+            stmt = select(EcCompanyModel).where(EcCompanyModel.ruc == ruc.strip())
+            if country:
+                stmt = stmt.where(EcCompanyModel.country == country.strip().upper())
+            row = s.scalars(stmt).first()
             return ec_company_to_entity(row) if row else None
 
-    def _apply(self, stmt, flt: EcCompanyFilter):
+    def scores_for(
+        self, keys: list[tuple[str, str]]
+    ) -> dict[tuple[str, str], list[StoredProductScore]]:
+        out: dict[tuple[str, str], list[StoredProductScore]] = {}
+        if not keys:
+            return out
+        wanted = set(keys)
+        rucs = sorted({r for _, r in keys})
+        with self._sf() as s:
+            rows = s.scalars(
+                select(EcCompanyScoreModel).where(EcCompanyScoreModel.ruc.in_(rucs))
+            ).all()
+        for r in rows:
+            if (r.country, r.ruc) not in wanted:
+                continue
+            out.setdefault((r.country, r.ruc), []).append(
+                StoredProductScore(
+                    product_key=r.product_key, affinity=r.affinity,
+                    economic_capacity=r.economic_capacity, contactability=r.contactability,
+                    data_quality=r.data_quality, priority=r.priority, tier=r.tier,
+                    confidence=r.confidence, model_version=r.model_version,
+                )
+            )
+        return out
+
+    @staticmethod
+    def _score_product(flt: EcCompanyFilter) -> str:
+        return flt.product_key or DEFAULT_PRODUCT_KEY
+
+    def _needs_scores(self, flt: EcCompanyFilter) -> bool:
+        return bool(flt.product_key or flt.min_tier or flt.safe_order_by == "priority")
+
+    def _join_scores(self, stmt, flt: EcCompanyFilter):
+        """LEFT JOIN a la puntuación del producto activo (1:1 por la PK), así
+        que las empresas aún sin puntuar siguen apareciendo (con nulos)."""
+        return stmt.select_from(EcCompanyModel).outerjoin(
+            EcCompanyScoreModel,
+            and_(
+                EcCompanyScoreModel.country == EcCompanyModel.country,
+                EcCompanyScoreModel.ruc == EcCompanyModel.ruc,
+                EcCompanyScoreModel.product_key == self._score_product(flt),
+            ),
+        )
+
+    def _apply(self, stmt, flt: EcCompanyFilter, *, join_scores: bool = False):
+        if join_scores or self._needs_scores(flt):
+            stmt = self._join_scores(stmt, flt)
+        if flt.countries:
+            stmt = stmt.where(
+                EcCompanyModel.country.in_([c.strip().upper() for c in flt.countries])
+            )
+        if flt.min_tier == "alta":
+            stmt = stmt.where(EcCompanyScoreModel.tier == "alta")
+        elif flt.min_tier == "media":
+            stmt = stmt.where(EcCompanyScoreModel.tier.in_(("alta", "media")))
         if flt.q:
             q = flt.q.strip()
             if q.isdigit():
@@ -142,7 +201,7 @@ class SqlEcCompanyRepository(EcCompanyRepository):
             stmt = self._apply(select(EcCompanyModel), flt)
             col = _ORDER_COLUMNS[flt.safe_order_by]
             order = col.desc().nullslast() if flt.descending else col.asc().nullsfirst()
-            stmt = stmt.order_by(order, EcCompanyModel.name).limit(flt.limit).offset(flt.offset)
+            stmt = stmt.order_by(order, EcCompanyModel.name, EcCompanyModel.id).limit(flt.limit).offset(flt.offset)
             return [ec_company_to_entity(r) for r in s.scalars(stmt).all()]
 
     def count(self, flt: EcCompanyFilter) -> int:
@@ -165,8 +224,11 @@ class SqlEcCompanyRepository(EcCompanyRepository):
                 EcCompanyModel.revenue.label("revenue"),
                 EcCompanyModel.employees.label("employees"),
                 EcCompanyModel.genesys_score.label("genesys_score"),
+                EcCompanyModel.country.label("country"),
+                EcCompanyScoreModel.tier.label("tier"),
             ),
             flt,
+            join_scores=True,
         ).subquery()
         with self._sf() as s:
             totals = s.execute(
@@ -199,6 +261,14 @@ class SqlEcCompanyRepository(EcCompanyRepository):
                 .order_by(func.count().desc())
                 .limit(top)
             ).all()
+            by_country = s.execute(
+                select(sub.c.country, func.count().label("n"))
+                .group_by(sub.c.country)
+                .order_by(func.count().desc(), sub.c.country)
+            ).all()
+            high_affinity = s.scalar(
+                select(func.count()).select_from(sub).where(sub.c.tier == "alta")
+            )
         return EcCompanyInsight(
             total=int(totals[0] or 0),
             with_phone=int(totals[1] or 0),
@@ -209,6 +279,8 @@ class SqlEcCompanyRepository(EcCompanyRepository):
             with_employees=int(totals[6] or 0),
             by_province=[(str(r[0]), int(r[1])) for r in by_province],
             by_activity=[(str(r[0]), int(r[1])) for r in by_activity],
+            by_country=[(str(r[0]), int(r[1])) for r in by_country],
+            high_affinity=int(high_affinity or 0),
         )
 
     def stats(self) -> dict:
@@ -227,6 +299,7 @@ class SqlEcCompanyRepository(EcCompanyRepository):
 
     def clear(self) -> int:
         with self._sf() as s:
+            s.execute(delete(EcCompanyScoreModel))  # las puntuaciones dependen del catálogo
             removed = s.execute(delete(EcCompanyModel)).rowcount or 0
             s.commit()
         return int(removed)

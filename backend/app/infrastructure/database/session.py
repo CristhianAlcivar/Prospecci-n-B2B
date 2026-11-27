@@ -65,6 +65,7 @@ def init_db(engine: Engine) -> None:
     _migrate_company_contact_columns(engine)
     _migrate_company_sales_stage_columns(engine)
     _migrate_ec_company_directory_columns(engine)
+    _migrate_ec_company_multicountry(engine)
 
 
 def _migrate_auth_columns(engine: Engine) -> None:
@@ -338,6 +339,43 @@ def _migrate_ec_company_directory_columns(engine: Engine) -> None:
         " ON ec_companies (genesys_score)",
         "CREATE INDEX IF NOT EXISTS ix_ec_companies_legal_status"
         " ON ec_companies (legal_status)",
+    ]
+    with engine.begin() as conn:
+        for stmt in statements:
+            conn.execute(text(stmt))
+
+
+def _migrate_ec_company_multicountry(engine: Engine) -> None:
+    """Esquema multipaís de ``ec_companies`` (aditivo y no destructivo).
+
+    Añade country/currency/tax_status/website/data_sources y los índices
+    (country; único country+ruc). El único actual sobre ``ruc`` se conserva.
+    La tabla ``ec_company_scores`` la crea ``create_all``. Idempotente. La
+    revisión Alembic ``c3a1f0d2e4b5`` hace lo mismo con el inspector.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "ec_companies" not in inspector.get_table_names():
+        return  # BD nueva: create_all ya construyó todo
+    existing = {col["name"] for col in inspector.get_columns("ec_companies")}
+    json_type = "JSON" if engine.dialect.name == "postgresql" else "TEXT"
+    wanted = {
+        "country": "VARCHAR(2) NOT NULL DEFAULT 'EC'",
+        "currency": "VARCHAR(3) DEFAULT 'USD'",
+        "tax_status": "VARCHAR(80)",
+        "website": "VARCHAR(300)",
+        "data_sources": json_type,
+    }
+    statements = [
+        f"ALTER TABLE ec_companies ADD COLUMN {name} {ddl}"
+        for name, ddl in wanted.items()
+        if name not in existing
+    ]
+    statements += [
+        "CREATE INDEX IF NOT EXISTS ix_ec_companies_country ON ec_companies (country)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_ec_companies_country_ruc"
+        " ON ec_companies (country, ruc)",
     ]
     with engine.begin() as conn:
         for stmt in statements:

@@ -147,6 +147,12 @@ def _resolve_files(workdir: Path) -> dict[str, Path]:
     return {k: _download(v, workdir / v) for k, v in FILES.items()}
 
 
+def _score_requested() -> bool:
+    return "--score" in sys.argv[1:] or os.environ.get(
+        "SCORE_AFTER_INGEST", ""
+    ).strip().lower() in ("1", "true", "yes")
+
+
 def main() -> None:
     # Container se importa dentro de main() para que los tests puedan
     # importar la guardia sin arrancar todo el wiring de la app.
@@ -200,6 +206,12 @@ def main() -> None:
         time.time() - started,
     )
     print(c.ec_companies_repo.stats())
+    # Opcional (--score o SCORE_AFTER_INGEST=1): sin él, el comportamiento no cambia.
+    if _score_requested():
+        from app.infrastructure.scoring.runner import score_after_ingest
+
+        log.info("calculando puntuaciones por producto…")
+        print(score_after_ingest(c.session_factory).summary())
     if at_risk:
         print(DIRECTORY_MERGE_REMINDER)
 

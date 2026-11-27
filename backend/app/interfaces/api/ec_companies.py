@@ -14,9 +14,11 @@ from ..schemas.ec_companies import (
     ChatResponse,
     EcCompaniesResult,
     EcCompanyOut,
+    ProductsResult,
     SalesIntelOut,
     SalesIntelRequest,
 )
+from ...application.errors import ValidationError
 from ...domain.repositories.ec_company_repository import EcCompanyFilter
 from .deps import (
     get_ec_chat_controller,
@@ -77,6 +79,18 @@ def ec_company_sales_intel(
     return ctrl.sales_intel(ruc, domain=body.domain, refresh=refresh or body.refresh)
 
 
+_COUNTRIES = {"EC", "PE"}
+_TIERS = {"alta", "media"}
+
+
+@router.get("/products", response_model=ProductsResult)
+def list_products(
+    ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
+):
+    """Catálogo de productos SETEINFO (config/products.yaml)."""
+    return ctrl.products()
+
+
 @router.get("/ec-companies", response_model=EcCompaniesResult)
 def list_ec_companies(
     q: str | None = None,
@@ -92,21 +106,37 @@ def list_ec_companies(
     legal_status: str | None = None,
     has_phone: bool | None = None,
     city: str | None = None,
+    country: str | None = Query(None, description="EC, PE o EC,PE"),
+    product: str | None = Query(None, description="Clave de producto (GET /products)"),
+    min_tier: str | None = Query(None, description="alta | media"),
     exclude_defunct: bool = False,
     order_by: str = "revenue",
     descending: bool = True,
-    limit: int = Query(50, le=200),
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
 ):
     """Search Ecuador's company registry (SuperCías open data).
 
     ``order_by`` accepts revenue | employees | net_profit | assets | name |
-    genesys_score (contact-center fit); ``exclude_defunct=true`` hides
+    genesys_score (contact-center fit) | priority (puntuación del ``product``
+    activo, o Genesys si no se indica, nulos al final); ``exclude_defunct=true`` hides
     dissolved/liquidated companies while keeping rows whose SITUACIÓN LEGAL
     is unknown.
     """
+    countries = tuple(
+        c.strip().upper() for c in (country or "").split(",") if c.strip()
+    )
+    if any(c not in _COUNTRIES for c in countries):
+        raise ValidationError("country debe ser EC, PE o EC,PE")
+    if min_tier is not None and min_tier not in _TIERS:
+        raise ValidationError("min_tier debe ser 'alta' o 'media'")
+    if product is not None and product not in ctrl.product_keys():
+        raise ValidationError(f"Producto desconocido: {product}")
     filter_kwargs: dict = dict(
+        countries=countries,
+        product_key=product,
+        min_tier=min_tier,
         q=q,
         province=province,
         ciiu=ciiu,
@@ -144,6 +174,11 @@ def ec_companies_stats(
 @router.get("/ec-companies/{ruc}", response_model=EcCompanyOut)
 def get_ec_company(
     ruc: str,
+    country: str = Query("EC", description="EC o PE"),
     ctrl: EcCompaniesController = Depends(get_ec_companies_controller),
 ):
-    return ctrl.get(ruc)
+    """Detalle de la empresa con ``opportunities``: ProductScore completo por
+    producto, calculado en vivo, de mayor a menor prioridad."""
+    if country.strip().upper() not in _COUNTRIES:
+        raise ValidationError("country debe ser EC o PE")
+    return ctrl.get(ruc, country.strip().upper())

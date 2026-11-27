@@ -179,6 +179,10 @@ class Settings(BaseSettings):
     cag_config_path: str = (
         BASE_DIR / "app" / "config" / "commercial_context.yaml"
     ).as_posix()
+    # Catálogo de productos y reglas de puntuación (descubrimiento).
+    products_config_path: str = (
+        BASE_DIR / "app" / "config" / "products.yaml"
+    ).as_posix()
 
     @field_validator("cors_origins", mode="before")
     @classmethod
