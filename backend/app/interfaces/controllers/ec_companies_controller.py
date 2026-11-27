@@ -7,7 +7,14 @@ from ...application.agents.search_orchestrator import (
 )
 from ...application.errors import NotFoundError
 from ...container import Container
-from ...domain.repositories.ec_company_repository import EcCompanyFilter
+from ...domain.clock import utcnow
+from ...domain.entities.ec_company import EcCompany
+from ...domain.repositories.ec_company_repository import (
+    EcCompanyFilter,
+    StoredProductScore,
+)
+from ...domain.services.company_facts import facts_from_company
+from ...domain.services.product_scoring import score_company
 from ..schemas.ec_companies import (
     AppliedFilter,
     ChatConversationDetailOut,
@@ -20,8 +27,15 @@ from ..schemas.ec_companies import (
     ChatTaskResult,
     EcCompaniesResult,
     EcCompanyOut,
+    ProductOut,
+    ProductScoreBrief,
+    ProductScoreOut,
+    ProductsResult,
     SalesIntelOut,
+    UseCaseOut,
 )
+
+PE_COVERAGE_NOTE = "Aún no hay catálogo de empresas de Perú cargado."
 
 
 class EcCompaniesController:
@@ -32,18 +46,88 @@ class EcCompaniesController:
     def __init__(self, container: Container) -> None:
         self._c = container
 
-    def list(self, flt: EcCompanyFilter) -> EcCompaniesResult:
-        repo = self._c.ec_companies_repo
-        return EcCompaniesResult(
-            items=[EcCompanyOut.from_entity(c) for c in repo.list(flt)],
-            total=repo.count(flt),
+    def product_keys(self) -> set[str]:
+        return set(self._c.product_catalog.get().products)
+
+    def products(self) -> ProductsResult:
+        cat = self._c.product_catalog.get()
+        return ProductsResult(
+            version=cat.version,
+            products=[
+                ProductOut(
+                    key=p.key, name=p.name, description=p.description,
+                    use_cases=[
+                        UseCaseOut(key=u.key, name=u.name, description=u.description)
+                        for u in p.use_cases
+                    ],
+                    departments=list(p.departments), titles=list(p.titles),
+                )
+                for p in cat.products.values()
+            ],
         )
 
-    def get(self, ruc: str) -> EcCompanyOut:
-        company = self._c.ec_companies_repo.get_by_ruc(ruc)
+    def list(self, flt: EcCompanyFilter) -> EcCompaniesResult:
+        repo = self._c.ec_companies_repo
+        companies = repo.list(flt)
+        stored = repo.scores_for([(c.country, c.ruc) for c in companies])
+        active = flt.product_key
+        items = [self._row(c, stored.get((c.country, c.ruc)), active) for c in companies]
+        note = None
+        if "PE" in {c.upper() for c in flt.countries} and repo.count(
+            EcCompanyFilter(countries=("PE",), limit=1)
+        ) == 0:
+            note = PE_COVERAGE_NOTE
+        return EcCompaniesResult(
+            items=items,
+            total=repo.count(flt),
+            offset=flt.offset,
+            limit=flt.limit,
+            coverage_note=note,
+        )
+
+    def get(self, ruc: str, country: str = "EC") -> EcCompanyOut:
+        company = self._c.ec_companies_repo.get_by_ruc(ruc, country=country)
         if company is None:
             raise NotFoundError(f"Compañía con RUC {ruc} no encontrada")
-        return EcCompanyOut.from_entity(company)
+        out = EcCompanyOut.from_entity(company)
+        scores = self._live_scores(company)
+        out.opportunities = [ProductScoreOut.from_score(sc) for sc in scores]
+        if scores:
+            out.best_product = out.opportunities[0].brief()
+        return out
+
+    # -- puntuación -------------------------------------------------------
+    def _live_scores(self, c: EcCompany):
+        cat = self._c.product_catalog.get()
+        return score_company(facts_from_company(c), cat, reference_year=utcnow().year)
+
+    def _row(
+        self, c: EcCompany, stored: list[StoredProductScore] | None, active: str | None
+    ) -> EcCompanyOut:
+        """Fila de tabla: usa lo precalculado si es de la versión vigente del
+        modelo; si no (empresa aún sin puntuar), calcula en vivo con el motor."""
+        out = EcCompanyOut.from_entity(c)
+        cat = self._c.product_catalog.get()
+        briefs: list[ProductScoreBrief] = []
+        if stored and len(stored) == len(cat.products) and all(
+            s.model_version == cat.scoring_for(s.product_key).model_version for s in stored
+        ):
+            briefs = [
+                ProductScoreBrief(
+                    product_key=s.product_key, product_name=cat.products[s.product_key].name,
+                    affinity=s.affinity, priority=s.priority, tier=s.tier, confidence=s.confidence,
+                )
+                for s in stored
+                if s.product_key in cat.products
+            ]
+            briefs.sort(key=lambda b: (-b.priority, b.product_key))
+        if not briefs:
+            briefs = [ProductScoreOut.from_score(sc).brief() for sc in self._live_scores(c)]
+        if briefs:
+            out.best_product = briefs[0]
+            if active:
+                out.product_score = next((b for b in briefs if b.product_key == active), None)
+        return out
 
     def stats(self) -> dict:
         return self._c.ec_companies_repo.stats()

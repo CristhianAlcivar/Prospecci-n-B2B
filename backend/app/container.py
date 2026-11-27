@@ -99,6 +99,7 @@ from .domain.services.account_scoring import AccountScoringPolicy
 from .domain.services.company_qualification import CompanyQualificationPolicy
 from .domain.services.scoring_policy import LeadScoringPolicy, ScoringConfig
 from .domain.value_objects.enums import KnowledgeType
+from .infrastructure.context.product_catalog import YamlProductCatalog
 from .infrastructure.context.yaml_context import YamlCommercialContext
 from .infrastructure.crawlers.mock_crawler import MockCrawler
 from .infrastructure.crawlers.null_crawler import NullCrawler
@@ -324,6 +325,9 @@ class Container:
 
         # --- CAG static context ---
         self.context = YamlCommercialContext(self.settings.cag_config_path)
+        # Catálogo de productos + reglas de puntuación (valida al arrancar).
+        self.product_catalog = YamlProductCatalog(self.settings.products_config_path)
+        self.product_catalog.get()
 
         # --- swappable adapters (env-selected, with fallbacks) ---
         self.llm = self._build_llm()

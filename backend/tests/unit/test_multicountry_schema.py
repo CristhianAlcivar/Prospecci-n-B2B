@@ -46,6 +46,9 @@ def _alembic(conn) -> Config:
     cfg = Config(str(BACKEND / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND / "alembic"))
     cfg.attributes["connection"] = conn
+    # env.py llamaría a fileConfig(), que desactiva los loggers existentes y
+    # rompe pruebas posteriores que usan caplog.
+    cfg.config_file_name = None
     return cfg
 
 

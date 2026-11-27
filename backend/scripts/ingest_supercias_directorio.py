@@ -255,8 +255,9 @@ def main() -> None:
     # logic without booting the whole app wiring (LLM, crawlers, …).
     from app.container import Container
 
+    positional = [a for a in sys.argv[1:] if not a.startswith("--")]
     path = Path(
-        sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SUPERCIAS_DIRECTORIO", DEFAULT_XLSX)
+        positional[0] if positional else os.environ.get("SUPERCIAS_DIRECTORIO", DEFAULT_XLSX)
     )
     if not path.exists():
         raise SystemExit(f"no existe el XLSX del directorio: {path}")
@@ -282,6 +283,14 @@ def main() -> None:
     log.info("LISTO en %.0fs\n%s", time.time() - started, stats.summary())
     print(stats.summary())
     print(c.ec_companies_repo.stats())
+    # Opcional (--score o SCORE_AFTER_INGEST=1): sin él, el comportamiento no cambia.
+    if "--score" in sys.argv[1:] or os.environ.get(
+        "SCORE_AFTER_INGEST", ""
+    ).strip().lower() in ("1", "true", "yes"):
+        from app.infrastructure.scoring.runner import score_after_ingest
+
+        log.info("calculando puntuaciones por producto…")
+        print(score_after_ingest(c.session_factory).summary())
 
 
 if __name__ == "__main__":

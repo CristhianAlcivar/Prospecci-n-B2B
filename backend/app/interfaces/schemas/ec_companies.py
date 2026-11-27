@@ -8,6 +8,78 @@ from ...domain.entities.ec_company import EcCompany
 from ...domain.services.genesys_fit import score_genesys_fit
 
 
+class ProductScoreBrief(BaseModel):
+    """Resumen compacto para filas de tabla."""
+
+    product_key: str
+    product_name: str
+    affinity: int
+    priority: int
+    tier: str  # alta | media | baja
+    confidence: str  # alta | media | baja
+
+
+class ScoreFactorOut(BaseModel):
+    label: str
+    detail: str
+    points: int
+
+
+class ProductScoreOut(ProductScoreBrief):
+    economic_capacity: int | None  # null = desconocida (sin ventas ni empleados)
+    contactability: int
+    data_quality: int
+    factors: list[ScoreFactorOut] = Field(default_factory=list)
+    available: list[str] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    needs_validation: list[str] = Field(default_factory=list)
+    suggested_titles: list[str] = Field(default_factory=list)
+    model_version: str
+    disclaimer: str
+
+    @classmethod
+    def from_score(cls, sc) -> "ProductScoreOut":
+        return cls(
+            product_key=sc.product_key, product_name=sc.product_name,
+            affinity=sc.affinity, priority=sc.priority, tier=sc.tier,
+            confidence=sc.confidence, economic_capacity=sc.economic_capacity,
+            contactability=sc.contactability, data_quality=sc.data_quality,
+            factors=[ScoreFactorOut(label=f.label, detail=f.detail, points=f.points)
+                     for f in sc.factors],
+            available=list(sc.available), missing=list(sc.missing),
+            needs_validation=list(sc.needs_validation),
+            suggested_titles=list(sc.suggested_titles),
+            model_version=sc.model_version, disclaimer=sc.disclaimer,
+        )
+
+    def brief(self) -> ProductScoreBrief:
+        return ProductScoreBrief(
+            product_key=self.product_key, product_name=self.product_name,
+            affinity=self.affinity, priority=self.priority, tier=self.tier,
+            confidence=self.confidence,
+        )
+
+
+class UseCaseOut(BaseModel):
+    key: str
+    name: str
+    description: str
+
+
+class ProductOut(BaseModel):
+    key: str
+    name: str
+    description: str
+    use_cases: list[UseCaseOut]
+    departments: list[str]
+    titles: list[str]
+
+
+class ProductsResult(BaseModel):
+    version: str
+    products: list[ProductOut]
+
+
 class EcCompanyOut(BaseModel):
     id: str
     ruc: str
@@ -52,6 +124,15 @@ class EcCompanyOut(BaseModel):
     genesys_tier: str  # alto | medio | bajo
     genesys_sector: str
     genesys_reason: str
+    # --- multipaís y puntuación por producto (aditivo; defaults = filas antiguas) ---
+    country: str = "EC"
+    currency: str | None = "USD"
+    tax_status: str | None = None  # situación TRIBUTARIA (SRI/SUNAT)
+    website: str | None = None
+    best_product: ProductScoreBrief | None = None
+    product_score: ProductScoreBrief | None = None  # solo con producto activo
+    # Solo en el detalle: ProductScore completo, de mayor a menor prioridad.
+    opportunities: list[ProductScoreOut] | None = None
 
     @classmethod
     def from_entity(cls, c: EcCompany) -> "EcCompanyOut":
@@ -97,12 +178,20 @@ class EcCompanyOut(BaseModel):
             genesys_tier=fit.tier,
             genesys_sector=fit.sector,
             genesys_reason=fit.reason,
+            country=c.country or "EC",
+            currency=c.currency,
+            tax_status=c.tax_status,
+            website=c.website,
         )
 
 
 class EcCompaniesResult(BaseModel):
     items: list[EcCompanyOut]
     total: int
+    offset: int = 0
+    limit: int = 50
+    # Presente cuando se pidió un país sin catálogo cargado (p. ej. PE).
+    coverage_note: str | None = None
 
 
 class ChatRequest(BaseModel):
