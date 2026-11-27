@@ -32,3 +32,20 @@ def test_worker_threads_report_under_the_callers_id():
             pool.submit(progress.step, "sin vincular").result()
             pool.submit(progress.bound(progress.step), "vinculado").result()
     assert [s["text"] for s in progress.steps("run-2")] == ["vinculado"]
+
+
+def test_steps_for_hides_a_log_from_other_owners():
+    with progress.track("own-1", "alice"):
+        progress.step("secreto")
+    assert [s["text"] for s in progress.steps_for("own-1", "alice")] == ["secreto"]
+    assert progress.steps_for("own-1", "bob") is None
+    assert progress.steps_for("own-1", None) is None
+    assert progress.steps_for("never-started", "bob") == []
+
+
+def test_a_foreign_request_cannot_write_into_an_owned_log():
+    with progress.track("own-2", "alice"):
+        progress.step("de alice")
+    with progress.track("own-2", "bob"):
+        progress.step("intruso")  # runs untracked
+    assert [s["text"] for s in progress.steps("own-2")] == ["de alice"]

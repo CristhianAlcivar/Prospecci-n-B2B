@@ -20,6 +20,7 @@ DATA_DIR = BASE_DIR / "data"
 # Insecure default: fine for local/docker, rejected in production by the
 # _guard_prod_secret validator. Override via the JWT_SECRET env var.
 _DEFAULT_JWT_SECRET = "dev-insecure-jwt-secret-change-me"
+_DEFAULT_SEED_ADMIN_PASSWORD = "changeme123"
 
 
 class Settings(BaseSettings):
@@ -49,7 +50,7 @@ class Settings(BaseSettings):
     # Seeded on boot when missing. The seeded company REUSES the existing
     # default workspace, so leads/profiles created earlier stay visible.
     seed_admin_email: str = "admin@seteinfo.local"
-    seed_admin_password: str = "changeme123"
+    seed_admin_password: str = _DEFAULT_SEED_ADMIN_PASSWORD
     seed_workspace_name: str = "Seteinfo"
 
     # --- Database ---
@@ -192,6 +193,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET must be set to a strong, unique value in production."
             )
+        if (
+            self.environment == "production"
+            and self.seed_admin_password == _DEFAULT_SEED_ADMIN_PASSWORD
+        ):
+            raise ValueError(
+                "SEED_ADMIN_PASSWORD must not be the default value in production."
+            )
+        if self.environment == "production":
+            self.debug = False  # never expose debug behaviour in production
         return self
 
     @property

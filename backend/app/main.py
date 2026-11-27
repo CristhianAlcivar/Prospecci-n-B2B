@@ -42,6 +42,21 @@ async def lifespan(app: FastAPI):
             await scheduler_task
 
 
+def _token_subject(request: Request) -> str | None:
+    """User id of the request's bearer token, or None if absent/invalid."""
+    auth = request.headers.get("authorization") or ""
+    scheme, _, token = auth.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    container = getattr(request.app.state, "container", None)
+    if container is None:
+        return None
+    try:
+        return container.token_service.verify(token.strip()).get("sub")
+    except Exception:
+        return None
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -63,7 +78,11 @@ def create_app() -> FastAPI:
     async def track_progress(request: Request, call_next):
         # A client that wants to watch a slow request names it; whatever the
         # agents report meanwhile is readable at /progress/{id}.
-        with progress.track(request.headers.get("x-progress-id")):
+        # The log is bound to the user who creates it (taken from the bearer
+        # token; no valid token -> untracked), so only they can read it.
+        progress_id = request.headers.get("x-progress-id")
+        owner = _token_subject(request) if progress_id else None
+        with progress.track(progress_id if owner else None, owner):
             return await call_next(request)
 
     app.include_router(api_router, prefix=settings.api_prefix)

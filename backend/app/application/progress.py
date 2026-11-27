@@ -29,8 +29,12 @@ _logs: dict[str, dict] = {}
 
 
 @contextmanager
-def track(progress_id: str | None) -> Iterator[None]:
-    """Report this context's steps under ``progress_id`` (None: untracked)."""
+def track(progress_id: str | None, owner: str | None = None) -> Iterator[None]:
+    """Report this context's steps under ``progress_id`` (None: untracked).
+
+    ``owner`` is the user who created the log. An id already owned by someone
+    else is never joined: the request runs untracked, so a client cannot write
+    into (or read, see :func:`steps_for`) another user's log by guessing it."""
     if not progress_id:
         yield
         return
@@ -38,7 +42,14 @@ def track(progress_id: str | None) -> Iterator[None]:
     with _lock:
         for stale in [k for k, v in _logs.items() if now - v["touched"] > _TTL]:
             del _logs[stale]
-        _logs.setdefault(progress_id, {"started": now, "touched": now, "steps": []})
+        log = _logs.setdefault(
+            progress_id, {"started": now, "touched": now, "steps": [], "owner": owner}
+        )
+        if log.get("owner") != owner:
+            progress_id = None
+    if progress_id is None:
+        yield
+        return
     token = _current.set(progress_id)
     try:
         yield
@@ -116,3 +127,16 @@ def steps(progress_id: str) -> list[dict]:
     with _lock:
         log = _logs.get(progress_id)
         return list(log["steps"]) if log else []
+
+
+def steps_for(progress_id: str, owner: str | None) -> list[dict] | None:
+    """The steps of ``progress_id`` as seen by ``owner``: None when the log
+    belongs to somebody else (callers answer 404, not 403, so ids do not leak).
+    An id nobody has started yet is simply empty."""
+    with _lock:
+        log = _logs.get(progress_id)
+        if log is None:
+            return []
+        if owner is None or log.get("owner") != owner:
+            return None
+        return list(log["steps"])
