@@ -108,6 +108,9 @@ class UseCase(_Strict):
     name: str = Field(min_length=1)
     description: str = ""
     titles: list[str] = Field(default_factory=list)
+    # Frases (sin acentos, en minúsculas) con que alguien pide este caso de uso
+    # en el chat ("automatizar cobranzas"); solo sirven para detectarlo.
+    synonyms: list[str] = Field(default_factory=list)
 
 
 class TargetIndustry(_Strict):
@@ -136,6 +139,8 @@ class ProductSpec(_Strict):
     key: str = ""  # lo completa el catálogo con la clave del mapa
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
+    # Palabras con que se nombra el producto en el chat (detección sin LLM).
+    synonyms: list[str] = Field(default_factory=list)
     use_cases: list[UseCase] = Field(default_factory=list)
     target_industries: list[TargetIndustry] = Field(default_factory=list)
     default_affinity: int = Field(ge=0, le=100)

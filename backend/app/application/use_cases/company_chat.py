@@ -86,7 +86,10 @@ Consulta del usuario:
 # Mirror of the repository's _ORDERABLE set: genesys_score lets the chat rank
 # by contact-center fit ("las que más necesiten contact center") and assets
 # ranks banks/insurers whose size lives in the balance sheet, not in revenue.
-_VALID_ORDER = {"revenue", "employees", "net_profit", "assets", "name", "genesys_score"}
+# "priority" ranks by the active product's score (iteración 1).
+_VALID_ORDER = {
+    "revenue", "employees", "net_profit", "assets", "name", "genesys_score", "priority",
+}
 
 # An Ecuadorian RUC is exactly 13 digits. \b keeps us from matching a slice of
 # a longer number (e.g. a phone with country code pasted in).
@@ -204,7 +207,7 @@ class CompanySearchChat:
 
 
 def interpret_task(
-    data: dict | None, message: str, *, max_results: int = 20
+    data: dict | None, message: str, *, max_results: int = 20, offset: int = 0
 ) -> tuple[EcCompanyFilter, bool]:
     """Turn one LLM-produced task object (or None when offline) into a safe
     ``EcCompanyFilter``. Shared by the single-shot chat and by every task the
@@ -236,8 +239,17 @@ def interpret_task(
     has_q = bool(str(data.get("q") or "").strip())
     lookup = str(data.get("kind") or "").strip().lower() == "empresa" and has_q
     order = str(data.get("order_by") or "").strip().lower()
+    # Producto activo (clave ya validada por el plan/estado): sin orden pedido,
+    # lo natural es ordenar por la prioridad de ese producto.
+    product_key = str(data.get("product") or data.get("product_key") or "").strip() or None
+    countries = tuple(
+        str(c).strip().upper()
+        for c in (data.get("countries") or ())
+        if isinstance(c, str) and c.strip()
+    )
+    min_tier = str(data.get("min_tier") or "").strip().lower() or None
     if order not in _VALID_ORDER:
-        order = "revenue"
+        order = "priority" if product_key else "revenue"
     min_rev = _num(data.get("min_revenue"))
     max_rev = _num(data.get("max_revenue"))
     min_emp = _num(data.get("min_employees"))
@@ -285,6 +297,11 @@ def interpret_task(
         # so keep revenue-desc: among same-named entities the flagship —
         # almost always the one the user means — files the most revenue.
         order = "revenue"
+        # Same for the product: it only joins/filters by score, and a named
+        # company must appear whatever its tier (the row still shows its
+        # best product).
+        product_key = None
+        min_tier = None
     q = (str(data.get("q")).strip()[:200] or None) if data.get("q") else None
     # Sector searches filter by CIIU CODE, not by guessing the registry's
     # wording: "aseguradoras" matches no activity text, K651/K652 match them
@@ -321,9 +338,13 @@ def interpret_task(
             max_revenue=max_rev,
             min_employees=int(min_emp) if min_emp is not None else None,
             max_employees=int(max_emp) if max_emp is not None else None,
+            countries=countries,
+            product_key=product_key,
+            min_tier=min_tier,
             order_by=order,
             descending=order != "name",
             limit=max_results,
+            offset=max(0, int(offset or 0)),
         ),
         lookup,
     )
@@ -335,10 +356,24 @@ def coverage_note(flt: EcCompanyFilter) -> str:
     return sector.coverage_note if sector is not None else ""
 
 
-def describe_criteria(flt: EcCompanyFilter) -> str:
+_COUNTRY_NAME = {"EC": "Ecuador", "PE": "Perú"}
+
+
+def country_names(countries: tuple[str, ...]) -> str:
+    """"Ecuador", "Perú" or "Ecuador y Perú" ("" when no country is chosen)."""
+    return " y ".join(_COUNTRY_NAME.get(c, c) for c in countries)
+
+
+def describe_criteria(
+    flt: EcCompanyFilter, *, product_name: str | None = None, with_country: bool = True
+) -> str:
     """Human-readable rendering of a filter ("“informática”, en Quito, con
     teléfono") — used in answers and in the history shown to the planner."""
     parts: list[str] = []
+    if flt.product_key:
+        parts.append(f"afinidad con {product_name or flt.product_key}")
+    if flt.min_tier:
+        parts.append(f"nivel de afinidad {flt.min_tier} o mejor")
     sector = get_sector(flt.sector) if flt.sector else None
     if sector is not None and flt.ciiu_prefixes:
         parts.append(f"actividad de {sector.label}")
@@ -356,6 +391,8 @@ def describe_criteria(flt: EcCompanyFilter) -> str:
         parts.append(f"en {flt.city}")
     if flt.province:
         parts.append(f"en {flt.province}")
+    if flt.countries and with_country:
+        parts.append(f"país: {country_names(flt.countries)}")
     if flt.has_phone:
         parts.append("con teléfono")
     if flt.min_revenue is not None:
@@ -376,10 +413,11 @@ def summarize_results(
     total: int,
     *,
     lookup: bool = False,
+    product_name: str | None = None,
 ) -> str:
     """Deterministic answer for one executed search — the offline fallback of
     the orchestrator's synthesis and the single-shot chat's whole answer."""
-    text = _summarize(intent, flt, results, total, lookup=lookup)
+    text = _summarize(intent, flt, results, total, lookup=lookup, product_name=product_name)
     # What the catalogue cannot contain matters more than the count: a seller
     # reading "0 bancos" must not conclude there are none to call.
     note = coverage_note(flt)
@@ -393,14 +431,18 @@ def _summarize(
     total: int,
     *,
     lookup: bool = False,
+    product_name: str | None = None,
 ) -> str:
-    criteria = describe_criteria(flt)
+    criteria = describe_criteria(flt, product_name=product_name, with_country=False)
+    where = country_names(flt.countries) or "Ecuador"
     # The default exclusion reads as its own clause appended AFTER the
     # criteria ("…, sin las empresas en liquidación"): folding it into
     # the list would produce "con sin las empresas…", which is not
     # Spanish, whenever it is the only active filter.
     defunct = ", sin las empresas en liquidación" if flt.exclude_defunct else ""
     if total == 0:
+        if flt.offset and not lookup:
+            return "No hay más compañías en esta página: vuelve a la anterior."
         if lookup:
             # A specific company was asked for — say WHAT wasn't found and
             # hint at the usual causes (typo / legal name differs).
@@ -409,11 +451,11 @@ def _summarize(
             )
             return (
                 base
-                + " en el registro de Ecuador. Verifica el nombre (a veces la "
+                + f" en el registro de {where}. Verifica el nombre (a veces la "
                 "razón social legal difiere del nombre comercial) o el RUC "
                 "de 13 dígitos."
             )
-        base = "No encontré compañías en el registro de Ecuador"
+        base = f"No encontré compañías en el registro de {where}"
         if criteria:
             base += f" con {criteria}"
         base += defunct
@@ -427,7 +469,7 @@ def _summarize(
             msg = f"Encontré {top.name}"
             if detail:
                 msg += f" ({', '.join(detail)})"
-            msg += " en el registro de Ecuador."
+            msg += f" en el registro de {where}."
             if top.revenue is not None:
                 msg += f" Ventas: {format_money(top.revenue)}."
             elif not top.has_financials:
@@ -446,13 +488,21 @@ def _summarize(
         # genesys_score ranks by contact-center fit (the Seteinfo use
         # case) — say it in those words, not with the internal name.
         "genesys_score": "afinidad con contact center",
+        "priority": (
+            f"prioridad comercial para {product_name}"
+            if product_name
+            else "prioridad comercial"
+        ),
     }[flt.safe_order_by]
     shown = min(len(results), flt.limit)
-    msg = f"Encontré {total} compañías en Ecuador"
+    msg = f"Encontré {total} compañías en {where}"
     if criteria:
         msg += f" con {criteria}"
     msg += defunct
-    msg += f". Te muestro las {shown} principales por {orden}."
+    if flt.offset:
+        msg += f". Te muestro de la {flt.offset + 1} a la {flt.offset + shown} por {orden}."
+    else:
+        msg += f". Te muestro las {shown} principales por {orden}."
     with_fin = sum(1 for c in results if c.has_financials)
     if with_fin < shown:
         msg += " (Algunas no tienen estados financieros presentados.)"

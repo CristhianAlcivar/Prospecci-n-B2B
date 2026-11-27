@@ -183,6 +183,11 @@ class Settings(BaseSettings):
     products_config_path: str = (
         BASE_DIR / "app" / "config" / "products.yaml"
     ).as_posix()
+    # Presupuesto del chat de descubrimiento por turno: cuánto trabajo puede
+    # pedir un plan (del LLM, que es dato no confiable). Las investigaciones
+    # rastrean la web de forma secuencial, por eso son pocas.
+    chat_max_tasks: int = 3
+    chat_max_investigations: int = 1
 
     @field_validator("cors_origins", mode="before")
     @classmethod

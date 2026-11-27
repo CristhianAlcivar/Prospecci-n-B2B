@@ -5,6 +5,7 @@ from ...application.agents.search_orchestrator import (
     filter_payload,
     insight_payload,
 )
+from ...application.discovery.scoring import RowScore
 from ...application.errors import NotFoundError
 from ...container import Container
 from ...domain.clock import utcnow
@@ -24,6 +25,7 @@ from ..schemas.ec_companies import (
     ChatMessageOut,
     ChatRequest,
     ChatResponse,
+    ChatState,
     ChatTaskResult,
     EcCompaniesResult,
     EcCompanyOut,
@@ -36,6 +38,14 @@ from ..schemas.ec_companies import (
 )
 
 PE_COVERAGE_NOTE = "Aún no hay catálogo de empresas de Perú cargado."
+
+
+def _with_scores(out: EcCompanyOut, rs) -> EcCompanyOut:
+    if rs.best:
+        out.best_product = ProductScoreBrief(**rs.best)
+    if rs.active:
+        out.product_score = ProductScoreBrief(**rs.active)
+    return out
 
 
 class EcCompaniesController:
@@ -69,9 +79,7 @@ class EcCompaniesController:
     def list(self, flt: EcCompanyFilter) -> EcCompaniesResult:
         repo = self._c.ec_companies_repo
         companies = repo.list(flt)
-        stored = repo.scores_for([(c.country, c.ruc) for c in companies])
-        active = flt.product_key
-        items = [self._row(c, stored.get((c.country, c.ruc)), active) for c in companies]
+        items = self.rows(companies, flt.product_key)
         note = None
         if "PE" in {c.upper() for c in flt.countries} and repo.count(
             EcCompanyFilter(countries=("PE",), limit=1)
@@ -104,30 +112,15 @@ class EcCompaniesController:
     def _row(
         self, c: EcCompany, stored: list[StoredProductScore] | None, active: str | None
     ) -> EcCompanyOut:
-        """Fila de tabla: usa lo precalculado si es de la versión vigente del
-        modelo; si no (empresa aún sin puntuar), calcula en vivo con el motor."""
-        out = EcCompanyOut.from_entity(c)
-        cat = self._c.product_catalog.get()
-        briefs: list[ProductScoreBrief] = []
-        if stored and len(stored) == len(cat.products) and all(
-            s.model_version == cat.scoring_for(s.product_key).model_version for s in stored
-        ):
-            briefs = [
-                ProductScoreBrief(
-                    product_key=s.product_key, product_name=cat.products[s.product_key].name,
-                    affinity=s.affinity, priority=s.priority, tier=s.tier, confidence=s.confidence,
-                )
-                for s in stored
-                if s.product_key in cat.products
-            ]
-            briefs.sort(key=lambda b: (-b.priority, b.product_key))
-        if not briefs:
-            briefs = [ProductScoreOut.from_score(sc).brief() for sc in self._live_scores(c)]
-        if briefs:
-            out.best_product = briefs[0]
-            if active:
-                out.product_score = next((b for b in briefs if b.product_key == active), None)
-        return out
+        """Fila de tabla con la puntuación por producto (ver ``CompanyScorer``)."""
+        return self.rows([c], active)[0]
+
+    def rows(self, companies: list[EcCompany], active: str | None) -> list[EcCompanyOut]:
+        scorer = self._c.company_scorer
+        return [
+            _with_scores(EcCompanyOut.from_entity(c), rs)
+            for c, rs in zip(companies, scorer.rows(companies, active))
+        ]
 
     def stats(self) -> dict:
         return self._c.ec_companies_repo.stats()
@@ -150,21 +143,30 @@ class EcChatController:
             message=body.message,
             conversation_id=body.conversation_id,
             user_id=self._user_id,
+            context=body.context.model_dump() if body.context is not None else None,
+            patch=body.patch.model_dump(exclude_none=True) if body.patch is not None else None,
+            limit=body.limit,
         )
         search = out.search
         primary = search.primary
+        tasks = [self._task_out(o) for o in search.tasks]
         return ChatResponse(
             answer=search.answer,
             intent=search.intent,
             mode=search.mode,
             suggestions=search.suggestions,
-            applied_filter=AppliedFilter(**filter_payload(primary.filter)),
-            results=[EcCompanyOut.from_entity(c) for c in primary.results],
+            applied_filter=AppliedFilter(**filter_payload(primary.filter, primary.coverage)),
+            results=tasks[0].results if tasks else [],
             total=primary.total,
             conversation_id=out.conversation.id,
             title=out.conversation.title,
             seq=out.assistant_message.seq,
-            tasks=[self._task_out(o) for o in search.tasks],
+            tasks=tasks,
+            state=(
+                ChatState(**search.state.to_contract()) if search.state is not None else None
+            ),
+            intent_type=search.intent_type,
+            notes=list(search.notes),
         )
 
     def conversations(self) -> ChatConversationsResult:
@@ -204,17 +206,33 @@ class EcChatController:
         )
 
     @staticmethod
-    def _task_out(outcome: TaskOutcome) -> ChatTaskResult:
+    def _rows(outcome: TaskOutcome) -> list[EcCompanyOut]:
+        rows = []
+        for i, c in enumerate(outcome.results):
+            rs: RowScore | None = outcome.row_scores[i] if i < len(outcome.row_scores) else None
+            out = EcCompanyOut.from_entity(c)
+            rows.append(_with_scores(out, rs) if rs is not None else out)
+        return rows
+
+    @classmethod
+    def _task_out(cls, outcome: TaskOutcome) -> ChatTaskResult:
         insight = insight_payload(outcome.insight)
         return ChatTaskResult(
             label=outcome.label,
             lookup=outcome.lookup,
             error=outcome.error,
-            applied_filter=AppliedFilter(**filter_payload(outcome.filter)),
+            applied_filter=AppliedFilter(**filter_payload(outcome.filter, outcome.coverage)),
             total=outcome.total,
-            results=[EcCompanyOut.from_entity(c) for c in outcome.results],
+            results=cls._rows(outcome),
             insight=ChatInsight(**insight) if insight is not None else None,
             kind=outcome.kind,
+            offset=outcome.offset,
+            limit=outcome.limit,
+            has_more=outcome.has_more,
+            notes=list(outcome.notes),
+            score_explanation=(
+                ProductScoreOut(**outcome.explanation) if outcome.explanation else None
+            ),
             sales_intel=(
                 SalesIntelOut(**outcome.sales_intel.as_dict())
                 if outcome.sales_intel is not None

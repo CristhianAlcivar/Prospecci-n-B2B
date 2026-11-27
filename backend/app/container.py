@@ -63,6 +63,7 @@ from .application.agents.consultive_agent import ConsultiveHypothesisAgent
 from .application.agents.outreach_account_agent import ConsultiveOutreachAgent
 from .application.agents.people_scrape_agent import PeopleScrapeAgent
 from .application.agents.search_orchestrator import SearchOrchestrator
+from .application.discovery.scoring import CompanyScorer
 from .application.use_cases.account_brief import GenerateAccountBrief
 from .application.use_cases.account_outreach import GenerateAccountOutreach
 from .application.use_cases.bring_contacts import BringCompanyContacts
@@ -569,9 +570,14 @@ class Container:
         # the ficha de venta above in the calling thread (web scraping must
         # stay single-threaded). Threads persist with an explicit
         # per-conversation sequence.
+        self.company_scorer = CompanyScorer(self.ec_companies_repo, self.product_catalog.get)
         self.search_orchestrator = SearchOrchestrator(
             self.llm,
             self.ec_companies_repo,
+            max_tasks=self.settings.chat_max_tasks,
+            max_investigations=self.settings.chat_max_investigations,
+            catalog=self.product_catalog.get,
+            scorer=self.company_scorer,
             sales_intel=self.ec_sales_intel_uc,
             tax_registry=self._build_tax_registry(),
         )
