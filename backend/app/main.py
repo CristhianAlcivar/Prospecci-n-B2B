@@ -6,9 +6,10 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from .application import progress
 from .config.settings import get_settings
 from .container import Container
 from .infrastructure.scheduler import run_pipeline_scheduler
@@ -57,6 +58,14 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     register_exception_handlers(app)
+
+    @app.middleware("http")
+    async def track_progress(request: Request, call_next):
+        # A client that wants to watch a slow request names it; whatever the
+        # agents report meanwhile is readable at /progress/{id}.
+        with progress.track(request.headers.get("x-progress-id")):
+            return await call_next(request)
+
     app.include_router(api_router, prefix=settings.api_prefix)
 
     @app.get("/", tags=["meta"])

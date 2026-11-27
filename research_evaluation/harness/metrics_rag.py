@@ -35,15 +35,17 @@ import os
 import re
 import sys
 
-from .config import CONFIG, DIR_METRICS, DIR_RAW, openai_client
+from .config import CONFIG, DIR_ABL_METRICS, DIR_ABL_RAW, DIR_METRICS, DIR_RAW, openai_client
 from .queries import all_queries
-from .runner import SYSTEM_PROMPT  # noqa: F401  (documenta el prompt evaluado)
+from .runner import CAG_CONFIGS, SYSTEM_PROMPT  # noqa: F401  (documenta el prompt evaluado)
 
 OUT_CSV = DIR_METRICS / "rag_metrics.csv"
 # Diario incremental: cada fila se persiste en cuanto se calcula, así una
 # interrupción no tira a la basura las llamadas al juez ya pagadas, y una nueva
 # ejecución reanuda donde se quedó en vez de empezar de cero.
 JOURNAL = DIR_METRICS / "rag_metrics_journal.jsonl"
+RAW_JSONL = DIR_RAW / "experiments_raw.jsonl"
+_STABLE_IDS = {f"EST-{i:02d}" for i in range(1, 13)}
 _FRAG_RE = re.compile(r"^\[(\d+)\]", re.MULTILINE)
 
 
@@ -64,7 +66,7 @@ def _load_journal() -> dict[str, dict]:
 
 
 def _load_runs() -> list[dict]:
-    path = DIR_RAW / "experiments_raw.jsonl"
+    path = RAW_JSONL
     if not path.exists():
         raise SystemExit(f"No hay resultados crudos en {path}. Ejecuta run_experiment primero.")
     return [json.loads(line) for line in path.open(encoding="utf-8")]
@@ -106,13 +108,21 @@ def _traceability(run: dict, query, contexts: list[str]) -> dict:
             recuperados.add(d.get("doc_id"))
     except json.JSONDecodeError:
         pass
-    # En RAG-CAG los documentos estables no se "recuperan": están precargados,
-    # así que cuentan como disponibles para el recall de fuentes esperadas.
-    if run["configuracion"] == "RAG-CAG":
-        recuperados |= {f"EST-{i:02d}" for i in range(1, 13)}
+    # Con precarga CAG los documentos estables no se "recuperan": están en el
+    # contexto por construcción. Contarlos como acierto infla el recall de las
+    # condiciones con CAG (en la v1, 0,933 frente a 0,771 si solo se miran las
+    # fuentes dinámicas). Por eso se separan tres medidas:
+    #   recall_fuentes_gold       disponibles en contexto (incluye precargadas)
+    #   recall_fuentes_dinamicas  solo fuentes gold dinámicas y RECUPERADAS:
+    #                             comparable entre todas las condiciones
+    #   recall_fuentes_estables   solo fuentes gold estables (1 por diseño con CAG)
+    precargadas = _STABLE_IDS if run["configuracion"] in CAG_CONFIGS else set()
+    disponibles_doc = recuperados | precargadas
 
     esperadas = set(query.fuentes_esperadas)
-    hit = esperadas & recuperados
+    hit = esperadas & disponibles_doc
+    esp_dyn = esperadas - _STABLE_IDS
+    esp_est = esperadas & _STABLE_IDS
 
     return {
         "n_fragmentos_contexto": n_ctx,
@@ -122,6 +132,11 @@ def _traceability(run: dict, query, contexts: list[str]) -> dict:
         "fuentes_esperadas": len(esperadas),
         "fuentes_esperadas_recuperadas": len(hit),
         "recall_fuentes_gold": (len(hit) / len(esperadas)) if esperadas else math.nan,
+        "recall_fuentes_dinamicas": (len(esp_dyn & recuperados) / len(esp_dyn))
+                                    if esp_dyn else math.nan,
+        "recall_fuentes_estables": (len(esp_est & disponibles_doc) / len(esp_est))
+                                   if esp_est else math.nan,
+        "estables_precargadas": bool(precargadas),
     }
 
 
@@ -138,7 +153,8 @@ async def _score_all(runs: list[dict], limit: int | None,
     )
 
     client = AsyncOpenAI(timeout=180.0, max_retries=4)
-    judge = llm_factory(CONFIG.judge_model, client=client)
+    judge = llm_factory(CONFIG.judge_model, client=client,
+                        max_tokens=CONFIG.judge_max_tokens)
     emb = embedding_factory("openai", model=CONFIG.embedding_model, client=client)
 
     m_faith = Faithfulness(llm=judge)
@@ -259,7 +275,14 @@ def main() -> int:
     ap.add_argument("--reintentar-fallidas", action="store_true",
                     dest="retry_failed",
                     help="recalcula solo las filas cuyo juez falló")
+    ap.add_argument("--estudio", choices=["v1", "ablacion"], default="v1")
     args = ap.parse_args()
+
+    global OUT_CSV, JOURNAL, RAW_JSONL
+    if args.estudio == "ablacion":
+        OUT_CSV = DIR_ABL_METRICS / "rag_metrics.csv"
+        JOURNAL = DIR_ABL_METRICS / "rag_metrics_journal.jsonl"
+        RAW_JSONL = DIR_ABL_RAW / "experiments_raw.jsonl"
 
     runs = _load_runs()
     print(f"Evaluando {len(runs)} ejecuciones con RAGAS {_ragas_version()} "
@@ -271,6 +294,7 @@ def main() -> int:
         "faithfulness", "answer_relevancy", "context_precision", "context_recall",
         "n_fragmentos_contexto", "cobertura_citas", "n_citas", "citas_validas",
         "fuentes_esperadas", "fuentes_esperadas_recuperadas", "recall_fuentes_gold",
+        "recall_fuentes_dinamicas", "recall_fuentes_estables", "estables_precargadas",
         "abstencion", "error_ejecucion", "error_metrica",
     ]
     with OUT_CSV.open("w", newline="", encoding="utf-8") as fh:
@@ -280,6 +304,14 @@ def main() -> int:
             w.writerow({k: ("" if isinstance(v, float) and math.isnan(v) else v)
                         for k, v in r.items()})
     print(f"\nMétricas escritas en {OUT_CSV} ({len(rows)} filas)")
+    fallidas = [r for r in rows if (r.get("error_metrica") or "")
+                and r.get("error_metrica") != "ejecución sin respuesta"]
+    if fallidas:
+        # Un promedio sobre n distintos es lo que objetó el editor: no se
+        # da el cálculo por bueno mientras quede una sola fila sin juez.
+        print(f"ATENCIÓN: {len(fallidas)} filas con métricas fallidas. Repite con "
+              f"--reintentar-fallidas hasta que este número sea 0.")
+        return 2
     return 0
 
 

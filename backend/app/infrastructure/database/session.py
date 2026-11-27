@@ -63,6 +63,7 @@ def init_db(engine: Engine) -> None:
     _migrate_company_people_columns(engine)
     _migrate_company_evidence_columns(engine)
     _migrate_company_contact_columns(engine)
+    _migrate_company_sales_stage_columns(engine)
     _migrate_ec_company_directory_columns(engine)
 
 
@@ -249,6 +250,43 @@ def _migrate_company_contact_columns(engine: Engine) -> None:
     statements.append(
         "CREATE INDEX IF NOT EXISTS ix_target_companies_contacted_at"
         " ON target_companies (contacted_at)"
+    )
+    with engine.begin() as conn:
+        for stmt in statements:
+            conn.execute(text(stmt))
+
+
+def _migrate_company_sales_stage_columns(engine: Engine) -> None:
+    """Add the commercial-process columns to a pre-existing
+    ``target_companies`` table (same rationale as the migrations above).
+
+    Existing rows keep ``sales_stage = NULL`` on purpose: the stage is then
+    derived on read (contacted → contacto, qualified → calificacion, else
+    descubrimiento), so no backfill is needed. The new tables
+    (``sales_activities``/``sales_tasks``/``sales_projects``) come from
+    ``create_all``.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "target_companies" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("target_companies")}
+    is_pg = engine.dialect.name == "postgresql"
+    ts_type = "TIMESTAMP WITH TIME ZONE" if is_pg else "TIMESTAMP"
+    wanted = {
+        "sales_stage": "VARCHAR(30)",
+        "stage_changed_at": ts_type,
+        "lost_reason": "TEXT",
+    }
+    statements = [
+        f"ALTER TABLE target_companies ADD COLUMN {name} {ddl}"
+        for name, ddl in wanted.items()
+        if name not in existing
+    ]
+    statements.append(
+        "CREATE INDEX IF NOT EXISTS ix_target_companies_sales_stage"
+        " ON target_companies (sales_stage)"
     )
     with engine.begin() as conn:
         for stmt in statements:

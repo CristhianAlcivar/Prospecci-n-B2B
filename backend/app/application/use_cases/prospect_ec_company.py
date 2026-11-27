@@ -13,13 +13,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import Callable
 
 from ...domain.entities.company_person import CompanyPerson
 from ...domain.entities.target_company import TargetCompany
 from ...domain.repositories.company_person_repository import CompanyPersonRepository
 from ...domain.repositories.ec_company_repository import EcCompanyRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
-from ...domain.services.person_name_completion import name_tokens
+from ...domain.services.person_name_completion import same_person
+from .. import progress
 from ..errors import NotFoundError, ValidationError
 from .company_profile import EnrichCompanyProfile
 
@@ -35,6 +37,9 @@ class ProspectOutcome:
     message: str
     commercial_name: str | None = None
     suggested_domain: str | None = None
+    # Set by ``begin``: finishes the provider lookups and returns the final
+    # outcome. None once nothing is left to wait for.
+    pending: Callable[[], "ProspectOutcome"] | None = None
 
 
 class _IdentityResolver:  # structural typing for EcIdentityResolver.resolve
@@ -69,6 +74,16 @@ class ProspectEcCompany:
     def execute(
         self, workspace_id: str, ruc: str, *, domain: str | None = None
     ) -> ProspectOutcome:
+        outcome = self.begin(workspace_id, ruc, domain=domain)
+        return outcome.pending() if outcome.pending is not None else outcome
+
+    def begin(
+        self, workspace_id: str, ruc: str, *, domain: str | None = None
+    ) -> ProspectOutcome:
+        """``execute`` that returns as soon as the account exists, with the
+        provider lookups (firmographics + roster) still running: call the
+        outcome's ``pending`` to wait for them and get the final outcome. The
+        ficha de venta investigates the account in that gap instead of after."""
         ec = self._ec.get_by_ruc(ruc)
         if ec is None:
             raise NotFoundError(f"Compañía con RUC {ruc} no encontrada")
@@ -82,11 +97,30 @@ class ProspectEcCompany:
         if user_domain:
             domain = user_domain
         elif self._identity is not None:
+            progress.step(
+                "Confirma cuál es el sitio web oficial de la empresa",
+                agent="identidad",
+                detail=[
+                    f"Razón social: {ec.name}",
+                    f"RUC: {ec.ruc}",
+                    f"Provincia: {ec.province or 's/d'}",
+                    "Busca el sitio en la web y comprueba que sea la empresa ecuatoriana",
+                ],
+            )
             identity = self._identity.resolve(
                 name=ec.name,
                 ruc=ec.ruc,
                 province=ec.province or "",
                 activity=ec.activity or "",
+            )
+            progress.done(
+                "identidad",
+                f"Sitio oficial: {identity.domain}"
+                if identity.verified and identity.domain
+                else "No pudo confirmar el sitio web",
+                detail=[f"Nombre comercial: {identity.commercial_name}"]
+                if identity.commercial_name
+                else None,
             )
             commercial_name = identity.commercial_name
             if identity.verified and identity.domain:
@@ -115,28 +149,68 @@ class ProspectEcCompany:
             company.touch()
             self._targets.update(company)
 
-        outcome = self._enrich.execute(workspace_id, company.id)
-        # After the provider pass, never before: that pass replaces the whole
-        # roster and only spares rows owned by other channels.
-        rep = self._seed_legal_rep(company, ec)
-        n = outcome.people_count
-        label = commercial_name or ec.name
-        if n:
-            msg = f"Encontré {n} empleados de {label} ({domain}, vía {outcome.provider})."
-        else:
-            msg = (
-                f"Agregué {label} como cuenta, pero el proveedor no devolvió "
-                f"empleados para {domain}. Verifica el dominio."
+        progress.step(
+            "Busca los datos de la empresa y su plantilla de empleados",
+            agent="plantilla",
+            detail=[
+                f"Dominio: {domain}",
+                "Proveedor de contactos (Apollo), si responde",
+                "Web pública: sitio de la empresa, prensa y perfiles de LinkedIn",
+                "Registro: representante legal",
+            ],
+        )
+        begin = getattr(self._enrich, "begin", None)
+        finish_enrich = (
+            begin(workspace_id, company.id)
+            if begin is not None
+            else lambda: self._enrich.execute(workspace_id, company.id)
+        )
+
+        def complete() -> ProspectOutcome:
+            outcome = finish_enrich()
+            progress.done(
+                "plantilla",
+                f"{outcome.people_count} persona(s) en la plantilla (fuente: {outcome.provider})",
             )
-        if rep:
-            msg += f" Representante legal según SuperCías: {rep}."
+            # After the provider pass, never before: that pass replaces the whole
+            # roster and only spares rows owned by other channels.
+            rep = self._seed_legal_rep(outcome.company, ec)
+            n = outcome.people_count
+            label = commercial_name or ec.name
+            if n and outcome.provider == "mock":
+                # No licensed people source: the roster is the demo filler.
+                # Announcing it as "found N employees" reads as real contacts.
+                msg = (
+                    f"Agregué {label} ({domain}) como cuenta. No hay una fuente "
+                    "real de empleados configurada (Apollo): el roster de la "
+                    "cuenta es de demostración, no son personas reales."
+                )
+            elif n:
+                msg = f"Encontré {n} empleados de {label} ({domain}, vía {outcome.provider})."
+            else:
+                msg = (
+                    f"Agregué {label} como cuenta, pero el proveedor no devolvió "
+                    f"empleados para {domain}. Verifica el dominio."
+                )
+            if rep:
+                msg += f" Representante legal según SuperCías: {rep}."
+            return ProspectOutcome(
+                company=outcome.company,
+                domain=domain,
+                needs_domain=False,
+                employees_found=n,
+                message=msg,
+                commercial_name=commercial_name,
+            )
+
         return ProspectOutcome(
-            company=outcome.company,
+            company=company,
             domain=domain,
             needs_domain=False,
-            employees_found=n,
-            message=msg,
+            employees_found=0,
+            message="",
             commercial_name=commercial_name,
+            pending=complete,
         )
 
     def _needs_domain(self, ec, identity) -> ProspectOutcome:
@@ -187,7 +261,7 @@ class ProspectEcCompany:
         if not name:
             return None
         roster = self._people.list_by_company(company.id)
-        if any(_same_person(name, p.name) for p in roster):
+        if any(same_person(name, p.name) for p in roster):
             return None
         self._people.add_people(
             company.id,
@@ -215,11 +289,18 @@ class ProspectEcCompany:
         so its account score reflects Genesys/competitor displacement."""
         if self._tech is None:
             return
+        progress.step(
+            "Escanea el sitio para detectar la plataforma de contact center",
+            agent="tecnologia",
+            detail=[f"Sitio: https://{domain}", "Busca huellas de Genesys y de sus competidores"],
+        )
         try:
             td = self._tech.detect(domain)
         except Exception as exc:  # adapter is best-effort, but be safe
             logger.warning("tech detect failed for %s: %s", domain, exc)
+            progress.done("tecnologia", "No se pudo escanear el sitio")
             return
+        progress.done("tecnologia", td.verdict or "Sin plataforma detectada", detail=td.technologies)
         company.technologies = td.technologies
         company.tech_category = td.category
         company.tech_verdict = td.verdict
@@ -276,23 +357,6 @@ def _registry_case(value: str | None) -> str | None:
     """
     text = " ".join((value or "").split())
     return text.title() if text else None
-
-
-def _same_person(registry_name: str, roster_name: str | None) -> bool:
-    """Is this roster row already the registry's representative?
-
-    The two channels write names differently: SuperCías files "DIAZ TORRES
-    SANTIAGO JAVIER", Apollo returns "Santiago Diaz". So the test is order-free
-    and set-based — every token of one name must appear in the other, with at
-    least two tokens on each side. A single shared token is not an identity
-    (half of Ecuador shares a "Maria"), and an Apollo row censored down to a
-    bare first name therefore does NOT suppress the registry row: a duplicate
-    the user can see beats silently dropping the only official contact.
-    """
-    filed, roster = set(name_tokens(registry_name)), set(name_tokens(roster_name))
-    if len(filed) < 2 or len(roster) < 2:
-        return False
-    return filed <= roster or roster <= filed
 
 
 def _clean_domain(value: str | None) -> str | None:

@@ -71,3 +71,14 @@ def anon_client(_live_app):
 
     app, _c = _live_app
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_recent_people_extractions():
+    """The people agent reuses a company's extraction process-wide for a few
+    minutes; tests share company names, so each one starts with none."""
+    from app.application.agents import people_scrape_agent
+
+    people_scrape_agent._CACHE.clear()
+    yield
+    people_scrape_agent._CACHE.clear()

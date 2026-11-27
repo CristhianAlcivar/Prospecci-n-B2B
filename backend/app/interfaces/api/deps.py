@@ -12,12 +12,14 @@ from ..controllers.dashboard_controller import DashboardController
 from ..controllers.ec_companies_controller import (
     EcChatController,
     EcCompaniesController,
+    EcSalesIntelController,
 )
 from ..controllers.knowledge_controller import KnowledgeController
 from ..controllers.leads_controller import LeadsController
 from ..controllers.profiles_controller import ProfilesController
 from ..controllers.prospects_controller import ProspectsController
 from ..controllers.runs_controller import RunsController
+from ..controllers.sales_controller import SalesController
 from ..controllers.tech_controller import TechController
 
 # auto_error=False so a missing/blank header yields our own 401 (with a
@@ -105,7 +107,7 @@ def get_companies_controller(
     c: Container = Depends(get_container),
     user: User = Depends(get_current_user),
 ) -> CompaniesController:
-    return CompaniesController(c, user.workspace_id)
+    return CompaniesController(c, user.workspace_id, user.full_name)
 
 
 def get_ec_companies_controller(
@@ -123,3 +125,19 @@ def get_ec_chat_controller(
     # The catalogue is shared, but each conversation thread belongs to the
     # caller's workspace, so this one DOES carry identity.
     return EcChatController(c, user.workspace_id, user.id)
+
+
+def get_ec_sales_intel_controller(
+    c: Container = Depends(get_container),
+    user: User = Depends(get_current_user),
+) -> EcSalesIntelController:
+    # Promotes the registry company into an account of the caller's workspace.
+    return EcSalesIntelController(c, user.workspace_id)
+
+
+def get_sales_controller(
+    c: Container = Depends(get_container),
+    user: User = Depends(get_current_user),
+) -> SalesController:
+    # Carries the user's name: default author/owner/assignee of what it creates.
+    return SalesController(c, user.workspace_id, user.full_name)

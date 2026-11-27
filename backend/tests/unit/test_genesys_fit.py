@@ -149,3 +149,15 @@ def test_score_is_bounded_and_safe_without_data():
     f = score_genesys_fit(activity=None, employees=None, revenue=None)
     assert 0 <= f.score <= 100
     assert f.tier == "bajo"
+
+
+def test_ciiu_code_identifies_the_sector_when_the_text_does_not():
+    """Claro/Movistar are filed as "operación… del acceso a servicios de
+    transmisión": no telecom keyword, so only the J61 code can place them."""
+    text = "ACTIVIDADES DE OPERACIÓN, MANTENIMIENTO O FACILITACIÓN DEL ACCESO A SERVICIOS DE TRANSMISIÓN DE VOZ"
+    by_text = score_genesys_fit(activity=text, employees=3302, revenue=900_000_000.0)
+    by_code = score_genesys_fit(
+        activity=text, employees=3302, revenue=900_000_000.0, ciiu="J6120.01"
+    )
+    assert by_text.tier == "bajo"
+    assert by_code.sector == "Telecomunicaciones" and by_code.tier == "alto"

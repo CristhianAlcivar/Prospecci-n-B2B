@@ -11,6 +11,10 @@ drops out of the prospecting rotation:
 so the same company is never worked — nor paid for in LLM/Apollo credits —
 twice. The account itself stays in the DB, fully readable, and one click puts
 it back into rotation.
+
+It is also kept coherent with the commercial process: marking an account that
+is still in "descubrimiento"/"calificacion" moves it to "contacto" (with its
+automatic stage-change activity). Unmarking does NOT move the stage back.
 """
 from __future__ import annotations
 
@@ -19,8 +23,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ...domain.entities.target_company import TargetCompany
+from ...domain.repositories.sales_activity_repository import SalesActivityRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
+from ...domain.services.sales_process import PRE_CONTACT_STAGES
+from ...domain.value_objects.enums import SalesStage
 from ..errors import NotFoundError, ValidationError
+from .sales_stage import apply_stage_change
 
 logger = logging.getLogger("prospeccion.contacted")
 
@@ -41,8 +49,15 @@ class ContactedSummary:
 
 
 class MarkCompaniesContacted:
-    def __init__(self, companies: TargetCompanyRepository) -> None:
+    def __init__(
+        self,
+        companies: TargetCompanyRepository,
+        activities: SalesActivityRepository | None = None,
+    ) -> None:
         self._companies = companies
+        # Optional so the mark keeps working on its own; when wired, the
+        # account's sales stage follows the mark (see module docstring).
+        self._activities = activities
 
     def execute(
         self,
@@ -52,6 +67,7 @@ class MarkCompaniesContacted:
         channel: str | None = None,
         note: str = "",
         when: datetime | None = None,
+        actor: str = "",
     ) -> ContactedSummary:
         companies = self._require_all(workspace_id, company_ids)
         channel = self._clean_channel(channel)
@@ -59,7 +75,19 @@ class MarkCompaniesContacted:
         summary = ContactedSummary()
         for company in companies:
             already = company.is_contacted
+            promote = (
+                self._activities is not None and company.stage in PRE_CONTACT_STAGES
+            )
+            if promote:
+                # Freeze the pre-contact stage first: once contacted_at is set
+                # a derived stage would already read "contacto" and the move
+                # (and its activity) would be lost.
+                company.pin_stage()
             company.mark_contacted(channel=channel, note=note.strip()[:500], when=when)
+            if promote:
+                apply_stage_change(
+                    company, SalesStage.CONTACTO.value, self._activities, actor=actor
+                )
             self._companies.update(company)
             summary.companies.append(company)
             if already:

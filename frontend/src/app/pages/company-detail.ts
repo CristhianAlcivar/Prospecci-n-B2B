@@ -1,9 +1,12 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
+import { LiveCountsService } from '../core/live-counts.service';
+import { ToastService } from '../core/toast.service';
 import {
+  AccountCard,
   CompanyContact,
   CompanyPerson,
   EvidenceSource,
@@ -11,9 +14,13 @@ import {
   TargetCompany,
 } from '../core/models';
 import { apiError, fmtDate } from '../core/util';
+import { stageBadge, stageLabel } from '../core/sales';
+import { avatarClass, bandClass } from '../core/tones';
+import { Icon } from '../shared/icon';
+import { AccountSalesPanel } from '../shared/account-sales-panel';
 import { StateBlock } from '../shared/state-block';
 
-type Tab = 'brief' | 'outreach' | 'overview' | 'people' | 'finance' | 'contacts' | 'evidence';
+type Tab = 'brief' | 'outreach' | 'overview' | 'people' | 'finance' | 'contacts' | 'evidence' | 'seguimiento';
 
 /**
  * Rosters and contacts carry Ecuadorian names and titles as recorded ("Martínez",
@@ -34,82 +41,63 @@ function norm(v: string): string {
  */
 @Component({
   selector: 'app-company-detail',
-  imports: [FormsModule, RouterLink, StateBlock],
+  imports: [FormsModule, RouterLink, StateBlock, AccountSalesPanel, Icon],
   styles: [
     `
-      .co-head { display: flex; align-items: flex-start; gap: 16px; }
-      .co-logo {
-        width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 24px; font-weight: 700; color: #fff;
-        background: linear-gradient(135deg, var(--primary, #4f46e5), #7c3aed);
+      /* Letra de la cuenta (A+, A, B, C): el dato protagonista del brief. */
+      .band {
+        display: inline-block; min-width: 76px; padding: 14px 18px; border-radius: var(--radius);
+        font-size: 34px; font-weight: 800; line-height: 1; border: 1px solid transparent;
       }
-      .co-logo img { width: 100%; height: 100%; border-radius: 12px; object-fit: contain; background: #fff; }
-      .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border, #e5e7eb); margin: 18px 0 16px; }
-      .tab {
-        border: none; background: none; cursor: pointer; padding: 9px 14px;
-        font-size: 13.5px; font-weight: 600; color: var(--muted, #64748b);
-        border-bottom: 2px solid transparent; margin-bottom: -1px;
-      }
-      .tab.on { color: var(--primary, #4f46e5); border-bottom-color: var(--primary, #4f46e5); }
-      .tab .n { font-weight: 500; opacity: 0.75; margin-left: 4px; }
-      .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 18px; }
-      .fact .k { font-size: 11.5px; color: var(--muted, #64748b); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
-      .fact .v { font-size: 13.5px; margin-top: 2px; word-break: break-word; }
-      .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-      .src-note { font-size: 12px; color: var(--muted, #64748b); margin-top: 10px; }
-      .band { font-size: 34px; font-weight: 800; line-height: 1; padding: 14px 18px; border-radius: 12px; display: inline-block; min-width: 76px; }
-      .band.aplus { color: var(--pos, #16a34a); background: var(--pos-bg, #dcfce7); }
-      .band.a { color: var(--primary, #4f46e5); background: var(--primary-soft, #eef2ff); }
-      .band.b { color: var(--warm, #b45309); background: var(--warm-bg, #fef3c7); }
-      .band.c { color: var(--muted, #64748b); background: var(--surface-2, #f1f5f9); }
-      .bar { height: 6px; background: var(--surface-2, #e5e7eb); border-radius: 999px; overflow: hidden; }
-      .bar-fill { height: 100%; background: var(--primary, #4f46e5); border-radius: 999px; }
-      .msg { border: 1px solid var(--border, #e5e7eb); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
-      .msg-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-      .msg-h .spacer { flex: 1; }
-      .msg-body { white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; }
-      .linklike { display: inline-block; margin-top: 3px; background: none; border: none; padding: 0; cursor: pointer; color: var(--primary, #4f46e5); font-size: 11.5px; }
-      .ev { border-left: 2px solid var(--border, #e5e7eb); padding: 2px 0 10px 12px; margin-bottom: 10px; }
-      .ev-t { font-size: 13.5px; font-weight: 600; color: var(--primary, #4f46e5); text-decoration: none; word-break: break-word; }
-      .ev-u { font-size: 11.5px; color: var(--muted, #64748b); margin-top: 1px; }
-      .ev-s { font-size: 12.5px; color: var(--text, #334155); margin-top: 4px; line-height: 1.45; }
+      .band { color: var(--tone, var(--muted)); background: var(--tone-bg, var(--surface-2)); border-color: var(--tone-border, var(--border)); }
+
+      /* Borradores de primer contacto: conservan los saltos de línea del texto. */
+      .msg-body { white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+
+      /* Fuentes leídas por el scraping. */
+      .ev { border-left: 2px solid var(--border); padding: 2px 0 2px var(--sp-3); }
+      .ev + .ev { margin-top: var(--sp-3); }
+      .ev-t { font-size: 13.5px; font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+      .ev-t:hover { text-decoration: underline; }
+      .ev-u { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+      .ev-s { font-size: 12.5px; color: var(--text-2); margin-top: var(--sp-1); line-height: 1.45; }
+
       /* Fictitious rows must read as "do not touch" BEFORE the vendor parses
          the source column: red tint + a red rail on the name cell. The :hover
          override is needed because .tbl's global hover would wash the tint out. */
       table.tbl tbody tr.fake td,
-      table.tbl tbody tr.fake:hover td { background: var(--neg-bg, #fef2f2); }
-      table.tbl tbody tr.fake td.cell-name { box-shadow: inset 3px 0 0 var(--neg, #dc2626); }
+      table.tbl tbody tr.fake:hover td { background: var(--neg-bg); }
+      table.tbl tbody tr.fake td.cell-name { box-shadow: inset 3px 0 0 var(--neg); }
       /* A struck-through address says "this mailbox does not exist" without words. */
       .fake-mail { text-decoration: line-through; opacity: 0.7; }
-      .fake-warn {
-        display: flex; align-items: flex-start; gap: 8px;
-        margin-bottom: 12px; padding: 10px 14px; border-radius: 10px;
-        color: var(--neg, #dc2626); background: var(--neg-bg, #fef2f2);
-        border: 1px solid #fecaca; font-size: 12.5px; line-height: 1.45;
-      }
-      .no-match { padding: 28px 18px; text-align: center; color: var(--muted, #64748b); font-size: 13px; }
-      .done-box { border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--pos, #16a34a); background: var(--pos-bg, #dcfce7); border: 1px solid #bbf7d0; }
-      .done-box .small { color: var(--text, #334155); }
-      .toolbar { display: flex; gap: 10px; align-items: center; }
+
+      /* Fila desplegada con la trayectoria de un empleado. */
+      table.tbl tbody tr.trail td { background: var(--surface-2); }
+
+      /* Cifras financieras: suelen ser rangos largos ("$10M–$50M"), no caben a 28px. */
+      .kpi .value.fit { font-size: var(--fs-xl); overflow-wrap: anywhere; }
     `,
   ],
   template: `
     <div class="topbar">
       <div>
-        <a routerLink="/companies" class="muted small">← Empresas calificadas</a>
+        <a routerLink="/companies" class="back">← Empresas calificadas</a>
         @if (company) {
-          <div class="co-head" style="margin-top:8px">
-            <div class="co-logo">
+          <div class="row top nowrap">
+            <div class="avatar lg {{ avatar(company.name) }}">
               @if (logoUrl) { <img [src]="logoUrl" alt="" /> } @else { {{ initial }} }
             </div>
-            <div>
-              <h1 style="margin-bottom:2px">{{ company.name }}</h1>
+            <div class="grow">
+              <h1 class="break">{{ company.name }}</h1>
               @if (fg.razon_social && fg.razon_social !== company.name) {
-                <div class="muted small" style="margin-bottom:2px">Razón social: {{ fg.razon_social }}</div>
+                <div class="muted small">Razón social: {{ fg.razon_social }}</div>
               }
-              <a class="muted small mono" [href]="'https://' + company.domain" target="_blank">{{ company.domain }} ↗</a>
-              <div class="chips" style="margin-top:8px">
+              <a class="muted small mono break" [href]="'https://' + company.domain" target="_blank">{{ company.domain }} ↗</a>
+              <div class="chips mt-2">
+                <button type="button" class="badge {{ stageBadge(company.sales_stage) }}" style="cursor: pointer"
+                  title="Etapa del proceso comercial: clic para ver el seguimiento" (click)="tab = 'seguimiento'">
+                  Etapa: {{ stageLabel(company.sales_stage) }}
+                </button>
                 <span class="badge {{ bandBadge(company.account_band) }}">Cuenta {{ company.account_band || '—' }}</span>
                 <span class="badge {{ techCls(company.tech_category) }}">{{ techLabel(company.tech_category) }}</span>
                 <span class="badge {{ statusCls(company.status) }}">{{ statusLabel(company.status) }}</span>
@@ -117,60 +105,56 @@ function norm(v: string): string {
                   <span class="badge green" [title]="contactedTitle">✓ Contactada {{ date(company.contacted_at) }}</span>
                 }
                 @if (company.industry) { <span class="badge gray">{{ company.industry }}</span> }
-                @if (fg.location) { <span class="badge gray">📍 {{ fg.location }}</span> }
+                @if (fg.location) { <span class="badge gray"><app-icon name="map-pin" [size]="12" /> {{ fg.location }}</span> }
               </div>
             </div>
           </div>
         }
       </div>
-      <div class="spacer"></div>
-      <button class="btn primary" (click)="consolidate(false)" [disabled]="consolidating || investigating || !company"
-        title="Investiga la web (solo la 1ª vez) y genera el brief consultivo — toda la información en un solo paso, guardada en la base">
-        @if (consolidating) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Consolidando… }
-        @else { 🧩 Consolidar info }
-      </button>
-      <button class="btn" (click)="consolidate(true)" [disabled]="consolidating || investigating || !company"
-        title="Repite la búsqueda profunda en la web y reconsolida (más lento — solo si quieres datos frescos)">
-        ↻ Búsqueda profunda
-      </button>
-      <button class="btn" (click)="enrich()" [disabled]="enriching || !company"
-        title="Apollo: refresca firmográficos + roster de empleados (usa créditos)">
-        @if (enriching) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Enriqueciendo… }
-        @else { ⚡ Enriquecer datos }
-      </button>
-      @if (company?.contacted_at) {
-        <button class="btn" (click)="setContacted(false)" [disabled]="marking"
-          title="Devuelve la cuenta a la rotación: vuelve a Prioridades y al pipeline">
-          ↩ Volver a pendientes
+      <div class="actions">
+        <button class="btn" (click)="consolidate(true)" [disabled]="consolidating || investigating || !company"
+          title="Repite la búsqueda profunda en la web y reconsolida (más lento — solo si quieres datos frescos)">
+          <app-icon name="refresh" /> Búsqueda profunda
         </button>
-      } @else {
-        <button class="btn" (click)="setContacted(true)" [disabled]="marking || !company"
-          title="Sácala de la rotación: no volverá a aparecer en Prioridades, ni la preparará ni la retrabajará el pipeline">
-          @if (marking) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Marcando… }
-          @else { ✓ Ya la contacté }
+        <button class="btn" (click)="enrich()" [disabled]="enriching || !company"
+          title="Refresca firmográficos + empleados combinando fuentes: Apollo (usa créditos) + web pública de la empresa + estimación IA">
+          @if (enriching) { <span class="spinner"></span> Enriqueciendo… }
+          @else { <app-icon name="zap" /> Enriquecer datos }
         </button>
-      }
+        @if (company?.contacted_at) {
+          <button class="btn" (click)="setContacted(false)" [disabled]="marking"
+            title="Devuelve la cuenta a la rotación: vuelve a Prioridades y al pipeline">
+            <app-icon name="refresh" [size]="14" /> Volver a pendientes
+          </button>
+        } @else {
+          <button class="btn" (click)="setContacted(true)" [disabled]="marking || !company"
+            title="Sácala de la rotación: no volverá a aparecer en Prioridades, ni la preparará ni la retrabajará el pipeline">
+            @if (marking) { <span class="spinner"></span> Marcando… }
+            @else { ✓ Ya la contacté }
+          </button>
+        }
+        <button class="btn primary" (click)="consolidate(false)" [disabled]="consolidating || investigating || !company"
+          title="Investiga la web (solo la 1ª vez) y genera el brief consultivo — toda la información en un solo paso, guardada en la base">
+          @if (consolidating) { <span class="spinner"></span> Consolidando… }
+          @else { <app-icon name="check-circle" /> Consolidar info }
+        </button>
+      </div>
     </div>
 
     <div class="page">
-      @if (notice) {
-        <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--pos); background:var(--pos-bg); border:1px solid #bbf7d0">✓ {{ notice }}</div>
-      }
-      @if (error) {
-        <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--neg); background:var(--neg-bg); border:1px solid #fecaca">⚠️ {{ error }}</div>
-      }
-
       <app-state-block [loading]="loading" [error]="loadError" [empty]="!loading && !company"
         emptyTitle="Empresa no encontrada" emptyText="Vuelve a la lista e inténtalo de nuevo.">
         @if (company) {
-          <div class="tabs">
+          <div class="stack">
+          <div class="tabs mb-0">
+            <button class="tab" [class.on]="tab === 'seguimiento'" (click)="tab = 'seguimiento'">Seguimiento</button>
             <button class="tab" [class.on]="tab === 'brief'" (click)="tab = 'brief'">
               Brief de venta
-              @if (company.account_band) { <span class="badge {{ bandBadge(company.account_band) }}" style="margin-left:4px">{{ company.account_band }}</span> }
+              @if (company.account_band) { <span class="badge {{ bandBadge(company.account_band) }}">{{ company.account_band }}</span> }
             </button>
             <button class="tab" [class.on]="tab === 'outreach'" (click)="tab = 'outreach'">
               Primer contacto
-              @if (company.outreach_generated_at) { <span class="badge green" style="margin-left:4px">✓</span> }
+              @if (company.outreach_generated_at) { <span class="badge green">✓</span> }
             </button>
             <button class="tab" [class.on]="tab === 'overview'" (click)="tab = 'overview'">Resumen</button>
             <button class="tab" [class.on]="tab === 'people'" (click)="tab = 'people'">
@@ -186,38 +170,45 @@ function norm(v: string): string {
             </button>
           </div>
 
+          <!-- ============ SEGUIMIENTO ============ -->
+          @if (tab === 'seguimiento') {
+            <app-account-sales-panel [companyId]="company.id" (stageChange)="onStageChange($event)" />
+          }
+
           <!-- ============ BRIEF DE VENTA ============ -->
           @if (tab === 'brief') {
-            <div class="grid" style="grid-template-columns: 300px 1fr; align-items:start">
-              <div class="card">
+            <div class="with-aside">
+              <div class="card self-start">
                 <div class="hd"><h3>Probabilidad de compra</h3></div>
-                <div class="bd" style="text-align:center">
-                  <div class="band {{ bandCls(company.account_band) }}">{{ company.account_band || '—' }}</div>
-                  <div class="muted small" style="margin-top:6px">{{ company.account_score ?? '—' }}/100</div>
-                  <div style="margin-top:16px; text-align:left">
+                <div class="bd">
+                  <div class="text-center">
+                    <div class="band {{ bandCls(company.account_band) }}">{{ company.account_band || '—' }}</div>
+                    <div class="muted small tabular mt-2">{{ company.account_score ?? '—' }}/100</div>
+                  </div>
+                  <div class="stack md mt-4">
                     @for (b of breakdownRows(); track b.label) {
-                      <div style="margin-bottom:9px">
-                        <div class="small" style="display:flex; justify-content:space-between">
-                          <span>{{ b.label }}</span><span class="muted">{{ b.value }}/{{ b.max }}</span>
+                      <div class="stack xs">
+                        <div class="row sm between nowrap small">
+                          <span>{{ b.label }}</span><span class="muted tabular nowrap">{{ b.value }}/{{ b.max }}</span>
                         </div>
-                        <div class="bar"><div class="bar-fill" [style.width.%]="b.max ? (b.value / b.max) * 100 : 0"></div></div>
+                        <div class="meter"><i [style.width.%]="b.max ? (b.value / b.max) * 100 : 0"></i></div>
                       </div>
                     }
                   </div>
                   @if (company.signals_checked_at) {
-                    <div class="src-note">Señales de compra reales (Fase 4) — el componente "señales" usa evidencia web.</div>
+                    <div class="help mt-3">Señales de compra reales (Fase 4) — el componente "señales" usa evidencia web.</div>
                   } @else {
-                    <div class="src-note">Las "señales de compra" son un proxy — pulsa "🔎 Detectar señales" abajo para usar datos reales.</div>
+                    <div class="help mt-3">Las "señales de compra" son un proxy — pulsa "Detectar señales" abajo para usar datos reales.</div>
                   }
                 </div>
               </div>
 
               <div class="card">
-                <div class="hd" style="display:flex; align-items:center; gap:10px">
+                <div class="hd">
                   <h3>Hipótesis consultiva</h3><div class="spacer"></div>
                   <button class="btn sm primary" (click)="generateBrief()" [disabled]="briefing">
-                    @if (briefing) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Generando… }
-                    @else { {{ company.brief_generated_at ? '↻ Regenerar' : '✨ Generar hipótesis' }} }
+                    @if (briefing) { <span class="spinner"></span> Generando… }
+                    @else { <app-icon [name]="company.brief_generated_at ? 'refresh' : 'sparkles'" /> {{ company.brief_generated_at ? 'Regenerar' : 'Generar hipótesis' }} }
                   </button>
                 </div>
                 <div class="bd">
@@ -227,41 +218,43 @@ function norm(v: string): string {
                     <div class="section-title">Hipótesis de valor (Genesys)</div>
                     <div class="bubble">{{ company.value_hypothesis }}</div>
                     <div class="section-title">Preguntas de discovery</div>
-                    <ol style="padding-left:18px; margin:6px 0 0">
-                      @for (q of company.discovery_questions; track $index) { <li style="margin-bottom:6px">{{ q }}</li> }
+                    <ol class="bullets">
+                      @for (q of company.discovery_questions; track $index) { <li>{{ q }}</li> }
                     </ol>
                   } @else {
-                    <div class="muted small">Aún sin hipótesis. Pulsa "✨ Generar hipótesis" para tener dolor probable, propuesta de valor y 3 preguntas listas para abrir la conversación consultiva.</div>
+                    <div class="empty-hint">Aún sin hipótesis. Pulsa "Generar hipótesis" para tener dolor probable, propuesta de valor y 3 preguntas listas para abrir la conversación consultiva.</div>
                   }
                 </div>
               </div>
             </div>
 
-            <div class="card" style="margin-top:14px">
-              <div class="hd" style="display:flex; align-items:center; gap:10px">
+            <div class="card">
+              <div class="hd">
                 <h3>Señales de compra</h3><div class="spacer"></div>
                 <button class="btn sm" (click)="detectSignals()" [disabled]="detectingSignals">
-                  @if (detectingSignals) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Detectando… }
-                  @else { {{ company.signals_checked_at ? '↻ Actualizar señales' : '🔎 Detectar señales' }} }
+                  @if (detectingSignals) { <span class="spinner"></span> Detectando… }
+                  @else { <app-icon [name]="company.signals_checked_at ? 'refresh' : 'search'" /> {{ company.signals_checked_at ? 'Actualizar señales' : 'Detectar señales' }} }
                 </button>
               </div>
               <div class="bd">
                 @if (company.signals_checked_at) {
-                  @if (company.signals_summary) { <div class="muted small" style="margin-bottom:10px">{{ company.signals_summary }}</div> }
+                  @if (company.signals_summary) { <div class="muted small mb-3">{{ company.signals_summary }}</div> }
                   @if (company.buy_signals.length) {
-                    @for (s of company.buy_signals; track $index) {
-                      <div style="display:flex; gap:8px; align-items:flex-start; margin-bottom:8px">
-                        <span class="badge {{ strengthCls(s.strength) }}" style="flex-shrink:0">{{ signalLabel(s.category) }} · {{ s.strength }}</span>
-                        <div class="small" style="flex:1">{{ s.description }}
-                          @if (s.source) { · <a [href]="s.source" target="_blank" class="mono small">fuente ↗</a> }
+                    <div class="stack sm">
+                      @for (s of company.buy_signals; track $index) {
+                        <div class="row sm top">
+                          <span class="badge {{ strengthCls(s.strength) }} shrink-0">{{ signalLabel(s.category) }} · {{ s.strength }}</span>
+                          <div class="small grow minw-sm">{{ s.description }}
+                            @if (s.source) { · <a [href]="s.source" target="_blank" class="link mono small">fuente ↗</a> }
+                          </div>
                         </div>
-                      </div>
-                    }
+                      }
+                    </div>
                   } @else {
-                    <div class="muted small">No se detectaron señales recientes en la web pública.</div>
+                    <div class="empty-hint">No se detectaron señales recientes en la web pública.</div>
                   }
                 } @else {
-                  <div class="muted small">Sin analizar. Detecta contrataciones de CX, expansión, transformación digital, crecimiento o problemas de servicio — alimenta con datos reales los 30 puntos de "señales" del score.</div>
+                  <div class="empty-hint">Sin analizar. Detecta contrataciones de CX, expansión, transformación digital, crecimiento o problemas de servicio — alimenta con datos reales los 30 puntos de "señales" del score.</div>
                 }
               </div>
             </div>
@@ -270,70 +263,74 @@ function norm(v: string): string {
           <!-- ============ PRIMER CONTACTO ============ -->
           @if (tab === 'outreach') {
             <div class="card">
-              <div class="hd" style="display:flex; align-items:center; gap:10px">
+              <div class="hd">
                 <h3>Primer contacto</h3><div class="spacer"></div>
                 <button class="btn sm primary" (click)="generateOutreach()" [disabled]="outreaching">
-                  @if (outreaching) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Generando… }
-                  @else { {{ company.outreach_generated_at ? '↻ Regenerar' : '✨ Generar mensajes' }} }
+                  @if (outreaching) { <span class="spinner"></span> Generando… }
+                  @else { <app-icon [name]="company.outreach_generated_at ? 'refresh' : 'sparkles'" /> {{ company.outreach_generated_at ? 'Regenerar' : 'Generar mensajes' }} }
                 </button>
               </div>
               <div class="bd">
                 @if (company.outreach_generated_at && company.outreach['email_body']) {
-                  <div class="msg">
-                    <div class="msg-h"><b>📧 Email inicial</b><span class="spacer"></span>
-                      <button class="btn sm" (click)="copy(emailText(), 'email')">{{ copied === 'email' ? '✓ Copiado' : 'Copiar' }}</button>
+                  <div class="stack md">
+                    <div class="box">
+                      <div class="row sm between mb-2"><b class="row xs nowrap"><span class="tone-chip sm tone-primary"><app-icon name="mail" /></span> Email inicial</b>
+                        <button class="btn sm" (click)="copy(emailText(), 'email')">{{ copied === 'email' ? '✓ Copiado' : 'Copiar' }}</button>
+                      </div>
+                      <div class="muted small mb-2">Asunto: <b class="text-default">{{ company.outreach['email_subject'] }}</b></div>
+                      <div class="msg-body">{{ company.outreach['email_body'] }}</div>
                     </div>
-                    <div class="muted small" style="margin-bottom:4px">Asunto: <b>{{ company.outreach['email_subject'] }}</b></div>
-                    <div class="msg-body">{{ company.outreach['email_body'] }}</div>
-                  </div>
-                  <div class="msg">
-                    <div class="msg-h"><b>💼 Mensaje de LinkedIn</b><span class="spacer"></span>
-                      <button class="btn sm" (click)="copy(company.outreach['linkedin'], 'linkedin')">{{ copied === 'linkedin' ? '✓ Copiado' : 'Copiar' }}</button>
+                    <div class="box">
+                      <div class="row sm between mb-2"><b class="row xs nowrap"><span class="tone-chip sm stage-descubrimiento"><app-icon name="linkedin" /></span> Mensaje de LinkedIn</b>
+                        <button class="btn sm" (click)="copy(company.outreach['linkedin'], 'linkedin')">{{ copied === 'linkedin' ? '✓ Copiado' : 'Copiar' }}</button>
+                      </div>
+                      <div class="msg-body">{{ company.outreach['linkedin'] }}</div>
                     </div>
-                    <div class="msg-body">{{ company.outreach['linkedin'] }}</div>
-                  </div>
-                  <div class="msg">
-                    <div class="msg-h"><b>📞 Guion de llamada</b><span class="spacer"></span>
-                      <button class="btn sm" (click)="copy(company.outreach['call_script'], 'call')">{{ copied === 'call' ? '✓ Copiado' : 'Copiar' }}</button>
+                    <div class="box">
+                      <div class="row sm between mb-2"><b class="row xs nowrap"><span class="tone-chip sm stage-calificacion"><app-icon name="phone" /></span> Guion de llamada</b>
+                        <button class="btn sm" (click)="copy(company.outreach['call_script'], 'call')">{{ copied === 'call' ? '✓ Copiado' : 'Copiar' }}</button>
+                      </div>
+                      <div class="msg-body">{{ company.outreach['call_script'] }}</div>
                     </div>
-                    <div class="msg-body">{{ company.outreach['call_script'] }}</div>
+                    <div class="help">Borradores generados con IA a partir del brief — revísalos y ajústalos antes de enviar.</div>
                   </div>
-                  <div class="src-note">Borradores generados con IA a partir del brief — revísalos y ajústalos antes de enviar.</div>
                 } @else {
-                  <div class="muted small">Aún sin mensajes. Pulsa "✨ Generar mensajes" para tener el email, el mensaje de LinkedIn y el guion de llamada — personalizados por industria y listos para copiar. (Si no hay brief, se genera primero.)</div>
+                  <div class="empty-hint">Aún sin mensajes. Pulsa "Generar mensajes" para tener el email, el mensaje de LinkedIn y el guion de llamada — personalizados por industria y listos para copiar. (Si no hay brief, se genera primero.)</div>
                 }
               </div>
             </div>
 
             <!-- Cerrar el ciclo: lo que se acaba de enviar se registra aquí, y
                  la cuenta sale de la rotación de prospección. -->
-            <div class="card" style="margin-top:14px">
+            <div class="card">
               <div class="hd"><h3>¿Ya la contactaste?</h3></div>
               <div class="bd">
                 @if (company.contacted_at) {
-                  <div class="done-box">
-                    <div><b>✓ Contactada el {{ date(company.contacted_at) }}</b>
-                      @if (company.contact_channel) { · por {{ channelLabel(company.contact_channel) }} }
+                  <div class="alert success">
+                    <div>
+                      <span class="alert-title">Contactada el {{ date(company.contacted_at) }}
+                        @if (company.contact_channel) { · por {{ channelLabel(company.contact_channel) }} }
+                      </span>
+                      @if (company.contact_note) { <div class="small mt-1">{{ company.contact_note }}</div> }
+                      <div class="small mt-1">
+                        Está fuera de la rotación: no aparece en Prioridades, no se prepara sola y el pipeline no vuelve a trabajarla.
+                      </div>
                     </div>
-                    @if (company.contact_note) { <div class="small" style="margin-top:4px">{{ company.contact_note }}</div> }
-                    <div class="small" style="margin-top:6px">
-                      Está fuera de la rotación: no aparece en Prioridades, no se prepara sola y el pipeline no vuelve a trabajarla.
-                    </div>
-                    <button class="btn sm" style="margin-top:10px" (click)="setContacted(false)" [disabled]="marking">
-                      ↩ Volver a pendientes
+                    <button class="btn sm" (click)="setContacted(false)" [disabled]="marking">
+                      <app-icon name="refresh" [size]="14" /> Volver a pendientes
                     </button>
                   </div>
                 } @else {
-                  <div class="muted small" style="margin-bottom:10px">
+                  <div class="muted small mb-3">
                     Regístralo y esta empresa deja de contarse como pendiente: sale de Prioridades, de la preparación automática y del pipeline de descubrimiento.
                   </div>
-                  <div class="toolbar" style="gap:8px; align-items:center; flex-wrap:wrap">
-                    <select class="input" style="max-width:170px" [(ngModel)]="contactChannel">
+                  <div class="toolbar flush">
+                    <select class="select maxw-xs" [(ngModel)]="contactChannel">
                       @for (ch of channels; track ch.value) { <option [value]="ch.value">{{ ch.label }}</option> }
                     </select>
-                    <input class="input" style="flex:1; min-width:220px" placeholder="Nota (opcional): con quién hablaste, qué acordaron…" [(ngModel)]="contactNote" />
+                    <input class="input grow" placeholder="Nota (opcional): con quién hablaste, qué acordaron…" [(ngModel)]="contactNote" />
                     <button class="btn primary" (click)="setContacted(true)" [disabled]="marking">
-                      @if (marking) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Marcando… }
+                      @if (marking) { <span class="spinner"></span> Marcando… }
                       @else { ✓ Ya la contacté }
                     </button>
                   </div>
@@ -344,13 +341,13 @@ function norm(v: string): string {
 
           <!-- ============ RESUMEN ============ -->
           @if (tab === 'overview') {
-            <div class="grid" style="grid-template-columns: 1fr 360px; align-items: start">
-              <div style="display:flex; flex-direction:column; gap:14px">
+            <div class="with-aside right">
+              <div class="stack">
                 <div class="card"><div class="hd"><h3>Descripción</h3></div><div class="bd">
-                  <div>{{ fg.description || company.research_summary || 'Sin descripción aún — pulsa "Enriquecer datos".' }}</div>
+                  <div class="break">{{ fg.description || company.research_summary || 'Sin descripción aún — pulsa "Enriquecer datos".' }}</div>
                   @if (fg.keywords?.length) {
-                    <div class="chips" style="margin-top:10px">
-                      @for (k of fg.keywords!.slice(0, 12); track k) { <span class="badge gray">{{ k }}</span> }
+                    <div class="chips mt-3">
+                      @for (k of fg.keywords!.slice(0, 12); track k) { <span class="tag">{{ k }}</span> }
                     </div>
                   }
                 </div></div>
@@ -364,30 +361,30 @@ function norm(v: string): string {
                     <div class="fact"><div class="k">Sede</div><div class="v">{{ fg.location || '—' }}</div></div>
                     <div class="fact"><div class="k">Teléfono</div><div class="v">{{ fg.phone || '—' }}</div></div>
                     <div class="fact"><div class="k">Web</div><div class="v">
-                      <a [href]="fg.website_url || 'https://' + company.domain" target="_blank" class="mono small">{{ company.domain }} ↗</a>
+                      <a [href]="fg.website_url || 'https://' + company.domain" target="_blank" class="link mono small">{{ company.domain }} ↗</a>
                     </div></div>
                     <div class="fact"><div class="k">LinkedIn</div><div class="v">
-                      @if (fg.linkedin_url) { <a [href]="fg.linkedin_url" target="_blank" class="mono small">perfil ↗</a> } @else { — }
+                      @if (fg.linkedin_url) { <a [href]="fg.linkedin_url" target="_blank" class="link mono small">perfil ↗</a> } @else { — }
                     </div></div>
                   </div>
-                  @if (sourceNote) { <div class="src-note">{{ sourceNote }}</div> }
+                  @if (sourceNote) { <div class="help mt-3">{{ sourceNote }}</div> }
                 </div></div>
 
                 <div class="card"><div class="hd"><h3>Tecnología y equipos</h3></div><div class="bd">
                   <div class="small"><b>CCaaS:</b> {{ company.tech_verdict || '—' }}</div>
                   @if (company.technologies.length) {
-                    <div class="chips" style="margin-top:6px">
+                    <div class="chips mt-2">
                       @for (t of company.technologies; track t) { <span class="badge {{ techCls(company.tech_category) }}">{{ t }}</span> }
                     </div>
                   }
                   @if (fg.technologies?.length) {
-                    <div class="section-title" style="margin-top:12px">Stack tecnológico ({{ fg.technologies!.length }})</div>
+                    <div class="section-title">Stack tecnológico ({{ fg.technologies!.length }})</div>
                     <div class="chips">
-                      @for (t of fg.technologies!.slice(0, 40); track t.name) { <span class="badge gray" [title]="t.category || ''">{{ t.name }}</span> }
+                      @for (t of fg.technologies!.slice(0, 40); track t.name) { <span class="tag" [title]="t.category || ''">{{ t.name }}</span> }
                     </div>
                   }
                   @if (departmentList().length) {
-                    <div class="section-title" style="margin-top:12px">Empleados por departamento</div>
+                    <div class="section-title">Empleados por departamento</div>
                     <div class="facts">
                       @for (d of departmentList(); track d.name) {
                         <div class="fact"><div class="k">{{ d.name }}</div><div class="v">{{ d.count }}</div></div>
@@ -395,7 +392,7 @@ function norm(v: string): string {
                     </div>
                   }
                   @if (socialList().length) {
-                    <div class="section-title" style="margin-top:12px">Redes</div>
+                    <div class="section-title">Redes</div>
                     <div class="chips">
                       @for (s of socialList(); track s.k) { <a class="badge gray" [href]="s.v" target="_blank">{{ s.k }} ↗</a> }
                     </div>
@@ -403,20 +400,22 @@ function norm(v: string): string {
                 </div></div>
               </div>
 
-              <div class="card"><div class="hd"><h3>Investigación IA</h3></div><div class="bd">
+              <div class="card self-start"><div class="hd"><h3>Investigación IA</h3></div><div class="bd">
                 @if (company.researched_at) {
-                  @if (company.fit_score !== null) {
-                    <div style="margin-bottom:10px"><span class="badge {{ fitCls(company.fit_score) }}">fit {{ company.fit_score }}/100</span></div>
-                  }
-                  <div class="small">{{ company.research_summary }}</div>
-                  @if (company.fit_reason) {
-                    <div class="small" style="margin-top:10px"><b>¿Por qué encaja?</b> {{ company.fit_reason }}</div>
-                  }
-                  @if (company.suggested_approach) {
-                    <div class="small" style="margin-top:8px"><b>Cómo abordar:</b> {{ company.suggested_approach }}</div>
-                  }
+                  <div class="stack md">
+                    @if (company.fit_score !== null) {
+                      <div><span class="badge {{ fitCls(company.fit_score) }}">fit {{ company.fit_score }}/100</span></div>
+                    }
+                    <div class="small">{{ company.research_summary }}</div>
+                    @if (company.fit_reason) {
+                      <div class="small"><b>¿Por qué encaja?</b> {{ company.fit_reason }}</div>
+                    }
+                    @if (company.suggested_approach) {
+                      <div class="small"><b>Cómo abordar:</b> {{ company.suggested_approach }}</div>
+                    }
+                  </div>
                 } @else {
-                  <div class="muted small">Sin investigación IA aún — se genera al ejecutar el pipeline (requiere proveedor LLM real).</div>
+                  <div class="empty-hint">Sin investigación IA aún — se genera al ejecutar el pipeline (requiere proveedor LLM real).</div>
                 }
               </div></div>
             </div>
@@ -425,48 +424,49 @@ function norm(v: string): string {
           <!-- ============ EMPLEADOS ============ -->
           @if (tab === 'people') {
             @if (fakePeople) {
-              <div class="fake-warn">
-                <span>🚫</span>
-                <div><b>{{ fakePeople }} de {{ people.length }} empleados son FICTICIOS.</b>
+              <div class="alert error">
+                <div><span class="alert-title">{{ fakePeople }} de {{ people.length }} empleados son FICTICIOS.</span>
                   Los generó el modo demo (falta APOLLO_API_KEY): esas personas y sus correos
                   <b>no existen</b>. Están marcados en rojo — no los llames ni les escribas.
                 </div>
               </div>
             }
             <div class="card">
-              <div class="hd" style="display:flex; align-items:center; gap:12px">
+              <div class="hd">
                 <h3>Empleados ({{ filteredPeople.length }}/{{ people.length }})</h3>
                 <div class="spacer"></div>
-                <input class="input" style="max-width:260px" placeholder="Buscar por nombre, cargo, área…" [(ngModel)]="peopleQuery" />
+                <input class="input sm maxw-sm" placeholder="Buscar por nombre, cargo, área…" [(ngModel)]="peopleQuery" />
               </div>
-              <div class="bd" style="padding:0">
+              <div class="bd flush">
                 <app-state-block [loading]="loadingPeople" [error]="null" [empty]="!people.length"
                   emptyTitle="Aún sin empleados"
-                  emptyText='Pulsa "⚡ Enriquecer datos" para traer la plantilla (Apollo con API key; demo/IA sin ella).'>
+                  emptyText='Pulsa "Enriquecer datos" para traer la plantilla (Apollo con API key; demo/IA sin ella).'>
                   @if (!filteredPeople.length) {
-                    <div class="no-match">Ningún empleado coincide con «{{ peopleQuery }}».
+                    <div class="empty-hint">Ningún empleado coincide con «{{ peopleQuery }}».
                       <button class="linklike" (click)="peopleQuery = ''">Limpiar búsqueda</button>
                     </div>
                   } @else {
-                  <div class="table-wrap" style="border:0">
-                    <table class="tbl">
+                  <div class="table-wrap flush">
+                    <table class="tbl static">
                       <thead><tr><th>Nombre</th><th>Cargo</th><th>Área</th><th>Ubicación</th><th>Email</th><th>LinkedIn</th><th>Fuente</th></tr></thead>
                       <tbody>
                         @for (p of filteredPeople; track p.id) {
-                          <tr style="cursor:default" [class.fake]="isFake(p.source)">
+                          <tr [class.fake]="isFake(p.source)">
                             <td class="cell-name">{{ p.name }}
                               @if (isSurnameLocked(p)) {
-                                <span class="muted small" title="Apollo oculta el apellido hasta revelar el contacto (⚡ enriquecer). El nombre se completa solo al revelarlo.">· apellido al revelar</span>
+                                <span class="cell-sub" title="Apollo oculta el apellido hasta revelar el contacto (enriquecer). El nombre se completa solo al revelarlo.">· apellido al revelar</span>
                               }
-                              @if (p.seniority) { <span class="muted small">· {{ p.seniority }}</span> }
-                              @if (p.headline) { <div class="muted small">{{ p.headline }}</div> }
-                              @if (p.employment_history.length) {
-                                <button class="linklike" (click)="toggle(p.id)">{{ isOpen(p.id) ? '▾' : '▸' }} trayectoria ({{ p.employment_history.length }})</button>
-                              } @else {
-                                <button class="linklike" (click)="enrichPerson(p)" [disabled]="enrichingPerson === p.id">
-                                  @if (enrichingPerson === p.id) { ⏳ enriqueciendo… } @else { ⚡ enriquecer }
-                                </button>
-                              }
+                              @if (p.seniority) { <span class="cell-sub">· {{ p.seniority }}</span> }
+                              @if (p.headline) { <div class="cell-sub">{{ p.headline }}</div> }
+                              <div class="text-xs mt-1">
+                                @if (p.employment_history.length) {
+                                  <button class="linklike" (click)="toggle(p.id)">{{ isOpen(p.id) ? '▾' : '▸' }} trayectoria ({{ p.employment_history.length }})</button>
+                                } @else {
+                                  <button class="linklike" (click)="enrichPerson(p)" [disabled]="enrichingPerson === p.id">
+                                    @if (enrichingPerson === p.id) { <span class="spinner xs"></span> enriqueciendo… } @else { <app-icon name="zap" [size]="13" /> enriquecer }
+                                  </button>
+                                }
+                              </div>
                             </td>
                             <td class="small">{{ p.title || '—' }}</td>
                             <td class="small">{{ p.department || '—' }}</td>
@@ -475,10 +475,10 @@ function norm(v: string): string {
                               <span [class.fake-mail]="isFake(p.source) && !!p.email">{{ p.email || '—' }}</span>
                               @if (p.email_status) { <span class="muted small">({{ p.email_status }})</span> }
                             </td>
-                            <td>
-                              @if (p.linkedin_url) { <a [href]="p.linkedin_url" target="_blank" class="mono small">in ↗</a> }
-                              @if (p.twitter_url) { <a [href]="p.twitter_url" target="_blank" class="mono small" style="margin-left:5px">tw ↗</a> }
-                              @if (p.github_url) { <a [href]="p.github_url" target="_blank" class="mono small" style="margin-left:5px">gh ↗</a> }
+                            <td class="nowrap">
+                              @if (p.linkedin_url) { <a [href]="p.linkedin_url" target="_blank" class="link mono small">in ↗</a> }
+                              @if (p.twitter_url) { <a [href]="p.twitter_url" target="_blank" class="link mono small ml-1">tw ↗</a> }
+                              @if (p.github_url) { <a [href]="p.github_url" target="_blank" class="link mono small ml-1">gh ↗</a> }
                               @if (!p.linkedin_url && !p.twitter_url && !p.github_url) { — }
                             </td>
                             <td>
@@ -486,11 +486,13 @@ function norm(v: string): string {
                             </td>
                           </tr>
                           @if (isOpen(p.id)) {
-                            <tr><td colspan="7" style="background:var(--surface-2,#f8fafc)">
-                              @for (h of p.employment_history; track $index) {
-                                <div class="small">{{ h.current ? '● ' : '○ ' }}<b>{{ h.title || '—' }}</b> · {{ h.company || '—' }} <span class="muted">{{ fmtPeriod(h) }}</span></div>
-                              }
-                              @if (p.functions.length) { <div class="muted small" style="margin-top:4px">Funciones: {{ p.functions.join(', ') }}</div> }
+                            <tr class="trail"><td colspan="7">
+                              <div class="stack xs">
+                                @for (h of p.employment_history; track $index) {
+                                  <div class="small">{{ h.current ? '● ' : '○ ' }}<b>{{ h.title || '—' }}</b> · {{ h.company || '—' }} <span class="muted">{{ fmtPeriod(h) }}</span></div>
+                                }
+                                @if (p.functions.length) { <div class="muted small">Funciones: {{ p.functions.join(', ') }}</div> }
+                              </div>
                             </td></tr>
                           }
                         }
@@ -501,103 +503,97 @@ function norm(v: string): string {
                 </app-state-block>
               </div>
             </div>
-            @if (people.length && rosterSource) { <div class="src-note">{{ rosterNote }}</div> }
+            @if (people.length && rosterSource) { <div class="help">{{ rosterNote }}</div> }
           }
 
           <!-- ============ FINANZAS ============ -->
           @if (tab === 'finance') {
-            <div style="display:flex; flex-direction:column; gap:14px">
-              <div class="kpis">
-                <div class="kpi"><div class="label">Facturación anual</div><div class="value" style="font-size:22px">{{ company.annual_revenue || '—' }}</div></div>
-                <div class="kpi"><div class="label">Empleados</div><div class="value" style="font-size:22px">{{ company.employee_count ?? company.size ?? '—' }}</div></div>
-                <div class="kpi"><div class="label">Financiación total</div><div class="value" style="font-size:22px">{{ fg.total_funding || '—' }}</div></div>
-                <div class="kpi"><div class="label">Año de fundación</div><div class="value" style="font-size:22px">{{ company.founded_year || '—' }}</div></div>
-              </div>
-
-              <div class="card"><div class="hd"><h3>Detalle financiero</h3></div><div class="bd">
-                <div class="facts">
-                  <div class="fact"><div class="k">Última ronda</div><div class="v">{{ fg.latest_funding_stage || '—' }}</div></div>
-                  <div class="fact"><div class="k">Fecha última ronda</div><div class="v">{{ fg.latest_funding_date || '—' }}</div></div>
-                  <div class="fact"><div class="k">Ticker bursátil</div><div class="v">{{ fg.publicly_traded_symbol || 'No cotiza' }}</div></div>
-                  <div class="fact"><div class="k">Capitalización</div><div class="v">{{ fg.market_cap || '—' }}</div></div>
-                </div>
-                @if (fg.revenue_notes) {
-                  <div class="bubble" style="margin-top:12px"><b>Notas:</b> {{ fg.revenue_notes }}</div>
-                }
-                @if (sourceNote) { <div class="src-note">{{ sourceNote }}</div> }
-              </div></div>
-
-              @if (fg.funding_events?.length) {
-                <div class="card"><div class="hd"><h3>Rondas de financiación</h3></div><div class="bd" style="padding:0">
-                  <div class="table-wrap" style="border:0">
-                    <table class="tbl">
-                      <thead><tr><th>Fecha</th><th>Tipo</th><th>Importe</th><th>Inversores</th></tr></thead>
-                      <tbody>
-                        @for (e of fg.funding_events!; track $index) {
-                          <tr style="cursor:default">
-                            <td class="small">{{ e.date || '—' }}</td>
-                            <td class="small">{{ e.type || '—' }}</td>
-                            <td class="small">{{ e.amount ? (e.currency || '$') + e.amount : '—' }}</td>
-                            <td class="small">{{ e.investors || '—' }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                </div></div>
-              }
-
-              @if (!company.enriched_at) {
-                <div class="muted small">Sin datos financieros aún — pulsa "⚡ Enriquecer datos" (Apollo con API key; estimación IA/demo sin ella).</div>
-              }
+            <div class="kpi-grid">
+              <div class="kpi"><div class="label">Facturación anual</div><div class="value fit">{{ company.annual_revenue || '—' }}</div></div>
+              <div class="kpi"><div class="label">Empleados</div><div class="value fit">{{ company.employee_count ?? company.size ?? '—' }}</div></div>
+              <div class="kpi"><div class="label">Financiación total</div><div class="value fit">{{ fg.total_funding || '—' }}</div></div>
+              <div class="kpi"><div class="label">Año de fundación</div><div class="value fit">{{ company.founded_year || '—' }}</div></div>
             </div>
+
+            <div class="card"><div class="hd"><h3>Detalle financiero</h3></div><div class="bd">
+              <div class="facts">
+                <div class="fact"><div class="k">Última ronda</div><div class="v">{{ fg.latest_funding_stage || '—' }}</div></div>
+                <div class="fact"><div class="k">Fecha última ronda</div><div class="v">{{ fg.latest_funding_date || '—' }}</div></div>
+                <div class="fact"><div class="k">Ticker bursátil</div><div class="v">{{ fg.publicly_traded_symbol || 'No cotiza' }}</div></div>
+                <div class="fact"><div class="k">Capitalización</div><div class="v">{{ fg.market_cap || '—' }}</div></div>
+              </div>
+              @if (fg.revenue_notes) {
+                <div class="bubble mt-3"><b>Notas:</b> {{ fg.revenue_notes }}</div>
+              }
+              @if (sourceNote) { <div class="help mt-3">{{ sourceNote }}</div> }
+            </div></div>
+
+            @if (fg.funding_events?.length) {
+              <div class="card"><div class="hd"><h3>Rondas de financiación</h3></div><div class="bd flush">
+                <div class="table-wrap flush">
+                  <table class="tbl static">
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Importe</th><th>Inversores</th></tr></thead>
+                    <tbody>
+                      @for (e of fg.funding_events!; track $index) {
+                        <tr>
+                          <td class="small">{{ e.date || '—' }}</td>
+                          <td class="small">{{ e.type || '—' }}</td>
+                          <td class="small">{{ e.amount ? (e.currency || '$') + e.amount : '—' }}</td>
+                          <td class="small">{{ e.investors || '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div></div>
+            }
+
+            @if (!company.enriched_at) {
+              <div class="alert info">Sin datos financieros aún — pulsa "Enriquecer datos" (Apollo con API key; estimación IA/demo sin ella).</div>
+            }
           }
 
           <!-- ============ CONTACTOS ============ -->
           @if (tab === 'contacts') {
-            @if (contactNotice) {
-              <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--pos); background:var(--pos-bg); border:1px solid #bbf7d0">✓ {{ contactNotice }}</div>
-            }
             @if (fakeContacts) {
-              <div class="fake-warn">
-                <span>🚫</span>
-                <div><b>{{ fakeContacts }} de {{ contacts.length }} contactos son FICTICIOS.</b>
+              <div class="alert error">
+                <div><span class="alert-title">{{ fakeContacts }} de {{ contacts.length }} contactos son FICTICIOS.</span>
                   Los inventó el modo demo (falta APOLLO_API_KEY): el nombre y el correo tienen
                   pinta real pero <b>no existen</b>. Están marcados en rojo — no los llames ni les escribas.
                 </div>
               </div>
             }
             <div class="card">
-              <div class="hd" style="display:flex; align-items:center; gap:10px">
+              <div class="hd">
                 <h3>Contactos · decisores ({{ filteredContacts.length }}/{{ contacts.length }})</h3>
                 <div class="spacer"></div>
-                <input class="input" style="max-width:260px" placeholder="Buscar por nombre, cargo, email…" [(ngModel)]="contactQuery" />
+                <input class="input sm maxw-sm" placeholder="Buscar por nombre, cargo, email…" [(ngModel)]="contactQuery" />
                 <button class="btn sm primary" (click)="bringContacts()" [disabled]="bringing">
-                  @if (bringing) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Trayendo… }
-                  @else { ⚡ Traer contactos y correos }
+                  @if (bringing) { <span class="spinner"></span> Trayendo… }
+                  @else { <app-icon name="zap" /> Traer contactos y correos }
                 </button>
               </div>
-              <div class="bd" style="padding:0">
+              <div class="bd flush">
                 <app-state-block [loading]="loadingContacts" [error]="null" [empty]="!contacts.length"
                   emptyTitle="Sin contactos aún"
-                  emptyText='Pulsa "⚡ Traer contactos y correos": busca a los decisores de la empresa y revela sus correos verificados (Apollo). Empresas muy pequeñas pueden no estar en Apollo.'>
+                  emptyText='Pulsa "Traer contactos y correos": busca a los decisores de la empresa y revela sus correos verificados (Apollo). Empresas muy pequeñas pueden no estar en Apollo.'>
                   @if (!filteredContacts.length) {
-                    <div class="no-match">Ningún contacto coincide con «{{ contactQuery }}».
+                    <div class="empty-hint">Ningún contacto coincide con «{{ contactQuery }}».
                       <button class="linklike" (click)="contactQuery = ''">Limpiar búsqueda</button>
                     </div>
                   } @else {
-                  <div class="table-wrap" style="border:0">
-                    <table class="tbl">
-                      <thead><tr><th>Nombre</th><th>Cargo</th><th>Email</th><th>Teléfono</th><th>LinkedIn</th><th>Fuente</th><th></th></tr></thead>
+                  <div class="table-wrap flush">
+                    <table class="tbl static">
+                      <thead><tr><th>Nombre</th><th>Cargo</th><th>Email</th><th>Teléfono</th><th>LinkedIn</th><th>Fuente</th><th class="actions"></th></tr></thead>
                       <tbody>
                         @for (c of filteredContacts; track $index) {
-                          <tr style="cursor:default" [class.fake]="isFake(c.source)">
+                          <tr [class.fake]="isFake(c.source)">
                             <td class="cell-name">{{ c.name }}
                               @if (isSurnameLocked(c)) {
-                                <span class="muted small" title="Apollo oculta el apellido hasta revelar el contacto (⚡). El nombre se completa solo al revelarlo.">· apellido al revelar</span>
+                                <span class="cell-sub" title="Apollo oculta el apellido hasta revelar el contacto («correo»). El nombre se completa solo al revelarlo.">· apellido al revelar</span>
                               }
-                              @if (c.seniority) { <span class="muted small">· {{ c.seniority }}</span> }
-                              @if (c.headline) { <div class="muted small">{{ c.headline }}</div> }
+                              @if (c.seniority) { <span class="cell-sub">· {{ c.seniority }}</span> }
+                              @if (c.headline) { <div class="cell-sub">{{ c.headline }}</div> }
                             </td>
                             <td class="small">{{ c.title || '—' }}</td>
                             <td class="small mono">
@@ -608,14 +604,14 @@ function norm(v: string): string {
                               @else if (c.company_phone) { {{ c.company_phone }} <span class="muted small" title="Central telefónica de la empresa (SuperCías): llame y pregunte por esta persona. No es su línea directa.">central</span> }
                               @else { — }
                             </td>
-                            <td>@if (c.linkedin_url) { <a [href]="c.linkedin_url" target="_blank" class="mono small">perfil ↗</a> } @else { — }</td>
+                            <td>@if (c.linkedin_url) { <a [href]="c.linkedin_url" target="_blank" class="link mono small">perfil ↗</a> } @else { — }</td>
                             <td>
                               <span class="badge {{ srcCls(c.source) }}" [title]="srcTitle(c.source)">{{ srcLabel(c.source) }}</span>
                             </td>
-                            <td>
+                            <td class="actions">
                               @if (!c.email && c.person_id) {
-                                <button class="linklike" (click)="enrichContact(c)" [disabled]="enrichingPerson === c.person_id">
-                                  @if (enrichingPerson === c.person_id) { ⏳ } @else { ⚡ correo }
+                                <button class="linklike small" (click)="enrichContact(c)" [disabled]="enrichingPerson === c.person_id">
+                                  @if (enrichingPerson === c.person_id) { <span class="spinner xs"></span> } @else { <app-icon name="zap" [size]="13" /> correo }
                                 </button>
                               } @else if (c.lead_id) {
                                 <a class="btn sm" routerLink="/leads">Lead</a>
@@ -634,38 +630,40 @@ function norm(v: string): string {
               <div class="card">
                 <div class="hd"><h3>Correos publicados en su web</h3></div>
                 <div class="bd">
-                  @for (e of siteEmails; track e.email) {
-                    <div class="small" style="display:flex; gap:8px; align-items:baseline">
-                      <a class="mono" [href]="'mailto:' + e.email">{{ e.email }}</a>
-                      <a class="muted small" [href]="e.source_url" target="_blank" title="Página donde aparece publicado">fuente ↗</a>
-                    </div>
-                  }
-                  <div class="muted small" style="margin-top:6px">Buzones que la propia empresa publica (contacto/ventas): son de la empresa, no de una persona.</div>
+                  <div class="stack xs">
+                    @for (e of siteEmails; track e.email) {
+                      <div class="row sm baseline small">
+                        <a class="link mono break" [href]="'mailto:' + e.email">{{ e.email }}</a>
+                        <a class="muted small" [href]="e.source_url" target="_blank" title="Página donde aparece publicado">fuente ↗</a>
+                      </div>
+                    }
+                  </div>
+                  <div class="help mt-3">Buzones que la propia empresa publica (contacto/ventas): son de la empresa, no de una persona.</div>
                 </div>
               </div>
             }
-            <div class="src-note">Los decisores salen del roster de empleados; "⚡ correo" revela el email verificado de uno (Apollo, ~1 crédito). El teléfono marcado como "central" es el de la empresa según SuperCías.</div>
+            <div class="help">Los decisores salen del roster de empleados; "correo" revela el email verificado de uno (Apollo, ~1 crédito). El teléfono marcado como "central" es el de la empresa según SuperCías.</div>
           }
 
           <!-- ============ EVIDENCIA DEL SCRAPING ============ -->
           @if (tab === 'evidence') {
             <div class="card">
-              <div class="hd" style="display:flex; align-items:center; gap:10px">
+              <div class="hd">
                 <h3>Evidencia del scraping</h3><div class="spacer"></div>
                 <button class="btn sm primary" (click)="investigate()" [disabled]="investigating">
-                  @if (investigating) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Investigando… }
-                  @else { {{ company.evidence_collected_at ? '↻ Volver a investigar' : '🔎 Investigar con scraping' }} }
+                  @if (investigating) { <span class="spinner"></span> Investigando… }
+                  @else { <app-icon [name]="company.evidence_collected_at ? 'refresh' : 'search'" /> {{ company.evidence_collected_at ? 'Volver a investigar' : 'Investigar con scraping' }} }
                 </button>
               </div>
               <div class="bd">
                 @if (company.evidence_collected_at) {
-                  <div class="muted small" style="margin-bottom:12px">
+                  <div class="muted small mb-4">
                     {{ company.research_evidence.length }} fuentes leídas · {{ date(company.evidence_collected_at) }}.
                     El agente analizó estas páginas para la <b>investigación IA</b> (pestaña Resumen) y las <b>señales de compra</b> (pestaña Brief).
                   </div>
 
                   @if (siteEvidence().length) {
-                    <div class="section-title">🏢 Sitio de la empresa ({{ siteEvidence().length }})</div>
+                    <div class="section-title">Sitio de la empresa ({{ siteEvidence().length }})</div>
                     @for (e of siteEvidence(); track e.url) {
                       <div class="ev">
                         <a [href]="e.url" target="_blank" class="ev-t">{{ e.title || e.url }} ↗</a>
@@ -676,7 +674,7 @@ function norm(v: string): string {
                   }
 
                   @if (webEvidence().length) {
-                    <div class="section-title" style="margin-top:14px">🌐 Resultados web públicos ({{ webEvidence().length }})</div>
+                    <div class="section-title">Resultados web públicos ({{ webEvidence().length }})</div>
                     @for (e of webEvidence(); track e.url) {
                       <div class="ev">
                         <a [href]="e.url" target="_blank" class="ev-t">{{ e.title || e.url }} ↗</a>
@@ -686,17 +684,18 @@ function norm(v: string): string {
                     }
                   }
                 } @else {
-                  <div class="muted small">
-                    Aún sin evidencia. Pulsa <b>"🔎 Investigar con scraping"</b>: el agente lee la web de
+                  <div class="empty-hint">
+                    Aún sin evidencia. Pulsa <b>"Investigar con scraping"</b>: el agente lee la web de
                     la empresa (portada + páginas de nosotros/servicios/clientes) y busca en
                     fuentes públicas señales de contratación, expansión y transformación —
                     alimentando la investigación IA y las señales de compra con datos reales.
-                    <div class="src-note" style="margin-top:8px">Respeta los ToS: solo la web propia de la empresa y resultados que un buscador ya lista (sin LinkedIn ni redes sociales).</div>
+                    <div class="help mt-2">Respeta los ToS: solo la web propia de la empresa y resultados que un buscador ya lista (sin LinkedIn ni redes sociales).</div>
                   </div>
                 }
               </div>
             </div>
           }
+          </div>
         }
       </app-state-block>
     </div>
@@ -705,12 +704,16 @@ function norm(v: string): string {
 export class CompanyDetailPage implements OnInit {
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
+  private toast = inject(ToastService);
+  private live = inject(LiveCountsService);
 
   company: TargetCompany | null = null;
   people: CompanyPerson[] = [];
   contacts: CompanyContact[] = [];
 
   tab: Tab = 'brief';
+  stageLabel = stageLabel;
+  stageBadge = stageBadge;
   peopleQuery = '';
   contactQuery = '';
 
@@ -726,8 +729,6 @@ export class CompanyDetailPage implements OnInit {
   consolidating = false;
   marking = false;
   copied: string | null = null;
-  error: string | null = null;
-  notice: string | null = null;
   date = fmtDate;
 
   /** Canal + nota con los que se registra el "ya la contacté". */
@@ -745,7 +746,7 @@ export class CompanyDetailPage implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     const t = this.route.snapshot.queryParamMap.get('tab') as Tab | null;
-    if (t && ['brief', 'outreach', 'overview', 'people', 'finance', 'contacts', 'evidence'].includes(t)) {
+    if (t && ['brief', 'outreach', 'overview', 'people', 'finance', 'contacts', 'evidence', 'seguimiento'].includes(t)) {
       this.tab = t;
     }
     if (!id) {
@@ -772,25 +773,45 @@ export class CompanyDetailPage implements OnInit {
    * deshacer la devuelve. La respuesta trae la empresa ya actualizada, así que
    * no hace falta recargar la ficha.
    */
+  /** El panel de seguimiento cambió la etapa: refleja el cambio en la cabecera. */
+  onStageChange(card: AccountCard): void {
+    // Llegar a Contacto o más allá también marca "ya la contacté" en el API.
+    if (this.company)
+      this.company = {
+        ...this.company,
+        sales_stage: card.sales_stage,
+        stage_changed_at: card.stage_changed_at,
+        lost_reason: card.lost_reason,
+        contacted_at: card.contacted_at,
+      };
+  }
+
+  /** Panel de seguimiento abierto: se refresca cuando el "ya la contacté" mueve la etapa. */
+  @ViewChild(AccountSalesPanel) private salesPanel?: AccountSalesPanel;
+
   setContacted(contacted: boolean): void {
     if (!this.company || this.marking) return;
     this.marking = true;
-    this.error = null;
-    this.notice = null;
     const id = this.company.id;
+    // Sin "Deshacer": marcar mueve la cuenta a Contacto (con historial) y
+    // desmarcar no la devuelve ni recupera fecha, canal y nota del contacto.
     const req = contacted
       ? this.api.markContacted(id, { channel: this.contactChannel, note: this.contactNote.trim() })
       : this.api.unmarkContacted(id);
     req.subscribe({
       next: (r) => {
         this.marking = false;
-        this.notice = r.message;
+        this.toast.success(
+          contacted ? 'Marcada como contactada · sale de Prioridades y del pipeline' : 'Vuelve a pendientes: de nuevo en Prioridades',
+        );
         if (r.companies.length) this.company = r.companies[0];
         if (!contacted) this.contactNote = '';
+        this.live.refresh(true);
+        this.salesPanel?.load(true);
       },
       error: (e) => {
         this.marking = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo ${contacted ? 'marcar como contactada' : 'devolver a pendientes'}: ${apiError(e)}`);
       },
     });
   }
@@ -818,22 +839,19 @@ export class CompanyDetailPage implements OnInit {
   }
 
   bringing = false;
-  contactNotice: string | null = null;
   bringContacts(): void {
     if (!this.company || this.bringing) return;
     this.bringing = true;
-    this.error = null;
-    this.contactNotice = null;
     this.api.bringContacts(this.company.id).subscribe({
       next: (r) => {
         this.bringing = false;
-        this.contactNotice = r.message;
+        this.toast.success(r.message || `Contactos traídos · ${r.decision_makers} decisores`);
         this.loadContacts();
         this.loadPeople();
       },
       error: (e) => {
         this.bringing = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron traer los contactos: ${apiError(e)}`);
       },
     });
   }
@@ -841,15 +859,15 @@ export class CompanyDetailPage implements OnInit {
   enrichContact(c: CompanyContact): void {
     if (!this.company || !c.person_id || this.enrichingPerson) return;
     this.enrichingPerson = c.person_id;
-    this.error = null;
     this.api.enrichPerson(this.company.id, c.person_id).subscribe({
       next: () => {
         this.enrichingPerson = null;
+        this.toast.success(`Contacto enriquecido: ${c.name}`);
         this.loadContacts();
       },
       error: (e) => {
         this.enrichingPerson = null;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo enriquecer a ${c.name}: ${apiError(e)}`);
       },
     });
   }
@@ -858,16 +876,16 @@ export class CompanyDetailPage implements OnInit {
   enrichPerson(p: CompanyPerson): void {
     if (!this.company || this.enrichingPerson) return;
     this.enrichingPerson = p.id;
-    this.error = null;
     this.api.enrichPerson(this.company.id, p.id).subscribe({
       next: (updated) => {
         this.enrichingPerson = null;
         this.people = this.people.map((x) => (x.id === updated.id ? updated : x));
         if (updated.employment_history.length) this.expandedPeople.add(updated.id);
+        this.toast.success(`Empleado enriquecido: ${updated.name}`);
       },
       error: (e) => {
         this.enrichingPerson = null;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo enriquecer a ${p.name}: ${apiError(e)}`);
       },
     });
   }
@@ -986,7 +1004,7 @@ export class CompanyDetailPage implements OnInit {
         this.loadingPeople = false;
       },
       error: (e) => {
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron cargar los empleados: ${apiError(e)}`);
         this.loadingPeople = false;
       },
     });
@@ -1001,7 +1019,7 @@ export class CompanyDetailPage implements OnInit {
         this.loadingContacts = false;
       },
       error: (e) => {
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron cargar los contactos: ${apiError(e)}`);
         this.loadingContacts = false;
       },
     });
@@ -1010,28 +1028,28 @@ export class CompanyDetailPage implements OnInit {
   enrich(): void {
     if (!this.company) return;
     this.enriching = true;
-    this.error = null;
-    this.notice = null;
     this.api.enrichCompany(this.company.id).subscribe({
       next: (r) => {
         this.enriching = false;
         this.company = r.company;
         if (r.error) {
-          this.error = r.error;
+          this.toast.error(`No se pudo enriquecer: ${r.error}`);
         } else {
           const src: Record<string, string> = {
             apollo: 'Apollo.io',
             ai_estimate: 'estimación IA',
             mock: 'datos de demostración',
+            web: 'web pública',
           };
-          this.notice = `Perfil actualizado (${src[r.provider] || r.provider}) · ${r.people_count} empleados`;
+          const via = (r.provider || '').split('+').map((p: string) => src[p] || p).join(' + ');
+          this.toast.success(`Perfil actualizado (${via}) · ${r.people_count} empleados`);
         }
         this.loadPeople();
         this.loadContacts();
       },
       error: (e) => {
         this.enriching = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo enriquecer: ${apiError(e)}`);
       },
     });
   }
@@ -1039,15 +1057,16 @@ export class CompanyDetailPage implements OnInit {
   generateBrief(): void {
     if (!this.company) return;
     this.briefing = true;
-    this.error = null;
     this.api.generateBrief(this.company.id).subscribe({
       next: (c) => {
         this.briefing = false;
         this.company = c;
+        this.toast.success(c.account_band ? `Brief generado · banda ${c.account_band}` : 'Brief generado');
+        this.live.refresh(true); // la banda cuenta en Prioridades (A+)
       },
       error: (e) => {
         this.briefing = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo generar el brief: ${apiError(e)}`);
       },
     });
   }
@@ -1055,15 +1074,16 @@ export class CompanyDetailPage implements OnInit {
   generateOutreach(): void {
     if (!this.company) return;
     this.outreaching = true;
-    this.error = null;
     this.api.generateOutreach(this.company.id).subscribe({
       next: (c) => {
         this.outreaching = false;
         this.company = c;
+        this.toast.success('Mensajes listos: email, LinkedIn y guion de llamada');
+        this.live.refresh(true);
       },
       error: (e) => {
         this.outreaching = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron generar los mensajes: ${apiError(e)}`);
       },
     });
   }
@@ -1071,15 +1091,18 @@ export class CompanyDetailPage implements OnInit {
   detectSignals(): void {
     if (!this.company) return;
     this.detectingSignals = true;
-    this.error = null;
     this.api.detectSignals(this.company.id).subscribe({
       next: (c) => {
         this.detectingSignals = false;
         this.company = c;
+        const n = c.buy_signals?.length ?? 0;
+        if (n) this.toast.success(`${n} ${n === 1 ? 'señal de compra detectada' : 'señales de compra detectadas'}`);
+        else this.toast.info('Sin señales de compra por ahora');
+        this.live.refresh(true); // las señales pueden subir la banda
       },
       error: (e) => {
         this.detectingSignals = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron detectar señales: ${apiError(e)}`);
       },
     });
   }
@@ -1093,20 +1116,19 @@ export class CompanyDetailPage implements OnInit {
   consolidate(deep = false): void {
     if (!this.company || this.consolidating) return;
     this.consolidating = true;
-    this.error = null;
-    this.notice = null;
     this.api.consolidate(this.company.id, deep).subscribe({
       next: (c) => {
         this.consolidating = false;
         this.company = c;
         const sources = c.research_evidence.length;
-        this.notice = `Información consolidada y guardada · ${sources} fuentes · brief consultivo listo`;
+        this.toast.success(`Información consolidada · ${sources} fuentes · brief consultivo listo`);
+        this.live.refresh(true);
         this.loadPeople();
         this.loadContacts();
       },
       error: (e) => {
         this.consolidating = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo consolidar la información: ${apiError(e)}`);
       },
     });
   }
@@ -1114,20 +1136,19 @@ export class CompanyDetailPage implements OnInit {
   investigate(): void {
     if (!this.company || this.investigating) return;
     this.investigating = true;
-    this.error = null;
-    this.notice = null;
     this.api.investigate(this.company.id).subscribe({
       next: (c) => {
         this.investigating = false;
         this.company = c;
         this.tab = 'evidence';
-        this.notice = `Investigación completada · ${c.research_evidence.length} fuentes leídas`;
+        this.toast.success(`Investigación completada · ${c.research_evidence.length} fuentes leídas`);
+        this.live.refresh(true);
         this.loadPeople(); // surface any officials the scraping found
         this.loadContacts();
       },
       error: (e) => {
         this.investigating = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo investigar: ${apiError(e)}`);
       },
     });
   }
@@ -1167,19 +1188,26 @@ export class CompanyDetailPage implements OnInit {
   }
 
   copy(text: string, key: string): void {
-    navigator.clipboard?.writeText(text).then(() => {
-      this.copied = key;
-      setTimeout(() => (this.copied = this.copied === key ? null : this.copied), 1600);
-    });
+    if (!navigator.clipboard) {
+      this.toast.error('No se pudo copiar: el navegador no da acceso al portapapeles');
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => {
+        this.copied = key;
+        setTimeout(() => (this.copied = this.copied === key ? null : this.copied), 1600);
+      },
+      () => this.toast.error('No se pudo copiar: el navegador bloqueó el portapapeles'),
+    );
   }
 
+  /** Color de banda: una sola definición para toda la app (core/tones.ts). */
+  avatar = avatarClass;
   bandCls(band: string | null): string {
-    const m: Record<string, string> = { 'A+': 'aplus', A: 'a', B: 'b', C: 'c' };
-    return m[band || ''] || 'c';
+    return bandClass(band);
   }
   bandBadge(band: string | null): string {
-    const m: Record<string, string> = { 'A+': 'green', A: 'blue', B: 'amber', C: 'gray' };
-    return m[band || ''] || 'gray';
+    return bandClass(band);
   }
   breakdownRows(): { label: string; value: number; max: number }[] {
     const b = this.company?.account_breakdown || {};
@@ -1235,11 +1263,11 @@ export class CompanyDetailPage implements OnInit {
   }
   srcLabel(src: string | null): string {
     const m: Record<string, string> = {
-      supercias: '🏛️ SuperCías · oficial',
+      supercias: 'SuperCías · oficial',
       apollo: 'Apollo',
       pipeline: 'Pipeline',
       web: 'Web (scraping)',
-      mock: '🚫 FICTICIO · no llamar',
+      mock: 'FICTICIO · no llamar',
     };
     return m[src || ''] || src || '—';
   }

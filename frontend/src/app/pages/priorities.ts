@@ -1,11 +1,16 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
+import { Flash } from '../core/flash';
+import { LiveCountsService } from '../core/live-counts.service';
 import { WeeklyDigestItem } from '../core/models';
+import { ToastService } from '../core/toast.service';
 import { apiError, fmtDate } from '../core/util';
+import { bandClass } from '../core/tones';
+import { Icon } from '../shared/icon';
 import { StateBlock } from '../shared/state-block';
 
 /**
@@ -26,32 +31,20 @@ function norm(v: string): string {
  */
 @Component({
   selector: 'app-priorities',
-  imports: [FormsModule, RouterLink, StateBlock, DecimalPipe],
+  imports: [FormsModule, RouterLink, StateBlock, DecimalPipe, Icon],
   styles: [
     `
-      .summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-      .suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-      .suggestion { cursor: pointer; border: 1px solid var(--border, #e5e7eb); background: var(--surface, #fff); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; color: var(--muted, #475569); }
-      .suggestion:hover { border-color: var(--primary, #4f46e5); }
-      .suggestion.on { background: var(--primary, #4f46e5); color: #fff; border-color: var(--primary, #4f46e5); }
-      .pill { border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 10px 16px; min-width: 84px; text-align: center; background: var(--surface, #fff); }
-      .pill .n { font-size: 24px; font-weight: 760; line-height: 1; }
-      .pill .l { font-size: 11.5px; color: var(--muted, #64748b); font-weight: 600; margin-top: 3px; }
-      .pill.aplus .n { color: var(--pos, #16a34a); }
-      .pill.a .n { color: var(--primary, #4f46e5); }
-      .pill.b .n { color: var(--warm, #b45309); }
-      .acct { border-left: 4px solid var(--border, #e5e7eb); margin-bottom: 12px; }
-      .acct.aplus { border-left-color: var(--pos, #16a34a); }
-      .acct.a { border-left-color: var(--primary, #4f46e5); }
-      .acct.b { border-left-color: var(--warm, #f59e0b); }
-      .acct.c { border-left-color: var(--border-strong, #cbd5e1); }
-      .band-pill { font-size: 22px; font-weight: 800; min-width: 56px; text-align: center; padding: 8px 6px; border-radius: 10px; }
-      .band-pill.aplus { color: var(--pos, #16a34a); background: var(--pos-bg, #dcfce7); }
-      .band-pill.a { color: var(--primary, #4f46e5); background: var(--primary-soft, #eef2ff); }
-      .band-pill.b { color: var(--warm, #b45309); background: var(--warm-bg, #fef3c7); }
-      .band-pill.c { color: var(--muted, #64748b); background: var(--surface-2, #f1f5f9); }
-      .brief-mini { margin-top: 10px; background: var(--surface-2, #f8fafc); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
-      .acct-head { display: flex; align-items: center; gap: 12px; }
+      /* Tarjeta de cuenta: el filete izquierdo y la pastilla codifican la banda (band-* de core/tones.ts). */
+      .acct { border-left: 4px solid var(--tone-solid, var(--border-strong)); }
+      .acct-main { flex: 1 1 200px; min-width: 0; }
+      .acct-name:hover { color: var(--primary); }
+      .band-pill {
+        flex-shrink: 0; min-width: 56px; padding: var(--sp-2); text-align: center;
+        font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; border-radius: var(--radius-md);
+        color: var(--tone, var(--muted)); background: var(--tone-bg, var(--surface-3));
+        box-shadow: inset 0 0 0 1px var(--tone-border, var(--border));
+      }
+      .brief { font-size: 13px; }
     `,
   ],
   template: `
@@ -60,118 +53,128 @@ function norm(v: string): string {
         <h1>Prioridades de la semana</h1>
         <div class="sub">Tus cuentas con su probabilidad de compra (A+/A/B/C) — las recién descubiertas primero — con decisores e hipótesis para abrir una conversación consultiva.</div>
       </div>
-      <div class="spacer"></div>
-      <button class="btn" (click)="discover()" [disabled]="discovering">
-        @if (discovering) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Buscando… }
-        @else { 🔍 Descubrir empresas nuevas }
-      </button>
-      <button class="btn primary" (click)="prepare()" [disabled]="preparing || loading" style="margin-left:8px">
-        @if (preparing) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Preparando… }
-        @else { ⚙ Preparar cuentas }
-      </button>
-      <button class="btn" (click)="load()" [disabled]="loading" style="margin-left:8px">↻</button>
+      <div class="actions">
+        <button class="btn icon" (click)="load()" [disabled]="loading" title="Recargar" aria-label="Recargar"><app-icon name="refresh" /></button>
+        <button class="btn" (click)="discover()" [disabled]="discovering">
+          @if (discovering) { <span class="spinner"></span> Buscando… }
+          @else { <app-icon name="search" /> Descubrir empresas nuevas }
+        </button>
+        <button class="btn primary" (click)="prepare()" [disabled]="preparing || loading">
+          @if (preparing) { <span class="spinner"></span> Preparando… }
+          @else { <app-icon name="settings" /> Preparar cuentas }
+        </button>
+      </div>
     </div>
 
     <div class="page">
-      @if (notice) {
-        <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--pos); background:var(--pos-bg); border:1px solid #bbf7d0">✓ {{ notice }}</div>
-      }
-      <div class="toolbar">
-        <input class="input" style="min-width:300px"
-          placeholder="Buscar por empresa, dominio, industria o banda…" [(ngModel)]="query" />
-        <div class="suggestions">
-          @for (f of periods; track f.value) {
-            <span class="suggestion" [class.on]="period === f.value" (click)="setPeriod(f.value)">{{ f.label }}</span>
-          }
+      @if (digest) {
+        <div class="stat-row">
+          <div class="stat pos"><div class="n">{{ digest.totals['A+'] || 0 }}</div><div class="l">A+ · listas</div></div>
+          <div class="stat primary"><div class="n">{{ digest.totals['A'] || 0 }}</div><div class="l">A · prioritarias</div></div>
+          <div class="stat warn"><div class="n">{{ digest.totals['B'] || 0 }}</div><div class="l">B · nutrir</div></div>
+          <div class="stat"><div class="n">{{ digest.totals['total'] || 0 }}</div><div class="l">cuentas</div></div>
         </div>
-        <div class="spacer"></div>
-        <span class="muted small">{{ filtered.length }} de {{ items.length }}</span>
+      }
+
+      <div class="toolbar">
+        <input class="input search"
+          placeholder="Buscar por empresa, dominio, industria o banda…" [(ngModel)]="query" />
+        <div class="filter-group">
+          <span class="filter-label">Periodo</span>
+          <div class="chips">
+            @for (f of periods; track f.value) {
+              <span class="chip" [class.on]="period === f.value" (click)="setPeriod(f.value)">{{ f.label }}</span>
+            }
+          </div>
+        </div>
+        <span class="count">{{ filtered.length }} de {{ items.length }}</span>
       </div>
 
       <!-- Las cuentas ya contactadas están fuera de la lista por definición:
            esta línea lo dice en voz alta para que nadie las crea perdidas. -->
       @if (contactedHidden || includeContacted) {
-        <div class="muted small" style="margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap">
-          @if (includeContacted) {
-            <span>Mostrando también las {{ contactedHidden }} cuenta(s) ya contactadas.</span>
-          } @else {
-            <span>🚫 {{ contactedHidden }} cuenta(s) ya contactadas quedan fuera de estas prioridades.</span>
-          }
-          <span class="suggestion" (click)="toggleContacted()">
+        <div class="alert sm">
+          <div>
+            @if (includeContacted) {
+              <span>Mostrando también las {{ contactedHidden }} cuenta(s) ya contactadas.</span>
+            } @else {
+              <span>{{ contactedHidden }} cuenta(s) ya contactadas quedan fuera de estas prioridades.</span>
+            }
+          </div>
+          <button type="button" class="btn sm" (click)="toggleContacted()">
             {{ includeContacted ? 'Ocultarlas' : 'Verlas' }}
-          </span>
-        </div>
-      }
-
-      @if (digest) {
-        <div class="summary">
-          <div class="pill aplus"><div class="n">{{ digest.totals['A+'] || 0 }}</div><div class="l">A+ · listas</div></div>
-          <div class="pill a"><div class="n">{{ digest.totals['A'] || 0 }}</div><div class="l">A · prioritarias</div></div>
-          <div class="pill b"><div class="n">{{ digest.totals['B'] || 0 }}</div><div class="l">B · nutrir</div></div>
-          <div class="pill"><div class="n">{{ digest.totals['total'] || 0 }}</div><div class="l">cuentas</div></div>
+          </button>
         </div>
       }
 
       <app-state-block [loading]="loading" [error]="error" [empty]="!loading && !error && !filtered.length"
         [emptyTitle]="emptyTitle" [emptyText]="emptyText">
-        @for (it of filtered; track it.company.id) {
-          <div class="card acct {{ bandCls(it.company.account_band) }}">
-            <div class="bd">
-              <div class="acct-head">
-                <div class="band-pill {{ bandCls(it.company.account_band) }}">{{ it.company.account_band || '—' }}</div>
-                <div style="flex:1; min-width:0">
-                  <div>
-                    <a [routerLink]="['/companies', it.company.id]" style="font-weight:700; color:inherit; font-size:15px">{{ it.company.name }}</a>
-                    <span class="muted small mono" style="margin-left:6px">{{ it.company.domain }}</span>
-                    @if (it.band_up) { <span class="badge green" style="margin-left:6px">↑ Subió de banda</span> }
-                    @if (it.new_this_week) { <span class="badge blue" style="margin-left:6px">Nueva esta semana</span> }
-                  </div>
-                  <div class="muted small" style="margin-top:2px">
-                    {{ it.company.industry || 'industria s/d' }}
-                    · {{ it.company.employee_count !== null ? (it.company.employee_count | number) + ' empl.' : 'tamaño s/d' }}
-                    · {{ it.decision_makers }} decisores
-                    · score {{ it.company.account_score }}/100
-                    @if (it.company.tech_category === 'competitor') { · <span style="color:var(--neg)">usa competencia</span> }
-                    @if (it.company.contacted_at) { · <span style="color:var(--pos)">contactada {{ date(it.company.contacted_at) }}</span> }
-                  </div>
-                </div>
-                @if (it.company.contacted_at) {
-                  <button class="btn sm" (click)="setContacted(it.company.id, false)" [disabled]="marking === it.company.id"
-                    title="Devuélvela a la rotación de prospección">↩ Pendiente</button>
-                } @else {
-                  <button class="btn sm" (click)="setContacted(it.company.id, true)" [disabled]="marking === it.company.id"
-                    title="Sácala de la lista: ya la trabajaste y no debe volver a contarse">
-                    @if (marking === it.company.id) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> }
-                    @else { ✓ Ya la contacté }
-                  </button>
-                }
-                <a class="btn sm primary" [routerLink]="['/companies', it.company.id]">Abrir ficha →</a>
-              </div>
-
-              @if (it.company.brief_generated_at) {
-                <div class="brief-mini">
-                  <div><b>Dolor probable:</b> {{ it.company.pain_hypothesis }}</div>
-                  <div style="margin-top:4px"><b>Hipótesis de valor:</b> {{ it.company.value_hypothesis }}</div>
-                  @if (it.company.discovery_questions.length) {
-                    <div style="margin-top:4px"><b>Preguntas de discovery:</b>
-                      <ol style="margin:4px 0 0; padding-left:18px">
-                        @for (q of it.company.discovery_questions; track $index) { <li>{{ q }}</li> }
-                      </ol>
+        <div class="stack md">
+          @for (it of filtered; track it.company.id) {
+            <div class="card acct {{ bandCls(it.company.account_band) }}" [class.flash]="flash.has(it.company.id)">
+              <div class="bd">
+                <div class="row">
+                  <div class="band-pill {{ bandCls(it.company.account_band) }}">{{ it.company.account_band || '—' }}</div>
+                  <div class="acct-main">
+                    <div class="row sm">
+                      <a class="acct-name fw-700 text-md" [routerLink]="['/companies', it.company.id]">{{ it.company.name }}</a>
+                      <span class="muted small mono">{{ it.company.domain }}</span>
+                      @if (it.band_up) { <span class="badge tone-pos"><app-icon name="arrow-up" [size]="11" />Subió de banda</span> }
+                      @if (it.new_this_week) { <span class="badge blue">Nueva esta semana</span> }
                     </div>
-                  }
+                    <div class="muted small mt-1">
+                      {{ it.company.industry || 'industria s/d' }}
+                      · {{ it.company.employee_count !== null ? (it.company.employee_count | number) + ' empl.' : 'tamaño s/d' }}
+                      · {{ it.decision_makers }} decisores
+                      · score {{ it.company.account_score }}/100
+                      @if (it.company.tech_category === 'competitor') { · <span class="text-neg">usa competencia</span> }
+                      @if (it.company.contacted_at) { · <span class="text-pos">contactada {{ date(it.company.contacted_at) }}</span> }
+                    </div>
+                  </div>
+                  <div class="actions">
+                    @if (it.company.contacted_at) {
+                      <button class="btn sm" (click)="setContacted(it.company.id, false)" [disabled]="marking === it.company.id"
+                        title="Devuélvela a la rotación de prospección"><app-icon name="refresh" [size]="14" /> Pendiente</button>
+                    } @else {
+                      <button class="btn sm" (click)="setContacted(it.company.id, true)" [disabled]="marking === it.company.id"
+                        title="Sácala de la lista: ya la trabajaste y no debe volver a contarse">
+                        @if (marking === it.company.id) { <span class="spinner"></span> }
+                        @else { ✓ Ya la contacté }
+                      </button>
+                    }
+                    <a class="btn sm primary" [routerLink]="['/companies', it.company.id]">Abrir ficha →</a>
+                  </div>
                 </div>
-              } @else {
-                <div class="muted small" style="margin-top:8px">Sin brief consultivo aún — ábrela y pulsa "✨ Generar hipótesis" para tener dolor, valor y preguntas listos.</div>
-              }
+
+                @if (it.company.brief_generated_at) {
+                  <div class="box tint brief stack sm mt-3">
+                    <div><b>Dolor probable:</b> {{ it.company.pain_hypothesis }}</div>
+                    <div><b>Hipótesis de valor:</b> {{ it.company.value_hypothesis }}</div>
+                    @if (it.company.discovery_questions.length) {
+                      <div><b>Preguntas de discovery:</b>
+                        <ol class="bullets">
+                          @for (q of it.company.discovery_questions; track $index) { <li>{{ q }}</li> }
+                        </ol>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="muted small mt-3">Sin brief consultivo aún — ábrela y pulsa "Generar hipótesis" para tener dolor, valor y preguntas listos.</div>
+                }
+              </div>
             </div>
-          </div>
-        }
+          }
+        </div>
       </app-state-block>
     </div>
   `,
 })
-export class PrioritiesPage implements OnInit {
+export class PrioritiesPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private toast = inject(ToastService);
+  private live = inject(LiveCountsService);
+  /** Destello de la cuenta recién cambiada (clave = id de la empresa). */
+  flash = new Flash();
 
   items: WeeklyDigestItem[] = [];
   digest: { totals: Record<string, number>; generated_at: string } | null = null;
@@ -180,8 +183,8 @@ export class PrioritiesPage implements OnInit {
   discovering = false;
   /** Id de la cuenta que se está marcando (bloquea solo su botón). */
   marking: string | null = null;
+  /** Solo fallos al CARGAR la lista (los de las acciones van en aviso, sin tapar la lista). */
   error: string | null = null;
-  notice: string | null = null;
   date = fmtDate;
 
   /** Las ya contactadas salen de la lista; esto permite revisarlas. */
@@ -203,6 +206,10 @@ export class PrioritiesPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.flash.clear();
   }
 
   /** Matches what the row actually shows: name, domain, industry and band. */
@@ -243,42 +250,42 @@ export class PrioritiesPage implements OnInit {
   discover(): void {
     if (this.discovering) return;
     this.discovering = true;
-    this.error = null;
-    this.notice = null;
     this.api.discoverRegistry().subscribe({
       next: (s) => {
         this.discovering = false;
-        this.notice = s.message;
+        if (s.discovered > 0) this.toast.success(s.message);
+        else this.toast.info(s.message || 'No hay empresas nuevas que descubrir ahora.');
+        this.live.refresh(true);
         this.load();
       },
       error: (e) => {
         this.discovering = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron descubrir empresas: ${apiError(e)}`);
       },
     });
   }
 
   prepare(): void {
     this.preparing = true;
-    this.error = null;
-    this.notice = null;
     this.api.prepareAccounts().subscribe({
       next: (s) => {
         this.preparing = false;
         const up = s.upgrades.length
           ? ` · ${s.upgrades.length} subieron de banda (${s.upgrades.map((u) => u.name).join(', ')})`
           : '';
-        this.notice = `Preparé ${s.briefs_generated} briefs de ${s.considered} cuentas${up}.`;
-        this.load();
+        this.toast.success(`Preparé ${s.briefs_generated} briefs de ${s.considered} cuentas${up}.`);
+        this.live.refresh(true); // cambian las bandas (contador A+)
+        this.load(s.upgrades.map((u) => u.company_id));
       },
       error: (e) => {
         this.preparing = false;
-        this.error = apiError(e);
+        this.toast.error(`No se pudieron preparar las cuentas: ${apiError(e)}`);
       },
     });
   }
 
-  load(): void {
+  /** `flashIds`: cuentas que destellan al llegar (las que subieron de banda, la devuelta a pendientes). */
+  load(flashIds: string[] = []): void {
     this.loading = true;
     this.error = null;
     this.api.weeklyDigest(50, this.period, this.includeContacted).subscribe({
@@ -287,6 +294,7 @@ export class PrioritiesPage implements OnInit {
         this.items = d.items;
         this.contactedHidden = d.totals['contacted'] || 0;
         this.loading = false;
+        this.flash.mark(...flashIds);
         this.maybeAutoDiscover();
       },
       error: (e) => {
@@ -305,23 +313,30 @@ export class PrioritiesPage implements OnInit {
    * "Ya la contacté" desde la propia lista: la cuenta desaparece de estas
    * prioridades (y del pipeline) sin tener que abrir la ficha.
    */
+  /**
+   * Sin "Deshacer" a propósito: marcar mueve la cuenta a Contacto (con su
+   * cambio de etapa en el historial) y desmarcar no la devuelve; desmarcar
+   * borra la fecha, el canal y la nota del contacto, que volver a marcar no restaura.
+   */
   setContacted(companyId: string, contacted: boolean): void {
     if (this.marking) return;
     this.marking = companyId;
-    this.error = null;
-    this.notice = null;
+    const name = this.items.find((it) => it.company.id === companyId)?.company.name ?? 'Cuenta';
     const req = contacted
       ? this.api.markContacted(companyId)
       : this.api.unmarkContacted(companyId);
     req.subscribe({
-      next: (r) => {
+      next: () => {
         this.marking = null;
-        this.notice = r.message;
-        this.load();
+        this.toast.success(
+          contacted ? `${name} marcada como contactada · sale de Prioridades` : `${name} vuelve a pendientes`,
+        );
+        this.live.refresh(true);
+        this.load(contacted ? [] : [companyId]);
       },
       error: (e) => {
         this.marking = null;
-        this.error = apiError(e);
+        this.toast.error(`No se pudo ${contacted ? 'marcar' : 'desmarcar'} ${name}: ${apiError(e)}`);
       },
     });
   }
@@ -338,8 +353,8 @@ export class PrioritiesPage implements OnInit {
     this.discover();
   }
 
+  /** Color de banda: una sola definición para toda la app (core/tones.ts). */
   bandCls(band: string | null): string {
-    const m: Record<string, string> = { 'A+': 'aplus', A: 'a', B: 'b', C: 'c' };
-    return m[band || ''] || 'c';
+    return bandClass(band);
   }
 }

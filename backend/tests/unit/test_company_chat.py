@@ -49,7 +49,9 @@ def test_llm_json_is_parsed_into_filter():
     res = chat.execute("BPOs en Guayas con ventas sobre 1M y más de 50 empleados")
 
     flt = res.filter
-    assert flt.q == "call center"
+    # A catalogue sector filters by CIIU code, not by the words.
+    assert flt.sector == "call_center" and flt.ciiu_prefixes == ("N8220",)
+    assert flt.q is None
     assert flt.province == "Guayas"
     assert flt.min_revenue == 1_000_000
     assert flt.min_employees == 50
@@ -79,7 +81,7 @@ def test_invalid_order_by_falls_back_to_revenue():
     res = chat.execute("software")
 
     assert res.filter.order_by == "revenue"  # sanitized
-    assert res.filter.q == "software"
+    assert res.filter.sector == "software"
 
 
 def test_text_amount_is_coerced():
@@ -208,7 +210,7 @@ def test_ruc_inside_a_real_sentence_still_goes_through_llm():
 
 
 def test_sector_intent_still_translates_and_keeps_bounds():
-    """kind=sector keeps today's behaviour: keywords + numeric filters intact."""
+    """kind=sector resolves to the catalogue sector and keeps numeric filters."""
     repo = _CaptureRepo([_company(revenue=8_000_000.0, employees=520)])
     chat = CompanySearchChat(
         _StubLLM(
@@ -220,7 +222,8 @@ def test_sector_intent_still_translates_and_keeps_bounds():
 
     res = chat.execute("call centers en Guayas con más de 50 empleados")
 
-    assert res.filter.q == "centros de llamadas"
+    assert res.filter.sector == "call_center"
+    assert res.filter.q is None
     assert res.filter.min_employees == 50
     assert res.lookup is False
     assert "Encontré 1 compañías" in res.answer

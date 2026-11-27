@@ -22,6 +22,73 @@ def is_decision_maker(title: str | None, seniority: str | None = None) -> bool:
     return any(k in blob for k in _DECISION_MAKER)
 
 
+def contact_roster(roster: list) -> list:
+    """The roster people the company's Contactos tab shows: its
+    decision-makers plus every other person with a contact channel on record;
+    the whole roster when neither exists, so the tab is never empty when
+    there ARE people.
+
+    NOT ``dms or roster``: the SuperCías representative is virtually always a
+    decision-maker, so with that rule one email-less registry row collapsed
+    the tab and HID the revealed emails sitting on non-titled roster rows. A
+    revealed email must always be visible — it is what the user paid for."""
+    dms = [p for p in roster if is_decision_maker(p.title, p.seniority)]
+    dm_ids = {p.id for p in dms}
+    reachable = [p for p in roster if p.id not in dm_ids and (p.email or p.phone)]
+    return [*dms, *reachable] or roster
+
+
+def _norm(name: str | None) -> str:
+    return (name or "").strip().lower()
+
+
+def legacy_contacts(key_contacts: list, roster_people: list) -> list:
+    """Legacy key contacts (pipeline) NOT already present among
+    ``roster_people`` by name, deduped — the ones the Contactos tab appends."""
+    seen = {_norm(p.name) for p in roster_people}
+    out = []
+    for k in key_contacts:
+        nm = _norm(k.name)
+        if not nm or nm in seen:
+            continue
+        seen.add(nm)
+        out.append(k)
+    return out
+
+
+@dataclass(frozen=True)
+class RosterCounts:
+    """What a company's people add up to, for list views (one shared rule so
+    the listing, the digest and the ficha never disagree).
+
+    * ``people`` — rows in its ``company_people`` roster (the Empleados tab).
+    * ``contacts`` — entries the Contactos tab lists: ``contact_roster`` plus
+      the legacy key contacts not already in it.
+    * ``decision_makers`` — roster decision-makers plus legacy key contacts
+      that are decision-makers and not already on the roster (same
+      ``is_decision_maker`` rule the Contactos tab and "Traer contactos" use).
+    """
+
+    people: int = 0
+    contacts: int = 0
+    decision_makers: int = 0
+
+
+def roster_counts(roster: list, key_contacts: list) -> RosterCounts:
+    shown = contact_roster(roster)
+    dms = [p for p in roster if is_decision_maker(p.title, p.seniority)]
+    legacy_dms = [
+        k
+        for k in legacy_contacts(key_contacts, roster)
+        if is_decision_maker(k.title, k.seniority)
+    ]
+    return RosterCounts(
+        people=len(roster),
+        contacts=len(shown) + len(legacy_contacts(key_contacts, shown)),
+        decision_makers=len(dms) + len(legacy_dms),
+    )
+
+
 @dataclass
 class QualificationConfig:
     # Base points by detected technology category.

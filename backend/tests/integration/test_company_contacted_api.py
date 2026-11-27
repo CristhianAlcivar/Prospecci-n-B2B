@@ -74,6 +74,21 @@ def test_marking_twice_is_idempotent_and_keeps_the_first_date(_live_app, client)
     assert again["companies"][0]["contact_channel"] == "email"  # detail refreshed
 
 
+def test_contacted_at_read_back_from_the_db_keeps_its_zone(_live_app, client):
+    """A naive ISO string is read by the browser as local time (5 h off in
+    Ecuador), so dates read back from the DB must still say they are UTC."""
+    app, _c = _live_app
+    company = _seed(app, "Con Zona SA", "con-zona.com")
+    client.post(f"/api/companies/{company.id}/contacted", json={})
+
+    detail = client.get(f"/api/companies/{company.id}").json()
+    listed = client.get("/api/companies", params={"contacted": "true", "limit": 500}).json()
+    row = next(c for c in listed if c["id"] == company.id)
+
+    for iso in (detail["contacted_at"], detail["discovered_at"], row["contacted_at"]):
+        assert iso.endswith("Z") or iso.endswith("+00:00"), iso
+
+
 def test_undo_puts_the_account_back_in_rotation(_live_app, client):
     app, _c = _live_app
     company = _seed(app, "Vuelta SA", "vuelta-sa.com")

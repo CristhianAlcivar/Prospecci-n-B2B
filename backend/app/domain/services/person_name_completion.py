@@ -84,6 +84,73 @@ def extends_name(current: str | None, candidate: str | None) -> bool:
     return cand[: len(cur)] == cur
 
 
+def _full_and_initials(name: str | None) -> tuple[set[str], list[str]]:
+    """Split a name into its spelled-out tokens and its abbreviated ones
+    ("Muñoz A." → {"munoz"}, ["a"])."""
+    tokens = [t.strip(".,") for t in name_tokens(name)]
+    return {t for t in tokens if len(t) > 1}, [t for t in tokens if len(t) == 1]
+
+
+def same_person(a: str | None, b: str | None) -> bool:
+    """Do two differently-written names on ONE company's roster name the same
+    human?
+
+    Channels disagree on form, not on identity: the registry files "DIAZ TORRES
+    SANTIAGO JAVIER", a provider returns "Santiago Diaz", a press note writes
+    "Santiago Díaz T.". So the test is order-free and set-based — every
+    spelled-out token of one name must appear in the other, with at least two
+    on each side. A single shared token is not an identity (half of Ecuador
+    shares a "Maria"), so a row censored down to a bare first name never
+    matches: a duplicate the user can see beats merging two people.
+
+    An initial ("A.") must stand for one of the tokens the longer name adds;
+    one that stands for none of them is a different surname, not a match.
+    """
+    full_a, init_a = _full_and_initials(a)
+    full_b, init_b = _full_and_initials(b)
+    if len(full_a) < 2 or len(full_b) < 2:
+        return False
+    if full_a <= full_b:
+        short_initials, extra = init_a, full_b - full_a
+    elif full_b <= full_a:
+        short_initials, extra = init_b, full_a - full_b
+    else:
+        return False
+    if not extra:
+        return True
+    return all(any(t.startswith(i) for t in extra) for i in short_initials)
+
+
+def match_person(name: str | None, roster: list[str | None]) -> int | None:
+    """Index of the roster name that is this same human, or None.
+
+    The same spelling wins outright. Otherwise the looser ``same_person`` test
+    must point at exactly ONE row: "Pablo Salazar" beside both "Pablo Salazar
+    Egas" and "Pablo Salazar Mora" is ambiguous, and guessing would staple one
+    person's data onto the other."""
+    tokens = name_tokens(name)
+    if not tokens:
+        return None
+    for i, other in enumerate(roster):
+        if name_tokens(other) == tokens:
+            return i
+    hits = [i for i, other in enumerate(roster) if same_person(name, other)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def fuller_name(current: str, other: str, *, current_is_registry: bool = False) -> str:
+    """Which of two spellings of the same person to show.
+
+    The one that spells out more wins ("José Luis Muñoz Alarcón" over "Jose
+    Luis Muñoz A."). On a tie the row keeps its own, unless its own is the
+    registry's surnames-first filing ("Ribadeneira Jaramillo Alejandro"): any
+    other channel writes the name the way the person is addressed."""
+    mine, theirs = len(_full_and_initials(current)[0]), len(_full_and_initials(other)[0])
+    if theirs > mine or (theirs == mine and current_is_registry):
+        return other
+    return current
+
+
 @dataclass(frozen=True)
 class NameDerivation:
     """Outcome of one derivation attempt. ``via`` says which signal answered

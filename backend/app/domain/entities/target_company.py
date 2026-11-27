@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..clock import utcnow
+from ..services.sales_process import STAGES, derive_stage, reaches_contact
+from ..value_objects.enums import SalesStage
 from ..value_objects.identifiers import new_id
 
 
@@ -83,6 +85,12 @@ class TargetCompany:
     contacted_at: datetime | None = None
     contact_channel: str | None = None  # email | linkedin | whatsapp | llamada | reunion | otro
     contact_note: str = ""
+    # Commercial process. "" = never moved explicitly (NULL column): the
+    # stage is then DERIVED on read (see ``stage``), so an untouched account
+    # follows its qualification/contact state instead of freezing.
+    sales_stage: str = ""
+    stage_changed_at: datetime | None = None
+    lost_reason: str = ""  # only meaningful while the stage is "perdida"
     discovered_at: datetime = field(default_factory=utcnow)
     id: str = field(default_factory=new_id)
     created_at: datetime = field(default_factory=utcnow)
@@ -117,8 +125,51 @@ class TargetCompany:
         self.touch()
 
     def clear_contact(self) -> None:
-        """Undo the mark: the account goes back into the prospecting rotation."""
+        """Undo the mark: the account goes back into the prospecting rotation.
+
+        The commercial stage does NOT move back: a derived "contacto" is pinned
+        first, otherwise clearing ``contacted_at`` would silently demote it."""
+        self.pin_stage()
         self.contacted_at = None
         self.contact_channel = None
         self.contact_note = ""
         self.touch()
+
+    # --- commercial process ----------------------------------------
+    @property
+    def stage(self) -> str:
+        """Current sales stage: the explicit one, or the derived default."""
+        return self.sales_stage or derive_stage(
+            contacted_at=self.contacted_at, status=self.status
+        )
+
+    def pin_stage(self) -> None:
+        """Freeze a derived stage so later changes to status/contact do not
+        move it behind the seller's back."""
+        if not self.sales_stage:
+            self.sales_stage = self.stage
+
+    def change_stage(
+        self, stage: str, *, lost_reason: str = "", when: datetime | None = None
+    ) -> str | None:
+        """Move the account to ``stage``. Returns the PREVIOUS stage, or None
+        when nothing changed (same stage: no duplicate stage-change activity).
+
+        Reaching "contacto" or beyond implies the account was contacted, so
+        the "ya la contacté" mark is set too (keeping an earlier date)."""
+        if stage not in STAGES:
+            raise ValueError(f"Etapa no válida: {stage}")
+        previous = self.stage
+        reason = (lost_reason or "").strip()[:500]
+        if stage == previous:
+            if stage == SalesStage.PERDIDA.value and reason:
+                self.lost_reason = reason
+                self.touch()
+            return None
+        self.sales_stage = stage
+        self.stage_changed_at = when or utcnow()
+        self.lost_reason = reason if stage == SalesStage.PERDIDA.value else ""
+        if reaches_contact(stage) and not self.is_contacted:
+            self.mark_contacted(when=self.stage_changed_at)
+        self.touch()
+        return previous

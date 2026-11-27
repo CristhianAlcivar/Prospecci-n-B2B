@@ -160,7 +160,7 @@ class ConsultiveOutreachAgent:
             "¿Te parece si conectamos y comparto una idea concreta para su operación?"
         )
         call_script = (
-            f"Apertura: «{saludo} te llamo de TIDSEC; trabajamos experiencia de cliente "
+            f"Apertura: «{saludo} te llamo de SETEINFO; trabajamos experiencia de cliente "
             f"con Genesys y vi que {c.name} tiene una operación de atención relevante.»\n"
             "Preguntas de discovery:\n"
             + "\n".join(f"  • {q}" for q in questions[:3])

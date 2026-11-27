@@ -4,7 +4,12 @@ import { Router } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
 import { CompanyRunStats, InterestFilter, LeadSummary } from '../core/models';
+import { LiveCountsService } from '../core/live-counts.service';
+import { avatarClass, leadStageClass } from '../core/tones';
+import { ToastService } from '../core/toast.service';
 import { apiError } from '../core/util';
+import { Icon } from '../shared/icon';
+import { KpiCard } from '../shared/kpi-card';
 import { ScoreBadge } from '../shared/score-badge';
 import { StateBlock } from '../shared/state-block';
 
@@ -19,7 +24,7 @@ const STAGES = [
 
 @Component({
   selector: 'app-pipeline',
-  imports: [FormsModule, ScoreBadge, StateBlock],
+  imports: [FormsModule, Icon, KpiCard, ScoreBadge, StateBlock],
   template: `
     <div class="topbar">
       <div>
@@ -32,90 +37,132 @@ const STAGES = [
            it moved here so defining the filter and running the pipeline are one
            natural flow (define -> execute) instead of a search scattered on a
            list page. All models/API calls/loading states came along with it. -->
-      <div class="card" style="margin-bottom:14px">
-        <div class="hd"><h3>1 · Filtro de interés (ICP)</h3></div>
-        <div class="bd">
-          <div class="field">
-            <label>✨ Descríbelo y la IA lo arma</label>
-            <textarea class="input" rows="2"
-              placeholder="Ej: BPOs medianos de Ecuador con contact center; gerentes de operaciones o directores de CX"
-              [(ngModel)]="aiPrompt"></textarea>
-          </div>
-          <button class="btn sm" (click)="generateFilter()" [disabled]="generating || aiPrompt.trim().length < 8">
-            @if (generating) { <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Generando… }
-            @else { ✨ Generar con IA }
-          </button>
-          @if (aiGenerated) { <span class="muted small" style="margin-left:8px">{{ aiGenerated }}</span> }
-          <div class="grid" style="grid-template-columns: 1fr 1fr; gap:10px; margin-top:12px">
-            <div class="field"><label>Industrias</label><input class="input" placeholder="Banca, Retail, Seguros" [(ngModel)]="fIndustries" /></div>
-            <div class="field"><label>Ubicaciones</label><input class="input" placeholder="Pichincha, Guayas" [(ngModel)]="fLocations" /></div>
-            <div class="field"><label>Cargos</label><input class="input" placeholder="Head of CX, Contact Center Manager" [(ngModel)]="fTitles" /></div>
-            <div class="field"><label>Tamaños (rangos)</label><input class="input" placeholder="201,500 ; 501,1000" [(ngModel)]="fSizes" /></div>
-          </div>
-          <label class="small" style="display:flex; align-items:center; gap:6px; margin:4px 0 10px">
-            <input type="checkbox" [(ngModel)]="fEnabled" /> Activado (corre cada semana)
-          </label>
-          <button class="btn sm primary" (click)="saveFilter()" [disabled]="savingFilter">{{ savingFilter ? 'Guardando…' : 'Guardar filtro' }}</button>
-          @if (filterSaved) { <span class="muted small" style="margin-left:8px">{{ filterSaved }}</span> }
-        </div>
-      </div>
-
-      <!-- Execution sits right below the filter: define -> run. -->
-      <div class="card" style="margin-bottom:14px">
-        <div class="hd"><h3>2 · Ejecutar</h3></div>
-        <div class="bd">
-          <div class="muted small" style="margin-bottom:10px">
-            Descubre empresas con el filtro, detecta su tecnología, las investiga con IA, las califica y guarda contactos.
-          </div>
-          <button class="btn primary" (click)="run()" [disabled]="running">
-            @if (running) { <span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Ejecutando… }
-            @else { ▶ Ejecutar pipeline }
-          </button>
-          @if (runSummary) {
-            <div style="margin-top:12px; padding:10px 14px; border-radius:10px; color:var(--pos); background:var(--pos-bg); border:1px solid #bbf7d0">✓ {{ runSummary }}</div>
-          }
-          @if (actionError) {
-            <div style="margin-top:12px; padding:10px 14px; border-radius:10px; color:var(--neg); background:var(--neg-bg); border:1px solid #fecaca">⚠️ {{ actionError }}</div>
-          }
-        </div>
-      </div>
-
-      <h3 style="margin:18px 0 10px">Leads por etapa <span class="muted small" style="font-weight:400">· clic para abrir el detalle</span></h3>
-      <app-state-block [loading]="loading" [error]="error">
-        <div class="kanban">
-          @for (s of stages; track s.key) {
-            <div class="col">
-              <div class="chd">
-                {{ s.label }}
-                <span class="spacer"></span>
-                <span class="badge gray">{{ group(s.key).length }}</span>
+      <div class="with-aside right">
+        <div class="card">
+          <div class="hd"><span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="target" /></span><h3>1 · Filtro de interés (ICP)</h3></div>
+          <div class="bd">
+            <div class="box tint">
+              <div class="field">
+                <label for="pl-ai" class="row xs"><app-icon name="sparkles" /> Descríbelo y la IA lo arma</label>
+                <textarea id="pl-ai" class="input" rows="2"
+                  placeholder="Ej: BPOs medianos de Ecuador con contact center; gerentes de operaciones o directores de CX"
+                  [(ngModel)]="aiPrompt"></textarea>
               </div>
-              <div class="clist">
-                @for (lead of group(s.key); track lead.id) {
-                  <div class="kcard" (click)="open(lead)">
-                    <div class="knm">{{ lead.full_name }}</div>
-                    <div class="muted small truncate">{{ lead.company || lead.headline || '—' }}</div>
-                    <div style="margin-top:8px"><app-score-badge [score]="lead.score" [band]="lead.score_band" /></div>
-                  </div>
-                }
-                @if (!group(s.key).length) { <div class="muted small" style="padding:6px">—</div> }
+              <div class="row sm">
+                <button class="btn sm" (click)="generateFilter()" [disabled]="generating || aiPrompt.trim().length < 8">
+                  @if (generating) { <span class="spinner"></span> Generando… }
+                  @else { <app-icon name="sparkles" /> Generar con IA }
+                </button>
+                @if (aiGenerated) { <span class="muted small">{{ aiGenerated }}</span> }
               </div>
             </div>
-          }
+            <div class="form-grid mt-4">
+              <div class="field"><label>Industrias</label><input class="input" placeholder="Banca, Retail, Seguros" [(ngModel)]="fIndustries" /></div>
+              <div class="field"><label>Ubicaciones</label><input class="input" placeholder="Pichincha, Guayas" [(ngModel)]="fLocations" /></div>
+              <div class="field"><label>Cargos</label><input class="input" placeholder="Head of CX, Contact Center Manager" [(ngModel)]="fTitles" /></div>
+              <div class="field"><label>Tamaños (rangos)</label><input class="input" placeholder="201,500 ; 501,1000" [(ngModel)]="fSizes" /></div>
+            </div>
+          </div>
+          <div class="ft">
+            <label class="check">
+              <input type="checkbox" [(ngModel)]="fEnabled" /> Activado (corre cada semana)
+            </label>
+            <div class="spacer"></div>
+            <button class="btn" (click)="saveFilter()" [disabled]="savingFilter">
+              @if (savingFilter) { <span class="spinner"></span> Guardando… }
+              @else { <app-icon name="check" /> Guardar filtro }
+            </button>
+          </div>
         </div>
-      </app-state-block>
+
+        <!-- Execution sits right next to the filter: define -> run. -->
+        <div class="card">
+          <div class="hd"><span class="tone-chip tone-signal" aria-hidden="true"><app-icon name="zap" /></span><h3>2 · Ejecutar</h3></div>
+          <div class="bd stack md">
+            <div class="muted text-sm">
+              Descubre empresas con el filtro, detecta su tecnología, las investiga con IA, las califica y guarda contactos.
+            </div>
+            <button class="btn signal lg block" (click)="run()" [disabled]="running">
+              @if (running) { <span class="spinner"></span> Ejecutando… }
+              @else { <app-icon name="zap" [size]="18" /> Ejecutar pipeline }
+            </button>
+            @if (running) {
+              <div class="muted small" role="status">La investigación profunda puede tardar varios minutos. Puedes seguir trabajando en otra pantalla.</div>
+            }
+            @if (runStats; as r) {
+              <div class="stat-row fill" aria-label="Resultado de la última ejecución">
+                <div class="stat"><div class="n">{{ r.companies }}</div><div class="l">Empresas</div></div>
+                <div class="stat pos"><div class="n">{{ r.qualified }}</div><div class="l">Calificadas</div></div>
+                <div class="stat primary"><div class="n">{{ r.researched }}</div><div class="l">Investigadas</div></div>
+                <div class="stat"><div class="n">{{ r.contacts }}</div><div class="l">Contactos</div></div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>Leads por etapa</h2>
+          @if (leads.length) { <span class="muted small">Clic en un lead para abrir el detalle</span> }
+        </div>
+        @if (!loading && !error && leads.length) {
+          <div class="kpi-grid">
+            <app-kpi-card label="Leads en el tablero" [value]="leads.length" tone="primary" icon="users" link="/leads" />
+            <app-kpi-card label="En contacto o conversación" [value]="count('outreach') + count('conversation')" tone="info" icon="message" />
+            <app-kpi-card label="Oportunidades" [value]="count('opportunity')" tone="pos" icon="target" />
+            <app-kpi-card label="Sin puntuar" [value]="unscored" [tone]="unscored ? 'warn' : 'neutral'" icon="clock" hint="aún sin score" />
+          </div>
+        }
+        <app-state-block [loading]="loading" [error]="error" [empty]="!loading && !error && !leads.length" [skeleton]="4"
+          emptyArt="people" emptyTitle="Aún no hay leads en el tablero"
+          emptyText="Ejecuta el pipeline para que el agente cree leads a partir de las empresas calificadas, o importa los tuyos."
+          ctaLabel="Importar leads" ctaLink="/import">
+          <div class="kanban">
+            @for (s of stages; track s.key) {
+              <div class="col {{ stageCls(s.key) }}">
+                <div class="chd">
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="fg-tone">{{ s.label }}</span>
+                  <span class="spacer"></span>
+                  <span class="badge {{ stageCls(s.key) }}">{{ group(s.key).length }}</span>
+                </div>
+                <div class="clist">
+                  @for (lead of group(s.key); track lead.id) {
+                    <div class="kcard {{ stageCls(s.key) }}" tabindex="0" role="link" (click)="open(lead)" (keydown.enter)="open(lead)">
+                      <div class="row sm nowrap">
+                        <span class="avatar sm round {{ avatar(lead.full_name) }}" aria-hidden="true">{{ (lead.full_name || '?').slice(0, 1) }}</span>
+                        <div class="min-0">
+                          <div class="knm truncate">{{ lead.full_name }}</div>
+                          <div class="muted small truncate">{{ lead.company || lead.headline || '—' }}</div>
+                        </div>
+                      </div>
+                      <div class="mt-2"><app-score-badge [score]="lead.score" [band]="lead.score_band" /></div>
+                    </div>
+                  }
+                  @if (!group(s.key).length) { <div class="muted small text-center p-2">Sin leads</div> }
+                </div>
+              </div>
+            }
+          </div>
+        </app-state-block>
+      </div>
     </div>
   `,
 })
 export class PipelinePage implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);
+  private toast = inject(ToastService);
+  private live = inject(LiveCountsService);
+
+  stageCls = leadStageClass;
+  avatar = avatarClass;
 
   leads: LeadSummary[] = [];
   loading = true;
-  /** Kanban load error (state-block); filter/run failures use actionError. */
+  /** Error al cargar el tablero (state-block); los fallos de filtro/ejecución salen como aviso. */
   error: string | null = null;
-  actionError: string | null = null;
   stages = STAGES;
 
   // --- Interest filter (moved from CompaniesPage; same fields/semantics) ---
@@ -128,14 +175,15 @@ export class PipelinePage implements OnInit {
   fKeywords = '';
   fEnabled = true;
   savingFilter = false;
-  filterSaved: string | null = null;
+  /** Último filtro guardado: permite "Deshacer" tras guardar. */
+  private savedFilter: InterestFilter | null = null;
 
   aiPrompt = '';
   generating = false;
   aiGenerated: string | null = null;
 
   running = false;
-  runSummary: string | null = null;
+  runStats: { companies: number; qualified: number; researched: number; contacts: number } | null = null;
 
   ngOnInit(): void {
     this.loadFilter();
@@ -160,30 +208,41 @@ export class PipelinePage implements OnInit {
     return this.leads.filter((l) => l.pipeline_stage === stage);
   }
 
+  count(stage: string): number {
+    return this.group(stage).length;
+  }
+
+  get unscored(): number {
+    return this.leads.filter((l) => l.score === null).length;
+  }
+
   open(l: LeadSummary): void {
     this.router.navigate(['/leads'], { queryParams: { id: l.id } });
   }
 
   loadFilter(): void {
     this.api.getInterestFilter().subscribe({
-      next: (f) => this.applyFilter(f),
-      error: (e) => (this.actionError = apiError(e)),
+      next: (f) => {
+        this.savedFilter = f;
+        this.applyFilter(f);
+      },
+      error: (e) => this.toast.error(apiError(e)),
     });
   }
 
   generateFilter(): void {
     this.generating = true;
     this.aiGenerated = null;
-    this.actionError = null;
     this.api.buildInterestFilterFromPrompt(this.aiPrompt.trim()).subscribe({
       next: (f) => {
         this.generating = false;
         this.applyFilter(f);
         this.aiGenerated = 'Filtro generado por IA — revísalo y pulsa "Guardar filtro".';
+        this.toast.success('Filtro generado. Revísalo y guárdalo para usarlo.');
       },
       error: (e) => {
         this.generating = false;
-        this.actionError = apiError(e);
+        this.toast.error(apiError(e));
       },
     });
   }
@@ -201,7 +260,7 @@ export class PipelinePage implements OnInit {
 
   saveFilter(): void {
     this.savingFilter = true;
-    this.filterSaved = null;
+    const previous = this.savedFilter;
     const body: InterestFilter = {
       name: this.fName.trim() || 'Filtro de interés',
       titles: this.split(this.fTitles),
@@ -215,28 +274,52 @@ export class PipelinePage implements OnInit {
     this.api.saveInterestFilter(body).subscribe({
       next: () => {
         this.savingFilter = false;
-        this.filterSaved = 'Guardado';
+        this.savedFilter = body;
+        this.toast.success(
+          body.enabled ? 'Filtro guardado. Se ejecutará cada semana.' : 'Filtro guardado (desactivado).',
+          previous ? { action: { label: 'Deshacer', run: () => this.restoreFilter(previous) } } : undefined,
+        );
       },
       error: (e) => {
         this.savingFilter = false;
-        this.actionError = apiError(e);
+        this.toast.error(apiError(e));
       },
+    });
+  }
+
+  /** Inversa de "Guardar filtro": vuelve a guardar el que había antes. */
+  private restoreFilter(f: InterestFilter): void {
+    this.api.saveInterestFilter(f).subscribe({
+      next: () => {
+        this.savedFilter = f;
+        this.applyFilter(f);
+        this.toast.info('Filtro anterior restaurado.');
+      },
+      error: (e) => this.toast.error(apiError(e)),
     });
   }
 
   run(): void {
     this.running = true;
-    this.actionError = null;
-    this.runSummary = null;
+    this.runStats = null;
     this.api.runCompanyPipeline().subscribe({
       next: (r) => {
         this.running = false;
         const s = r.stats as unknown as CompanyRunStats;
         if (s.error) {
-          this.actionError = s.error;
+          this.toast.error(s.error);
         } else {
-          this.runSummary = `${s.companies ?? 0} empresas · ${s.qualified ?? 0} calificadas · ${s.researched ?? 0} investigadas con IA · ${s.contacts_saved ?? 0} contactos guardados`;
+          this.runStats = {
+            companies: s.companies ?? 0,
+            qualified: s.qualified ?? 0,
+            researched: s.researched ?? 0,
+            contacts: s.contacts_saved ?? 0,
+          };
+          this.toast.success(`Pipeline ejecutado: ${this.runStats.companies} empresas, ${this.runStats.qualified} calificadas.`, {
+            action: { label: 'Ver empresas', run: () => void this.router.navigate(['/companies']) },
+          });
         }
+        this.live.refresh(true);
         // The run may have created leads from saved contacts; refresh the board.
         this.loadLeads();
       },
@@ -245,12 +328,15 @@ export class PipelinePage implements OnInit {
         if (e?.status === 0) {
           // The proxy drops long requests; the backend keeps working. Same
           // reassurance message the old CompaniesPage showed.
-          this.runSummary =
+          this.toast.info(
             'La ejecución continúa en segundo plano (la investigación profunda tarda varios minutos). ' +
-            'Revisa "Ejecuciones del agente" y recarga esta página al terminar.';
+              'Revisa "Ejecuciones del agente" y recarga esta página al terminar.',
+            { durationMs: 10000, action: { label: 'Ver ejecuciones', run: () => void this.router.navigate(['/agent-runs']) } },
+          );
         } else {
-          this.actionError = apiError(e);
+          this.toast.error(apiError(e));
         }
+        this.live.refresh(true);
         this.loadLeads();
       },
     });

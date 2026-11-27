@@ -13,6 +13,10 @@ Pure domain logic (no I/O), so it is cheap to compute on read and easy to test.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..entities.target_company import TargetCompany
 
 # Industrias objetivo del ICP (raíces; se buscan en industria + actividad,
 # que viene del CIIU de SuperCías en español → cubrir su vocabulario real).
@@ -86,6 +90,22 @@ class AccountScoringPolicy:
             f"tecnología {tech}/{self._c.max_tech} → {score}/100 ({band})"
         )
         return AccountScore(score=score, band=band, breakdown=breakdown, rationale=rationale)
+
+    def for_company(self, company: "TargetCompany") -> AccountScore:
+        """THE account score of a stored company — every screen (listing,
+        ficha, priorities digest, research panel, band snapshots) reads it
+        from here so the same account never shows two bands. Once real buy
+        signals were detected (``signals_checked_at``) they replace the
+        technographic proxy, even when they add up to 0."""
+        return self.compute(
+            industry=company.industry,
+            employees=company.employee_count,
+            tech_category=company.tech_category,
+            fit_score=company.fit_score,
+            signal_points=(
+                company.signal_score if company.signals_checked_at else None
+            ),
+        )
 
     # --- components ---------------------------------------------------
     def _icp_points(self, industry: str | None, activity: str | None) -> int:

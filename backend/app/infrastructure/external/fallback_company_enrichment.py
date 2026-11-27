@@ -97,6 +97,13 @@ class FallbackCompanyEnrichment(CompanyEnrichmentPort):
             return profile
         return self._mock_profile(domain, name)
 
+    def estimate_organization(
+        self, *, domain: str, name: str
+    ) -> OrganizationProfile | None:
+        """AI/web estimate only — None instead of the mock profile, for when a
+        real provider was asked first and simply had no record."""
+        return self._ai_estimate(domain, name)
+
     def _ai_estimate(self, domain: str, name: str) -> OrganizationProfile | None:
         evidence = self._collect_evidence(domain, name)
         prompt = self._estimate_prompt(domain, name, evidence)

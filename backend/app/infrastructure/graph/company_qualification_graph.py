@@ -76,6 +76,7 @@ class CompanyQualificationGraph(CompanyPipelineWorkflow):
         policy: CompanyQualificationPolicy,
         research_agent: CompanyResearchAgent | None = None,
         research_max: int = 20,
+        research_queries: int = 2,
     ) -> None:
         self._search = search
         self._tech = tech_detector
@@ -85,6 +86,7 @@ class CompanyQualificationGraph(CompanyPipelineWorkflow):
         self._policy = policy
         self._research = research_agent
         self._research_max = research_max
+        self._research_queries = research_queries
 
         self._nodes = {
             "discover_companies": self._discover_companies,
@@ -310,8 +312,15 @@ class CompanyQualificationGraph(CompanyPipelineWorkflow):
         )
         researched = failed = 0
         for c in ranked[: self._research_max]:
+            # Batch mode: a small query budget per company (platform +
+            # channels). Up to `research_max` companies per run share the
+            # engines' per-IP rate limit; the full contact-center sweep runs
+            # on the one-click investigation instead.
             res = self._research.research_company(
-                c, intel.get(c.domain), filter_summary=filter_summary
+                c,
+                intel.get(c.domain),
+                filter_summary=filter_summary,
+                max_queries=self._research_queries,
             )
             if res is None:
                 failed += 1

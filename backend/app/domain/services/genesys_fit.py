@@ -74,6 +74,28 @@ _SECTORS: tuple[tuple[str, int, bool, tuple[str, ...]], ...] = (
 
 _DEFAULT = ("Otro / general", 12, False)
 
+# CIIU prefix -> band. The code is exact where the activity text is not: the
+# registry describes Claro, Movistar and Telconet as "OPERACIÓN, MANTENIMIENTO
+# O FACILITACIÓN DEL ACCESO A SERVICIOS DE TRANSMISIÓN…", which contains none
+# of the telecom keywords, so the country's largest contact-center operators
+# scored "bajo". Longest prefix first; text keywords stay as the fallback for
+# rows without a code.
+_CIIU_BANDS: tuple[tuple[str, tuple[str, int, bool]], ...] = (
+    ("n8220", _CALL_CENTER_BAND),
+    ("n8291", _CALL_CENTER_BAND),
+    ("k6419", ("Banca / Financiero", 58, True)),
+    ("k649", ("Banca / Financiero", 58, True)),
+    ("k651", ("Seguros", 55, True)),
+    ("k652", ("Seguros", 55, True)),
+    ("j61", ("Telecomunicaciones", 55, True)),
+    ("d351", ("Servicios públicos", 48, True)),
+    ("e360", ("Servicios públicos", 48, True)),
+    ("q861", ("Salud", 45, True)),
+    ("h511", ("Aerolíneas / Pasajeros", 45, True)),
+    ("g471", ("Retail / Comercio masivo", 42, True)),
+    ("h53", ("Servicios al cliente", 36, True)),
+)
+
 # Umbrales de banda.
 _ALTO = 65
 _MEDIO = 40
@@ -114,6 +136,16 @@ def _is_call_center_ciiu(ciiu: str | None) -> bool:
     acepta también la forma sin letra de sección ("8220…")."""
     code = _norm(ciiu).replace(" ", "")
     return code.startswith("n8220") or code.startswith("8220")
+
+
+def _ciiu_band(ciiu: str | None) -> tuple[str, int, bool] | None:
+    code = _norm(ciiu).replace(" ", "")
+    if not code:
+        return None
+    for prefix, band in _CIIU_BANDS:
+        if code.startswith(prefix):
+            return band
+    return None
 
 
 def _sector(activity: str | None) -> tuple[str, int, bool]:
@@ -182,7 +214,7 @@ def score_genesys_fit(
     if _is_call_center_ciiu(ciiu):
         sector, base, cx = _CALL_CENTER_BAND
     else:
-        sector, base, cx = _sector(activity)
+        sector, base, cx = _ciiu_band(ciiu) or _sector(activity)
     emp = _employee_points(employees)
     rev = _revenue_points(revenue)
 

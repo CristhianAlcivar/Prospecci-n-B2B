@@ -68,11 +68,17 @@ from .application.use_cases.account_outreach import GenerateAccountOutreach
 from .application.use_cases.bring_contacts import BringCompanyContacts
 from .application.use_cases.buy_signals import DetectBuySignals
 from .application.use_cases.company_contact import MarkCompaniesContacted
+from .application.use_cases.sales_board import SalesBoard
+from .application.use_cases.sales_followup import SalesActivities, SalesTasks
+from .application.use_cases.sales_note import InterpretSalesNote
+from .application.use_cases.sales_projects import SalesProjects
+from .application.use_cases.sales_stage import ChangeSalesStage
 from .application.use_cases.discover_registry import DiscoverFromRegistry
 from .application.use_cases.prepare_accounts import PrepareAccounts
 from .application.use_cases.conversational_search import ConversationalCompanySearch
 from .application.use_cases.company_profile import EnrichCompanyProfile
 from .application.use_cases.consolidate_company import ConsolidateCompany
+from .application.use_cases.ec_sales_intel import EcSalesIntel
 from .application.use_cases.enrich_person import EnrichPerson
 from .application.use_cases.investigate_company import InvestigateCompany
 from .application.use_cases.prospect_ec_company import ProspectEcCompany
@@ -124,6 +130,9 @@ from .infrastructure.repositories.company_person_repo import SqlCompanyPersonRep
 from .infrastructure.repositories.ec_company_repo import SqlEcCompanyRepository
 from .infrastructure.repositories.interest_filter_repo import SqlInterestFilterRepository
 from .infrastructure.repositories.target_company_repo import SqlTargetCompanyRepository
+from .infrastructure.repositories.sales_activity_repo import SqlSalesActivityRepository
+from .infrastructure.repositories.sales_project_repo import SqlSalesProjectRepository
+from .infrastructure.repositories.sales_task_repo import SqlSalesTaskRepository
 from .infrastructure.repositories.knowledge_repo import SqlKnowledgeRepository
 from .infrastructure.repositories.lead_repo import SqlLeadRepository
 from .infrastructure.repositories.message_draft_repo import SqlMessageDraftRepository
@@ -295,6 +304,9 @@ class Container:
         self.interest_filters_repo = SqlInterestFilterRepository(self.session_factory)
         self.company_people_repo = SqlCompanyPersonRepository(self.session_factory)
         self.ec_companies_repo = SqlEcCompanyRepository(self.session_factory)
+        self.sales_activities_repo = SqlSalesActivityRepository(self.session_factory)
+        self.sales_tasks_repo = SqlSalesTaskRepository(self.session_factory)
+        self.sales_projects_repo = SqlSalesProjectRepository(self.session_factory)
 
         self.workspace = self.workspace_repo.ensure_default(self.settings.seed_workspace_name)
         self.default_workspace_id = self.workspace.id
@@ -484,16 +496,8 @@ class Container:
             site_emails=self.site_email_scraper,
         )
 
-        # --- conversational search over the Ecuador (SuperCías) catalogue ---
-        # Orchestrator–worker: a planner LLM decomposes each message into
-        # 1..3 catalogue tasks, worker threads run them in parallel (the SQL
-        # repo opens a session per call, so concurrent reads are safe), and a
-        # synthesis step writes one grounded answer. Threads persist with an
-        # explicit per-conversation sequence.
-        self.search_orchestrator = SearchOrchestrator(self.llm, self.ec_companies_repo)
-        self.conversational_search_uc = ConversationalCompanySearch(
-            self.search_orchestrator, self.search_conversations_repo
-        )
+        # (The conversational search over the Ecuador catalogue is wired after
+        # the consolidate use case below: its "investigar" worker needs it.)
         # Resolve the real commercial name + official website of a registry
         # company (its legal razón social alone leads Apollo to a foreign
         # namesake) before pulling employees.
@@ -543,6 +547,33 @@ class Container:
             self.investigate_company_uc,
             self.generate_account_brief_uc,
         )
+        # --- ficha de venta by RUC: promote (or reuse) + consolidate + read ---
+        self.ec_sales_intel_uc = EcSalesIntel(
+            self.ec_companies_repo,
+            self.target_companies_repo,
+            self.company_people_repo,
+            self.prospect_ec_company_uc,
+            self.consolidate_company_uc,
+            self.generate_account_brief_uc,
+            self.account_scoring_policy,
+        )
+        # --- conversational search over the Ecuador (SuperCías) catalogue ---
+        # Orchestrator–worker: a planner LLM decomposes each message into
+        # 1..3 catalogue tasks, worker threads run them in parallel (the SQL
+        # repo opens a session per call, so concurrent reads are safe), and a
+        # synthesis step writes one grounded answer. An "investigar" task runs
+        # the ficha de venta above in the calling thread (web scraping must
+        # stay single-threaded). Threads persist with an explicit
+        # per-conversation sequence.
+        self.search_orchestrator = SearchOrchestrator(
+            self.llm,
+            self.ec_companies_repo,
+            sales_intel=self.ec_sales_intel_uc,
+            tax_registry=self._build_tax_registry(),
+        )
+        self.conversational_search_uc = ConversationalCompanySearch(
+            self.search_orchestrator, self.search_conversations_repo
+        )
         # --- weekly auto-preparation: briefs + band snapshots + upgrades ---
         self.prepare_accounts_uc = PrepareAccounts(
             self.target_companies_repo,
@@ -556,8 +587,37 @@ class Container:
             self.interest_filters_repo,
         )
         # --- "ya la contacté": takes the account out of the rotation ---
+        # (wired to the activity log so the mark moves the sales stage too)
         self.mark_companies_contacted_uc = MarkCompaniesContacted(
-            self.target_companies_repo
+            self.target_companies_repo, self.sales_activities_repo
+        )
+        # --- commercial process: stages, follow-up, projects ---
+        self.change_sales_stage_uc = ChangeSalesStage(
+            self.target_companies_repo, self.sales_activities_repo
+        )
+        self.sales_activities_uc = SalesActivities(
+            self.target_companies_repo,
+            self.sales_activities_repo,
+            self.sales_tasks_repo,
+            self.sales_projects_repo,
+        )
+        self.sales_tasks_uc = SalesTasks(
+            self.target_companies_repo, self.sales_tasks_repo, self.sales_projects_repo
+        )
+        self.sales_projects_uc = SalesProjects(
+            self.target_companies_repo,
+            self.sales_projects_repo,
+            self.sales_activities_repo,
+            self.sales_tasks_repo,
+        )
+        self.sales_board_uc = SalesBoard(
+            self.target_companies_repo,
+            self.sales_activities_repo,
+            self.sales_tasks_repo,
+            self.sales_projects_repo,
+        )
+        self.interpret_sales_note_uc = InterpretSalesNote(
+            self.target_companies_repo, self.llm, llm_is_simulated=self.llm_is_simulated
         )
 
     # --- adapter builders -------------------------------------------
@@ -645,17 +705,33 @@ class Container:
         return MockEnrichmentProvider()
 
     def _build_prospect_search(self):
+        """Aggregate every AVAILABLE prospect source instead of picking one.
+
+        The old logic returned exactly one provider by priority (Apollo first),
+        so with an Apollo key the web-scraping source never ran and results only
+        ever came from Apollo. Now we build every enabled source and combine
+        them through ``CompositeProspectSearch`` (Apollo first = it wins dedup
+        ties as the richer source; scraping adds companies Apollo missed). With
+        a single source available it behaves exactly as before.
+        """
         s = self.settings
+        providers = []
         if s.apollo_api_key:
-            return ApolloProspectSearch(s.apollo_api_key, s.apollo_base_url)
+            providers.append(ApolloProspectSearch(s.apollo_api_key, s.apollo_base_url))
         if s.prospect_scraping_enabled:
             from .infrastructure.external.web_scraping_search import WebScrapingProspectSearch
 
             # Without this ladder the adapter is DuckDuckGo-only, and DDG
             # answers HTTP 202 (bot challenge) from this network, so every
             # search would come back empty.
-            return WebScrapingProspectSearch(web_intel=self.search_ladder)
-        return DisabledProspectSearch()
+            providers.append(WebScrapingProspectSearch(web_intel=self.search_ladder))
+        if not providers:
+            return DisabledProspectSearch()
+        if len(providers) == 1:
+            return providers[0]
+        from .infrastructure.external.composite_search import CompositeProspectSearch
+
+        return CompositeProspectSearch(providers)
 
     def _build_search_ladder(self):
         """The ONE multi-engine search ladder (DDG -> Startpage -> Mojeek ->
@@ -663,9 +739,10 @@ class Container:
 
         A single instance on purpose: its rate-limit budget is per-IP, so two
         instances would each keep a private cooldown table and re-hammer engines
-        the other already knows are parked. It is NOT thread-safe (`_last_search`
-        and `_cooldowns` have no lock), which is fine only because every caller
-        here uses it synchronously — do not hand it to a thread pool.
+        the other already knows are parked. Safe to share across threads: the
+        scraped ladder (`_last_search`, `_cooldowns`) runs under `_scrape_lock`,
+        so concurrent callers (e.g. the investigation's signals + people pass)
+        queue for the engines instead of bursting them.
 
         Built unconditionally, unlike `web_intel`: resolving a company's domain
         is not deep research, so it must not disappear when COMPANY_RESEARCH_DEEP
@@ -681,7 +758,23 @@ class Container:
             from .infrastructure.external.http_search import SerperSearch
 
             search_api = SerperSearch(s.search_api_key, s.search_api_base_url)
+        elif (s.search_api_provider or "").lower() == "openai" and s.openai_api_key:
+            # No search key of its own: rides the OpenAI key via the hosted
+            # web_search tool. Pricier per query than Serper, but it answers
+            # where every scraped engine challenges us.
+            from .infrastructure.external.openai_search import OpenAIWebSearch
+
+            search_api = OpenAIWebSearch(
+                s.openai_api_key, s.search_api_model or s.llm_model
+            )
         return HttpWebIntel(search_api=search_api)
+
+    def _build_tax_registry(self):
+        from .infrastructure.external.sri_registry import SriRegistry
+
+        # Name -> RUC needs a search API; scraped engines are not reliable
+        # enough to resolve an identity, so without one only RUCs resolve.
+        return SriRegistry(getattr(self.search_ladder, "_search_api", None))
 
     def _build_domain_finder(self):
         from .infrastructure.external.web_scraping_search import WebScrapingProspectSearch
@@ -702,18 +795,37 @@ class Container:
         return scraper
 
     def _build_company_enrichment(self):
+        """Chain every source instead of picking one: Apollo (when keyed) +
+        people named on public web pages + the AI/web firmographic estimate.
+        Before, an Apollo key meant Apollo ONLY — the web channel never ran."""
         s = self.settings
-        if s.apollo_api_key:
-            from .infrastructure.external.apollo_company import ApolloCompanyEnrichment
-
-            return ApolloCompanyEnrichment(s.apollo_api_key, s.apollo_base_url)
+        from .infrastructure.external.composite_company_enrichment import (
+            CompositeCompanyEnrichment,
+        )
         from .infrastructure.external.fallback_company_enrichment import (
             FallbackCompanyEnrichment,
         )
 
+        primary = None
+        if s.apollo_api_key:
+            from .infrastructure.external.apollo_company import ApolloCompanyEnrichment
+
+            primary = ApolloCompanyEnrichment(s.apollo_api_key, s.apollo_base_url)
+        # Reading the company's own "equipo / quiénes somos" pages is not deep
+        # research, so the roster's web channel rides the UNGATED ladder (like
+        # SiteEmailScraper) and keeps working with COMPANY_RESEARCH_DEEP off.
+        people_agent = (
+            PeopleScrapeAgent(self.llm, web_intel=self.search_ladder)
+            if s.prospect_scraping_enabled
+            else None
+        )
         # web_intel is already built for the research agent; reuse it so the
         # AI estimate reads the same site/search evidence.
-        return FallbackCompanyEnrichment(self.llm, self.web_intel)
+        return CompositeCompanyEnrichment(
+            primary=primary,
+            fallback=FallbackCompanyEnrichment(self.llm, self.web_intel),
+            people_agent=people_agent,
+        )
 
     # --- auth seed (idempotent) -------------------------------------
     def seed_admin(self) -> None:

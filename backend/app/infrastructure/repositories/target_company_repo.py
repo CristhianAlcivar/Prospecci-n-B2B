@@ -8,6 +8,8 @@ from ...domain.repositories.target_company_repository import (
     TargetCompanyFilter,
     TargetCompanyRepository,
 )
+from ...domain.clock import utcnow
+from ...domain.services.sales_process import STAGES, derive_stage
 from ..database.models import TargetCompanyModel
 from .mappers import target_company_to_entity, target_company_to_model
 
@@ -113,6 +115,9 @@ class SqlTargetCompanyRepository(TargetCompanyRepository):
                 row.contacted_at = fresh.contacted_at
                 row.contact_channel = fresh.contact_channel
                 row.contact_note = fresh.contact_note
+                row.sales_stage = fresh.sales_stage
+                row.stage_changed_at = fresh.stage_changed_at
+                row.lost_reason = fresh.lost_reason
                 row.updated_at = fresh.updated_at
             s.commit()
         return company
@@ -138,3 +143,42 @@ class SqlTargetCompanyRepository(TargetCompanyRepository):
                 ).all()
             )
         return {"total": total, "by_status": by_status, "by_tech": by_tech}
+
+    def names(self, workspace_id: str, company_ids: list[str]) -> dict[str, str]:
+        ids = list({i for i in company_ids if i})
+        if not ids:
+            return {}
+        with self._sf() as s:
+            rows = s.execute(
+                select(TargetCompanyModel.id, TargetCompanyModel.name).where(
+                    TargetCompanyModel.workspace_id == workspace_id,
+                    TargetCompanyModel.id.in_(ids),
+                )
+            ).all()
+        return {row_id: name for row_id, name in rows}
+
+    def stage_counts(self, workspace_id: str) -> dict[str, int]:
+        # Grouped by the raw inputs of the derivation (a handful of rows),
+        # then derived in Python with the SAME rule as TargetCompany.stage —
+        # the summary never loads every account with its JSON blobs. (A SQL
+        # CASE with bound literals in GROUP BY is rejected by Postgres.)
+        contacted = TargetCompanyModel.contacted_at.is_not(None)
+        with self._sf() as s:
+            rows = s.execute(
+                select(
+                    TargetCompanyModel.sales_stage,
+                    contacted,
+                    TargetCompanyModel.status,
+                    func.count(),
+                )
+                .where(TargetCompanyModel.workspace_id == workspace_id)
+                .group_by(TargetCompanyModel.sales_stage, contacted, TargetCompanyModel.status)
+            ).all()
+        counts = {key: 0 for key in STAGES}
+        for stage, is_contacted, status, n in rows:
+            key = stage or derive_stage(
+                contacted_at=utcnow() if is_contacted else None, status=status
+            )
+            if key in counts:
+                counts[key] += n
+        return counts

@@ -56,7 +56,7 @@ class EcCompanyOut(BaseModel):
     @classmethod
     def from_entity(cls, c: EcCompany) -> "EcCompanyOut":
         fit = score_genesys_fit(
-            activity=c.activity, employees=c.employees, revenue=c.revenue
+            activity=c.activity, employees=c.employees, revenue=c.revenue, ciiu=c.ciiu_code
         )
         # Prefer the score precomputed at ingest time: it backs the DB ORDER BY,
         # so the number on screen must match the ranking the server applied.
@@ -116,6 +116,12 @@ class AppliedFilter(BaseModel):
     back to the user so they see how their question was interpreted."""
 
     q: str | None
+    # Sector search by CIIU code (domain/services/sectors): the catalogue key,
+    # its label for the chip, and — when SuperCías does not register that
+    # sector (banks, cooperatives) — the note the UI must show.
+    sector: str | None = None
+    sector_label: str | None = None
+    coverage_note: str | None = None
     province: str | None
     min_revenue: float | None
     max_revenue: float | None
@@ -154,10 +160,84 @@ class ChatInsight(BaseModel):
     by_activity: list[InsightBucket] = Field(default_factory=list)
 
 
+class SalesFindingOut(BaseModel):
+    topic: str  # plataforma | canales | operacion | decisores | quejas | vacantes | noticias
+    finding: str
+    confidence: str  # alta | media | baja
+    source: str | None = None
+
+
+class SalesSignalOut(BaseModel):
+    category: str
+    description: str
+    strength: str
+    source: str | None = None
+
+
+class SalesContactOut(BaseModel):
+    name: str
+    title: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    linkedin_url: str | None = None
+    source: str | None = None
+
+
+class SalesEvidenceOut(BaseModel):
+    url: str
+    title: str | None = None
+    source: str
+    snippet: str
+
+
+class SalesIntelRequest(BaseModel):
+    # Official website when the automatic resolution could not confirm it.
+    domain: str | None = None
+    # Re-investigate even if a recent ficha is stored.
+    refresh: bool = False
+
+
+class SalesIntelOut(BaseModel):
+    """Ficha de venta of a registry company (mirrors ``SalesIntel.as_dict``).
+
+    ``status="needs_domain"``: the website could not be confirmed, nothing was
+    investigated; ``message`` asks for it and ``suggested_domain`` carries the
+    best hint. ``company_id`` is the TargetCompany (UI route /companies/{id})."""
+
+    status: str  # ok | needs_domain
+    message: str
+    suggested_domain: str | None = None
+    commercial_name: str | None = None
+    ruc: str
+    company_id: str | None = None
+    name: str | None = None
+    domain: str | None = None
+    account_band: str | None = None  # A+ | A | B | C
+    summary: str = ""
+    fit_score: int | None = None
+    fit_reason: str = ""
+    suggested_approach: str = ""
+    pain_hypothesis: str = ""
+    value_hypothesis: str = ""
+    discovery_questions: list[str] = Field(default_factory=list)
+    technologies: list[str] = Field(default_factory=list)
+    tech_verdict: str = ""
+    findings: list[SalesFindingOut] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    web_evidence: bool = False
+    buy_signals: list[SalesSignalOut] = Field(default_factory=list)
+    signals_summary: str = ""
+    contacts: list[SalesContactOut] = Field(default_factory=list)
+    evidence: list[SalesEvidenceOut] = Field(default_factory=list)
+    researched_at: str | None = None  # ISO-8601
+
+
 class ChatTaskResult(BaseModel):
     """One task the search orchestrator planned and a worker executed."""
 
     label: str
+    # sector | empresa | analisis | investigar
+    kind: str = "sector"
     lookup: bool
     error: str | None = None
     applied_filter: AppliedFilter
@@ -165,6 +245,8 @@ class ChatTaskResult(BaseModel):
     results: list[EcCompanyOut]
     # Present only for analysis tasks (a "consultar" turn).
     insight: ChatInsight | None = None
+    # Present only for kind="investigar" once the company was resolved.
+    sales_intel: SalesIntelOut | None = None
 
 
 class ChatResponse(BaseModel):
@@ -193,8 +275,10 @@ class ChatMessageOut(BaseModel):
     role: str  # "user" | "assistant"
     content: str
     created_at: datetime
-    # Assistant turns carry their structured trace: {intent, tasks: [...]},
-    # where each task mirrors ChatTaskResult (results as plain dicts).
+    # Assistant turns carry their structured trace: {intent, mode,
+    # suggestions, tasks: [...]}, where each task mirrors ChatTaskResult
+    # (results as plain dicts; ``kind`` and ``sales_intel`` — the full
+    # SalesIntelOut of an "investigar" task — included).
     payload: dict | None = None
 
 

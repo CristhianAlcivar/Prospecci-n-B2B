@@ -48,7 +48,8 @@ class _FailingLLM(_StubLLM):
 
 
 class _RoutingRepo:
-    """Routes list/count by the filter's q, and records every filter — the
+    """Routes list/count by the filter's q (or its sector key, for sector
+    searches, which filter by CIIU code and carry no q), and records every filter — the
     stand-in for the catalogue the workers hit in parallel."""
 
     def __init__(self, by_q: dict[str | None, list[EcCompany]]) -> None:
@@ -57,10 +58,10 @@ class _RoutingRepo:
 
     def list(self, flt):
         self.filters.append(flt)
-        return list(self._by_q.get(flt.q, []))
+        return list(self._by_q.get(flt.q or flt.sector, []))
 
     def count(self, flt):
-        return len(self._by_q.get(flt.q, []))
+        return len(self._by_q.get(flt.q or flt.sector, []))
 
 
 def _company(name="CONTACT CENTER GUAYAS SA", ruc="0990098765001", **kw) -> EcCompany:
@@ -100,7 +101,7 @@ def test_plan_with_two_tasks_runs_both_workers_and_keeps_order():
     repo = _RoutingRepo(
         {
             "TRANSFERUNION S.A.": [_company(name="TRANSFERUNION S.A.", ruc="0991111111001")],
-            "centros de llamadas": [_company(), _company(name="OTRO BPO SA", ruc="0992222222001")],
+            "call_center": [_company(), _company(name="OTRO BPO SA", ruc="0992222222001")],
         }
     )
     llm = _StubLLM(_TWO_TASK_PLAN, "Respuesta sintetizada con ambos totales.")
@@ -123,7 +124,7 @@ def test_plan_with_two_tasks_runs_both_workers_and_keeps_order():
 
 
 def test_history_reaches_the_planner_prompt():
-    repo = _RoutingRepo({"centros de llamadas": [_company()]})
+    repo = _RoutingRepo({"call_center": [_company()]})
     llm = _StubLLM(
         json.dumps(
             {
@@ -184,7 +185,7 @@ def test_history_reaches_the_planner_prompt():
 def test_first_turn_single_task_keeps_deterministic_answer():
     """No history + one task → the proven deterministic phrasing, and the
     LLM is consulted exactly once (the planner)."""
-    repo = _RoutingRepo({"informática": [_company(name="SOFTWARE ANDINO SA")]})
+    repo = _RoutingRepo({"software": [_company(name="SOFTWARE ANDINO SA")]})
     llm = _StubLLM(
         '{"intent":"software","title":"Software","tasks":[{"kind":"sector","label":"Software","q":"informática"}]}'
     )
@@ -194,14 +195,14 @@ def test_first_turn_single_task_keeps_deterministic_answer():
 
     assert len(llm.prompts) == 1  # planner only, no synthesis call
     assert res.answer.startswith("Encontré 1 compañías en Ecuador")
-    assert "“informática”" in res.answer
+    assert "actividad de Software y tecnología" in res.answer
 
 
 def test_synthesis_failure_falls_back_to_deterministic_summaries():
     repo = _RoutingRepo(
         {
             "TRANSFERUNION S.A.": [_company(name="TRANSFERUNION S.A.")],
-            "centros de llamadas": [_company()],
+            "call_center": [_company()],
         }
     )
     llm = _FailingLLM(_TWO_TASK_PLAN)
@@ -243,7 +244,7 @@ def test_bare_ruc_bypasses_planner_and_synthesis():
 def test_worker_error_is_isolated_per_task():
     class _BoomRepo(_RoutingRepo):
         def list(self, flt):
-            if flt.q == "centros de llamadas":
+            if flt.sector == "call_center":
                 raise RuntimeError("db down")
             return super().list(flt)
 
@@ -279,7 +280,7 @@ def test_legacy_single_object_plan_is_tolerated():
 def test_build_payload_round_trips_through_history_block():
     """What build_payload stores is exactly what history_block reads back —
     the contract that lets a follow-up inherit the previous filters."""
-    repo = _RoutingRepo({"informática": [_company(name="SOFTWARE ANDINO SA", revenue=1_200_000.0)]})
+    repo = _RoutingRepo({"software": [_company(name="SOFTWARE ANDINO SA", revenue=1_200_000.0)]})
     llm = _StubLLM(
         '{"intent":"software","title":"Software","tasks":[{"kind":"sector","label":"Software Quito","q":"informática","city":"Quito"}]}'
     )
@@ -287,7 +288,7 @@ def test_build_payload_round_trips_through_history_block():
     res = orch.run("software en Quito")
 
     payload = build_payload(res)
-    assert payload["tasks"][0]["applied_filter"]["q"] == "informática"
+    assert payload["tasks"][0]["applied_filter"]["sector"] == "software"
     assert payload["tasks"][0]["total"] == 1
     assert payload["tasks"][0]["results"][0]["name"] == "SOFTWARE ANDINO SA"
 
@@ -346,7 +347,7 @@ def _insight(**kw) -> EcCompanyInsight:
 
 
 def test_consult_turn_computes_the_insight_and_feeds_it_to_the_advisor():
-    repo = _InsightRepo({"centros de llamadas": [_company()]}, _insight())
+    repo = _InsightRepo({"call_center": [_company()]}, _insight())
     llm = _StubLLM(
         _CONSULT_PLAN, "El 75% está en Guayas; empieza por las de mayor afinidad."
     )
@@ -370,7 +371,7 @@ def test_search_turn_does_not_pay_for_aggregates():
     """Modo "buscar": ni agregados ni llamada de síntesis — el camino barato
     de siempre."""
     repo = _InsightRepo(
-        {"informática": [_company(name="SOFTWARE ANDINO SA")]}, _insight()
+        {"software": [_company(name="SOFTWARE ANDINO SA")]}, _insight()
     )
     llm = _StubLLM(
         '{"mode":"buscar","intent":"software","title":"Software",'
@@ -466,7 +467,7 @@ def test_insight_failure_degrades_to_a_plain_search():
         def insight(self, flt, *, top: int = 6):
             raise RuntimeError("agregado caído")
 
-    repo = _BoomInsight({"centros de llamadas": [_company()]}, _insight())
+    repo = _BoomInsight({"call_center": [_company()]}, _insight())
     llm = _StubLLM(_CONSULT_PLAN, "Respuesta del asesor.")
     orch = SearchOrchestrator(llm, repo)
 
@@ -478,7 +479,7 @@ def test_insight_failure_degrades_to_a_plain_search():
 
 
 def test_deterministic_answer_reports_the_aggregates_when_the_llm_is_down():
-    repo = _InsightRepo({"centros de llamadas": [_company()]}, _insight())
+    repo = _InsightRepo({"call_center": [_company()]}, _insight())
     llm = _FailingLLM(_CONSULT_PLAN)  # el asesor revienta
     orch = SearchOrchestrator(llm, repo)
 
@@ -492,7 +493,7 @@ def test_deterministic_answer_reports_the_aggregates_when_the_llm_is_down():
 
 # --- sugerencias: qué preguntar después ---------------------------------
 def test_suggestions_are_built_from_the_filter_and_the_insight():
-    repo = _InsightRepo({"centros de llamadas": [_company()]}, _insight())
+    repo = _InsightRepo({"call_center": [_company()]}, _insight())
     llm = _StubLLM(_CONSULT_PLAN, "Respuesta.")
     orch = SearchOrchestrator(llm, repo)
 
@@ -510,7 +511,7 @@ def test_suggestions_are_built_from_the_filter_and_the_insight():
 
 
 def test_suggestions_after_no_results_offer_to_widen_the_search():
-    repo = _RoutingRepo({"centros de llamadas": []})
+    repo = _RoutingRepo({"call_center": []})
     llm = _StubLLM(
         '{"mode":"buscar","intent":"","title":"","tasks":[{"kind":"sector",'
         '"label":"Call centers en Bolívar","q":"centros de llamadas",'
@@ -529,5 +530,416 @@ def test_suggestions_for_one_company_are_about_that_company():
 
     res = orch.run("0990098765001")
 
-    assert "¿Por qué encajaría con un contact center?" in res.suggestions
+    # Sales-judgement chips are worded as investigation commands, so clicking
+    # them really runs the ficha de venta instead of promising it.
+    assert "Investiga a CONTACT CENTER GUAYAS SA para venta" in res.suggestions
     assert "Muéstrame empresas parecidas en GUAYAS" in res.suggestions
+    assert "¿Por qué encajaría con un contact center?" not in res.suggestions
+
+
+# --- investigar: la ficha de venta dentro del chat -----------------------
+import threading  # noqa: E402
+
+from app.application.use_cases.ec_sales_intel import SalesIntel  # noqa: E402
+
+
+class _RucRepo(_RoutingRepo):
+    """Routing repo that also answers exact RUC lookups (get_by_ruc)."""
+
+    def get_by_ruc(self, ruc):
+        for rows in self._by_q.values():
+            for c in rows:
+                if c.ruc == ruc:
+                    return c
+        return None
+
+
+class _FakeSalesIntel:
+    """Records every investigation (and the thread it ran on)."""
+
+    def __init__(self, *, status="ok", boom: Exception | None = None) -> None:
+        self.calls: list[dict] = []
+        self.threads: list[str] = []
+        self._status = status
+        self._boom = boom
+
+    def execute(self, workspace_id, ruc, *, domain=None, refresh=False):
+        self.calls.append(
+            {"workspace_id": workspace_id, "ruc": ruc, "domain": domain, "refresh": refresh}
+        )
+        self.threads.append(threading.current_thread().name)
+        if self._boom is not None:
+            raise self._boom
+        if self._status == "needs_domain" and domain is None:
+            return SalesIntel(
+                status="needs_domain",
+                message="No pude confirmar el sitio web oficial.",
+                ruc=ruc,
+                suggested_domain="acme.com.ec",
+                commercial_name="Acme",
+            )
+        return SalesIntel(
+            status="ok",
+            message="Investigué a ACME.",
+            ruc=ruc,
+            company_id="tc-1",
+            name="Acme",
+            domain=domain or "acme.com.ec",
+            account_band="A",
+            summary="Retail con 40 tiendas y venta en línea.",
+            fit_score=78,
+            fit_reason="Atiende por WhatsApp y teléfono sin plataforma unificada.",
+            pain_hypothesis="Picos de reclamos en temporada sin visibilidad de colas.",
+            discovery_questions=["¿Cómo miden hoy el tiempo de respuesta en WhatsApp?"],
+            findings=[
+                {
+                    "topic": "canales",
+                    "finding": "Publica un WhatsApp de atención y un 1800.",
+                    "confidence": "alta",
+                    "source": "https://acme.com.ec/contacto",
+                }
+            ],
+            web_evidence=True,
+            contacts=[
+                {
+                    "name": "Ana Pérez",
+                    "title": "Gerente de Experiencia del Cliente",
+                    "email": None,
+                    "phone": None,
+                    "linkedin_url": None,
+                    "source": "web",
+                }
+            ],
+            researched_at="2026-11-17T10:00:00+00:00",
+        )
+
+
+_ACME = dict(name="ACME S.A.", ruc="0991234567001", province="GUAYAS")
+
+
+def _investigar_plan(**task) -> str:
+    base = {"kind": "investigar", "label": "Ficha de venta de ACME S.A.", "q": "ACME S.A."}
+    base.update(task)
+    return json.dumps(
+        {"mode": "consultar", "intent": "Ficha de ACME", "title": "Ficha de ACME", "tasks": [base]}
+    )
+
+
+class _DownLLM(_StubLLM):
+    """Every call raises: the fully offline, provider-down case."""
+
+    def complete(self, prompt, *, system=None, temperature=0.3, max_tokens=600):
+        self.prompts.append(prompt)
+        raise RuntimeError("LLM caído")
+
+
+def test_investigar_task_runs_the_sales_intel_and_the_llm_advises_from_the_ficha():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    intel = _FakeSalesIntel()
+    llm = _StubLLM(
+        _investigar_plan(), "Acme vende retail; llama a Ana Pérez y abre con WhatsApp."
+    )
+    orch = SearchOrchestrator(llm, repo, sales_intel=intel)
+
+    res = orch.run("¿qué le propondría a ACME S.A.?", workspace_id="ws1", user_id="u1")
+
+    assert intel.calls == [
+        {"workspace_id": "ws1", "ruc": "0991234567001", "domain": None, "refresh": False}
+    ]
+    # Never in the worker pool: the scraping ladder stays in the caller thread.
+    assert intel.threads == [threading.current_thread().name]
+    assert res.mode == "consultar"
+    o = res.primary
+    assert o.kind == "investigar" and o.sales_intel is not None
+    assert o.results[0].ruc == "0991234567001"
+    assert res.answer.startswith("Acme vende retail")
+    sales_prompt, sales_system = llm.prompts[1], llm.systems[1]
+    assert "Genesys Cloud" in sales_system
+    assert "Publica un WhatsApp de atención" in sales_prompt  # findings
+    assert "Ana Pérez (Gerente de Experiencia del Cliente)" in sales_prompt
+    assert "¿Cómo miden hoy el tiempo de respuesta en WhatsApp?" in sales_prompt
+    # Real next steps, each one an action the chat performs.
+    assert res.suggestions == [
+        "Prepárame la llamada con ACME S.A.",
+        "Muéstrame empresas parecidas en GUAYAS",
+        "Actualiza la investigación de ACME S.A.",
+    ]
+    # The ficha travels in the payload: reopening the thread replays it.
+    task = build_payload(res)["tasks"][0]
+    assert task["kind"] == "investigar"
+    assert task["sales_intel"]["status"] == "ok"
+    assert task["sales_intel"]["company_id"] == "tc-1"
+    assert task["sales_intel"]["findings"][0]["topic"] == "canales"
+
+
+def test_search_tasks_carry_their_kind_in_the_payload():
+    repo = _RoutingRepo(
+        {
+            "TRANSFERUNION S.A.": [_company(name="TRANSFERUNION S.A.", ruc="0991111111001")],
+            "call_center": [_company()],
+        }
+    )
+    orch = SearchOrchestrator(_StubLLM(_TWO_TASK_PLAN, "ok"), repo)
+    res = orch.run("compara TRANSFERUNION S.A. con los call centers de Guayas")
+    kinds = [t["kind"] for t in build_payload(res)["tasks"]]
+    assert kinds == ["empresa", "sector"]
+    assert all(t["sales_intel"] is None for t in build_payload(res)["tasks"])
+
+
+def test_sales_advisor_failure_degrades_to_a_deterministic_ficha():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    orch = SearchOrchestrator(_FailingLLM(_investigar_plan()), repo, sales_intel=_FakeSalesIntel())
+
+    res = orch.run("investiga a ACME S.A.", workspace_id="ws1")
+
+    assert "Acme: Retail con 40 tiendas" in res.answer
+    assert "Encaje con contact center: 78/100" in res.answer
+    assert "A quién llamar: Ana Pérez (Gerente de Experiencia del Cliente)" in res.answer
+    assert "Para abrir: «¿Cómo miden hoy" in res.answer
+
+
+def test_ambiguous_name_returns_candidates_without_investigating():
+    repo = _RucRepo(
+        {
+            "ACME": [
+                _company(name="ACME RETAIL S.A.", ruc="0991234567001"),
+                _company(name="ACME LOGISTICA CIA. LTDA.", ruc="0997654321001"),
+            ]
+        }
+    )
+    intel = _FakeSalesIntel()
+    orch = SearchOrchestrator(
+        _StubLLM(_investigar_plan(q="ACME", label="Ficha de ACME")), repo, sales_intel=intel
+    )
+
+    res = orch.run("investiga a ACME", workspace_id="ws1")
+
+    assert intel.calls == []
+    o = res.primary
+    assert o.kind == "investigar" and o.sales_intel is None
+    assert o.total == 2 and len(o.results) == 2
+    assert "Encontré 2 empresas que coinciden" in res.answer
+    # Each candidate chip carries its RUC → resolves exactly when clicked.
+    assert "Investiga a ACME LOGISTICA CIA. LTDA. (RUC 0997654321001) para venta" in res.suggestions
+
+
+def test_exact_name_wins_over_partial_namesakes():
+    repo = _RucRepo(
+        {
+            "Acme": [
+                _company(name="ACME LOGISTICA CIA. LTDA.", ruc="0997654321001"),
+                _company(name="ACME S.A.", ruc="0991234567001"),
+            ]
+        }
+    )
+    intel = _FakeSalesIntel()
+    orch = SearchOrchestrator(_StubLLM(_investigar_plan(q="Acme"), "ok"), repo, sales_intel=intel)
+
+    orch.run("investiga a Acme", workspace_id="ws1")
+
+    # "Acme" == "ACME S.A." once the legal suffix is ignored.
+    assert [c["ruc"] for c in intel.calls] == ["0991234567001"]
+
+
+def test_needs_domain_asks_for_the_site_and_the_reply_completes_it():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    intel = _FakeSalesIntel(status="needs_domain")
+    llm = _StubLLM(_investigar_plan())
+    orch = SearchOrchestrator(llm, repo, sales_intel=intel)
+
+    first = orch.run("investiga a ACME S.A.", workspace_id="ws1")
+
+    assert first.primary.sales_intel.status == "needs_domain"
+    assert "No pude confirmar el sitio web oficial de ACME S.A." in first.answer
+    assert "¿Es acme.com.ec?" in first.answer
+    assert len(llm.prompts) == 1  # planner only: no advisor without a ficha
+    assert "Es acme.com.ec" in first.suggestions
+
+    history = [
+        _turn(1, "user", "investiga a ACME S.A."),
+        _turn(2, "assistant", first.answer, payload=build_payload(first)),
+    ]
+    llm.prompts.clear()
+    second = orch.run("es acmeretail.com.ec", history, workspace_id="ws1")
+
+    # Deterministic resume: straight to the investigation, no planner call.
+    assert intel.calls[-1] == {
+        "workspace_id": "ws1",
+        "ruc": "0991234567001",
+        "domain": "acmeretail.com.ec",
+        "refresh": False,
+    }
+    assert len(llm.prompts) == 1
+    assert "Prepara al vendedor" in llm.prompts[0]  # the advisor, not the planner
+    assert "investigación pendiente de ACME S.A." in llm.prompts[0]
+    assert second.primary.sales_intel.status == "ok"
+
+
+def test_affirmative_reply_uses_the_suggested_domain():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    intel = _FakeSalesIntel(status="needs_domain")
+    orch = SearchOrchestrator(_DownLLM(), repo, sales_intel=intel)
+    first = orch.run("Investiga a ACME S.A. para venta", workspace_id="ws1")
+    history = [_turn(2, "assistant", first.answer, payload=build_payload(first))]
+
+    orch.run("sí, ese", history, workspace_id="ws1")
+
+    assert intel.calls[-1]["domain"] == "acme.com.ec"
+
+
+def test_chip_commands_investigate_without_any_llm():
+    """The chips the chat offers must work even with the LLM down."""
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    intel = _FakeSalesIntel()
+    orch = SearchOrchestrator(_DownLLM(), repo, sales_intel=intel)
+
+    res = orch.run("Investiga a ACME S.A. para venta", workspace_id="ws1")
+    assert intel.calls[-1]["ruc"] == "0991234567001"
+    assert "A quién llamar: Ana Pérez" in res.answer  # deterministic ficha
+
+    orch.run("Actualiza la investigación de ACME S.A.", workspace_id="ws1")
+    assert intel.calls[-1]["refresh"] is True
+
+    orch.run("Investiga a ACME S.A. (RUC 0991234567001) para venta", workspace_id="ws1")
+    assert intel.calls[-1]["ruc"] == "0991234567001"
+
+
+def test_offline_natural_phrasing_still_investigates_with_the_fake_llm():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    intel = _FakeSalesIntel()
+    orch = SearchOrchestrator(FakeLLM(), repo, sales_intel=intel)
+
+    res = orch.run("¿Qué le propondría a ACME S.A.?", workspace_id="ws1")
+
+    assert [c["ruc"] for c in intel.calls] == ["0991234567001"]
+    assert res.primary.kind == "investigar"
+
+
+def test_reference_to_a_row_of_the_history_resolves_by_ruc():
+    repo = _RucRepo(
+        {
+            "call_center": [
+                _company(name="UNO SA", ruc="0990000000001"),
+                _company(name="DOS SA", ruc="0990000000002"),
+            ]
+        }
+    )
+    intel = _FakeSalesIntel()
+    orch = SearchOrchestrator(
+        _StubLLM(_investigar_plan(q=None, ref=2), "ok"), repo, sales_intel=intel
+    )
+    history = [
+        _turn(1, "user", "call centers"),
+        _turn(
+            2,
+            "assistant",
+            "Encontré 2…",
+            payload={
+                "tasks": [
+                    {
+                        "label": "Call centers",
+                        "applied_filter": {"q": "centros de llamadas"},
+                        "total": 2,
+                        "results": [
+                            {"name": "UNO SA", "ruc": "0990000000001"},
+                            {"name": "DOS SA", "ruc": "0990000000002"},
+                        ],
+                    }
+                ]
+            },
+        ),
+    ]
+
+    orch.run("investiga la segunda", history, workspace_id="ws1")
+
+    assert [c["ruc"] for c in intel.calls] == ["0990000000002"]
+
+
+def test_at_most_one_investigation_per_turn():
+    repo = _RucRepo(
+        {
+            "ACME S.A.": [_company(**_ACME)],
+            "BETA S.A.": [_company(name="BETA S.A.", ruc="0992222222001")],
+        }
+    )
+    intel = _FakeSalesIntel()
+    plan = json.dumps(
+        {
+            "mode": "consultar",
+            "tasks": [
+                {"kind": "investigar", "q": "ACME S.A."},
+                {"kind": "investigar", "q": "BETA S.A."},
+            ],
+        }
+    )
+    orch = SearchOrchestrator(_StubLLM(plan, "ok"), repo, sales_intel=intel)
+
+    res = orch.run("investiga a ACME S.A. y a BETA S.A.", workspace_id="ws1")
+
+    assert len(intel.calls) == 1  # the second one degraded to a lookup
+    assert [t.kind for t in res.tasks] == ["investigar", "empresa"]
+    assert res.tasks[1].results[0].name == "BETA S.A."
+
+
+def test_investigation_without_workspace_or_with_a_failure_never_raises():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    orch = SearchOrchestrator(_DownLLM(), repo, sales_intel=_FakeSalesIntel())
+    res = orch.run("Investiga a ACME S.A. para venta")  # no workspace
+    assert res.primary.resolution == "unavailable"
+    assert "no puedo investigarla desde aquí" in res.answer
+
+    boom = SearchOrchestrator(
+        _DownLLM(), repo, sales_intel=_FakeSalesIntel(boom=RuntimeError("scraper caído"))
+    )
+    res = boom.run("Investiga a ACME S.A. para venta", workspace_id="ws1")
+    assert res.primary.resolution == "failed"
+    assert "la investigación falló" in res.answer
+    assert res.suggestions[0] == "Investiga a ACME S.A. para venta"  # retry chip
+
+
+def test_history_block_carries_the_ficha_for_follow_ups():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    orch = SearchOrchestrator(_DownLLM(), repo, sales_intel=_FakeSalesIntel())
+    res = orch.run("Investiga a ACME S.A. para venta", workspace_id="ws1")
+    history = [_turn(2, "assistant", res.answer, payload=build_payload(res))]
+
+    compact = history_block(history)
+    detailed = history_block(history, rows=5)
+
+    assert "ficha de venta lista de Acme (RUC 0991234567001)" in compact
+    assert "Ana Pérez" not in compact  # the planner stays compact
+    assert "contactos: Ana Pérez (Gerente de Experiencia del Cliente)" in detailed
+    assert "encaje 78/100" in detailed
+
+
+def test_lookup_missing_from_the_catalogue_falls_back_to_the_tax_registry():
+    """A bank is not a SuperCías company: the seller still gets it, and it is
+    saved so the ficha and later searches find it."""
+    bank = EcCompany(ruc="1790010937001", name="BANCO PICHINCHA CA")
+    saved: list[EcCompany] = []
+
+    class _Repo:
+        def list(self, flt):
+            return []
+
+        def count(self, flt):
+            return 0
+
+        def add_many(self, companies):
+            saved.extend(companies)
+            return len(companies)
+
+    class _Tax:
+        def find(self, query):
+            return bank if "pichincha" in query.lower() else None
+
+    plan = json.dumps(
+        {"tasks": [{"kind": "empresa", "label": "Banco Pichincha", "q": "Banco Pichincha"}]}
+    )
+    orch = SearchOrchestrator(_StubLLM(plan), _Repo(), tax_registry=_Tax())
+
+    out = orch.run("Banco Pichincha")
+
+    assert [c.ruc for c in out.primary.results] == ["1790010937001"]
+    assert out.primary.total == 1
+    assert saved == [bank]

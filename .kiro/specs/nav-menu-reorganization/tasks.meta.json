@@ -1,0 +1,63 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Replace the `groups` array in `frontend/src/app/app.ts`": [
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789601351721
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789601364842
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789604629873
+      }
+    ],
+    "2.1 Create the nav test spec and install the property-testing library": [
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789601353678
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789604636192
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789606093682
+      }
+    ],
+    "3. Checkpoint - Verify tests and build": [
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789601356802
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789606107988
+      },
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789606249447
+      }
+    ],
+    "2. Add navigation correctness tests": [
+      {
+        "executionId": "008a483b-9719-458f-b2c6-6c8247cd5753",
+        "chatSessionId": "sess_531b4ba6-da6e-4fa1-a8aa-76a084339a25",
+        "timestamp": 1789606093885
+      }
+    ]
+  }
+}

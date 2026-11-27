@@ -4,116 +4,264 @@ import { Router } from '@angular/router';
 
 import { AuthService } from '../core/auth.service';
 import { apiError } from '../core/util';
+import { Icon } from '../shared/icon';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon],
   template: `
     <div class="login-wrap">
-      <form class="card login-card" (ngSubmit)="submit()">
-        <div class="login-brand">
-          <div class="logo">T</div>
-          <div>
-            <b>TIDSEC</b>
-            <small>Inicia sesión en tu cuenta</small>
+      <aside class="login-aside" aria-hidden="true">
+        <div class="aside-brand">
+          <div class="logo-mark">S</div>
+          <b>SETEINFO</b>
+        </div>
+        <div class="aside-copy">
+          <span class="eyebrow">Prospección B2B · Inteligencia comercial</span>
+          <h2>Encuentra la cuenta correcta antes que nadie.</h2>
+          <p>Empresas calificadas, señales de compra y mensajes listos para tu pipeline.</p>
+        </div>
+        <!-- vista previa de una cuenta: enseña el sistema de color (banda A+ en lima, etapa, encaje) -->
+        <div class="preview" role="presentation">
+          <div class="pv-head">
+            <span class="avatar round av-calificacion">B</span>
+            <div class="min-0">
+              <div class="pv-name">Banco Ejemplo S.A.</div>
+              <div class="pv-sub">Banca · 1.300 empleados</div>
+            </div>
+            <span class="badge band-aplus">A+</span>
           </div>
+          <div class="pv-row">
+            <span class="badge stage-reunion"><span class="dot"></span>Reunión</span>
+            <span class="badge tone-pos"><app-icon name="zap" [size]="12" />2 señales de compra</span>
+          </div>
+          <div class="pv-fit"><span>Encaje</span><span class="meter tone-pos"><i style="width: 86%"></i></span><b>86</b></div>
         </div>
+        <ul class="signals">
+          <li><app-icon name="check" [size]="14" />Búsqueda conversacional de empresas</li>
+          <li><app-icon name="check" [size]="14" />Señales de compra y prioridades semanales</li>
+          <li><app-icon name="check" [size]="14" />Agentes de investigación por cuenta</li>
+        </ul>
+      </aside>
 
-        @if (error()) {
-          <div class="login-error">{{ error() }}</div>
-        }
+      <main class="login-main">
+        <form class="login-card" (ngSubmit)="submit()">
+          <div class="login-brand">
+            <div class="logo-mark">S</div>
+            <b>SETEINFO</b>
+          </div>
+          <div>
+            <h1>Inicia sesión</h1>
+            <p class="muted">Accede a tu espacio de prospección.</p>
+          </div>
+          <span class="accent-bar" aria-hidden="true"></span>
 
-        <div class="field">
-          <label for="email">Email</label>
-          <input
-            id="email"
-            class="input"
-            type="email"
-            name="email"
-            [(ngModel)]="email"
-            autocomplete="username"
-            placeholder="tucorreo@empresa.com"
-            required
-          />
-        </div>
+          @if (error()) {
+            <div class="alert error" role="alert">{{ error() }}</div>
+          }
 
-        <div class="field">
-          <label for="password">Contraseña</label>
-          <input
-            id="password"
-            class="input"
-            type="password"
-            name="password"
-            [(ngModel)]="password"
-            autocomplete="current-password"
-            placeholder="••••••••"
-            required
-          />
-        </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input
+              id="email"
+              class="input"
+              type="email"
+              name="email"
+              [(ngModel)]="email"
+              autocomplete="username"
+              placeholder="tucorreo@empresa.com"
+              required
+            />
+          </div>
 
-        <button class="btn primary login-submit" type="submit" [disabled]="loading()">
-          {{ loading() ? 'Entrando…' : 'Entrar' }}
-        </button>
-      </form>
+          <div class="field">
+            <label for="password">Contraseña</label>
+            <input
+              id="password"
+              class="input"
+              type="password"
+              name="password"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+          </div>
+
+          <button class="btn primary lg block login-submit" type="submit" [disabled]="loading()">
+            @if (loading()) {
+              <span class="spinner"></span> Entrando…
+            } @else {
+              Entrar <app-icon name="arrow-right" [size]="16" />
+            }
+          </button>
+        </form>
+      </main>
     </div>
   `,
   styles: [
     `
       .login-wrap {
         min-height: 100vh;
+        min-height: 100dvh;
         display: grid;
-        place-items: center;
-        padding: 24px;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
         background: var(--bg);
       }
-      .login-card {
-        width: 100%;
-        max-width: 360px;
-        padding: 24px;
+      .login-aside {
+        position: relative;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        justify-content: space-between;
+        gap: var(--sp-6);
+        padding: 40px 48px;
+        color: var(--sidebar-text);
+        background:
+          radial-gradient(70% 55% at 85% 10%, color-mix(in srgb, var(--primary) 45%, transparent), transparent 70%),
+          radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, var(--signal) 14%, transparent), transparent 70%),
+          linear-gradient(color-mix(in srgb, #fff 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
+          linear-gradient(90deg, color-mix(in srgb, #fff 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
+          var(--sidebar);
       }
+      .aside-brand,
       .login-brand {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-bottom: 6px;
+        gap: var(--sp-3);
       }
-      .login-brand .logo {
-        width: 38px;
-        height: 38px;
-        border-radius: 9px;
-        flex-shrink: 0;
-        background: linear-gradient(135deg, #6366f1, #22d3ee);
+      .aside-brand b {
+        font: 700 16px/1 var(--font-display);
+        letter-spacing: 0.04em;
+        color: #fff;
+      }
+      .aside-copy {
+        max-width: 30rem;
+        animation: rise 0.6s var(--ease) both;
+      }
+      .eyebrow {
+        display: inline-block;
+        font: 600 10.5px/1.4 var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--signal);
+        margin-bottom: var(--sp-4);
+      }
+      .aside-copy h2 {
+        font-size: clamp(30px, 3.6vw, 46px);
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        color: #fff;
+        font-weight: 700;
+      }
+      .aside-copy p {
+        margin-top: var(--sp-4);
+        font-size: var(--fs-md);
+        color: var(--sidebar-muted);
+        max-width: 26rem;
+      }
+      .signals {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .signals li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        animation: rise 0.5s var(--ease) both;
+      }
+      .signals li:nth-child(2) { animation-delay: 0.08s; }
+      .signals li:nth-child(3) { animation-delay: 0.16s; }
+      .signals .app-icon {
+        width: 22px;
+        height: 22px;
+        justify-content: center;
+        align-items: center;
+        border-radius: 50%;
+        color: var(--signal-ink);
+        background: var(--signal);
+      }
+      .preview {
+        max-width: 25rem;
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-3);
+        padding: var(--sp-4);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-lg);
+        transform: rotate(-1.5deg);
+        animation: rise 0.7s var(--ease) both;
+      }
+      .pv-head { display: flex; align-items: center; gap: var(--sp-3); }
+      .pv-head .badge { margin-left: auto; font-size: 13px; padding: 3px 11px; }
+      .pv-name { font-weight: 650; font-size: 14px; }
+      .pv-sub { color: var(--muted); font-size: 12px; }
+      .pv-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+      .pv-fit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3); font-size: 12px; color: var(--muted); }
+      .pv-fit b { color: var(--pos); font-variant-numeric: tabular-nums; }
+      .accent-bar {
+        width: 44px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--signal);
+        box-shadow: 0 0 0 1px var(--signal-line);
+      }
+      .login-main {
         display: grid;
         place-items: center;
-        font-weight: 800;
-        color: #fff;
-        font-size: 18px;
+        padding: var(--sp-6) var(--sp-5);
+      }
+      .login-card {
+        width: 100%;
+        max-width: 380px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-4);
+        animation: rise 0.5s var(--ease) both;
+      }
+      .login-card h1 {
+        font-size: 30px;
+        letter-spacing: -0.03em;
+      }
+      .login-card h1 + p {
+        margin-top: 6px;
+      }
+      .login-brand {
+        display: none;
       }
       .login-brand b {
-        font-size: 16px;
-      }
-      .login-brand small {
-        display: block;
-        color: var(--muted);
-        font-size: 12px;
+        font: 700 15px/1 var(--font-display);
+        letter-spacing: 0.04em;
       }
       .login-card .field {
         margin-bottom: 0;
       }
-      .login-error {
-        background: var(--neg-bg);
-        color: var(--neg);
-        border: 1px solid #fecaca;
-        border-radius: 8px;
-        padding: 9px 11px;
-        font-size: 13px;
+      .login-card .input {
+        min-height: 42px;
+        background: var(--surface);
       }
       .login-submit {
-        justify-content: center;
-        margin-top: 4px;
+        margin-top: var(--sp-1);
+        min-height: 44px;
+      }
+      .login-card .logo-mark { color: var(--sidebar); }
+      @media (max-width: 900px) {
+        .login-wrap {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .login-aside {
+          display: none;
+        }
+        .login-brand {
+          display: flex;
+        }
       }
     `,
   ],
@@ -136,9 +284,9 @@ export class LoginPage {
         this.loading.set(false);
         // Offer to save the password before leaving the form behind. Not
         // awaited: the router navigation is same-document, so the browser's
-        // save prompt stays up while the dashboard renders.
+        // save prompt stays up while the agent renders.
         void this.auth.rememberCredential(this.email.trim(), this.password, res.user.full_name);
-        void this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl('/buscar');
       },
       error: (e) => {
         this.loading.set(false);

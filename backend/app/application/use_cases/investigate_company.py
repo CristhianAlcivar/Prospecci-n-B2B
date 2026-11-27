@@ -4,12 +4,20 @@ existing company and persists everything they found, including the *evidence*
 insight came from.
 
 Runs two passes, both best-effort (offline-safe with the FakeLLM / no web):
-  1. deep research over the company's own site + web mentions (CompanyResearchAgent)
-  2. buy-signal detection from hiring/expansion/transformation web searches
+  1. deep research over the company's own site + one web search per
+     contact-center sales topic (CompanyResearchAgent), whose ``sales_intel``
+     lands in ``firmographics["sales_intel"]`` (a JSON column that already
+     exists, so no migration)
+  2. buy-signal detection; it reuses the research dossier when that already
+     holds web evidence (the topic searches cover hiring, complaints and
+     expansion), instead of spending the engines' rate limit twice
 
 All writes happen in a single repository update.
 """
 from __future__ import annotations
+
+import logging
+from concurrent.futures import ThreadPoolExecutor
 
 from ...domain.clock import utcnow
 from ...domain.entities.company_person import CompanyPerson
@@ -17,11 +25,15 @@ from ...domain.entities.target_company import TargetCompany
 from ...domain.repositories.company_person_repository import CompanyPersonRepository
 from ...domain.repositories.interest_filter_repository import InterestFilterRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
+from ...domain.services.person_name_completion import match_person
+from .. import progress
 from ..agents.buy_signal_agent import BuySignalAgent
 from ..agents.company_research_agent import CompanyResearchAgent
 from ..agents.people_scrape_agent import PeopleScrapeAgent
 from ..errors import NotFoundError
 from ..evidence import merge_evidence
+
+logger = logging.getLogger("prospeccion.investigate")
 
 
 class InvestigateCompany:
@@ -47,6 +59,7 @@ class InvestigateCompany:
             raise NotFoundError(f"Company {company_id} not found")
 
         research_evidence: list[dict] = []
+        dossier = None
         # 1) Deep research over the company's own site + web mentions.
         research = self._research.research_company(
             company, filter_summary=self._filter_summary(workspace_id)
@@ -60,9 +73,44 @@ class InvestigateCompany:
                 company.industry = research.industry
             company.researched_at = utcnow()
             research_evidence = research.evidence
+            dossier = research.dossier
+            if research.sales_intel:
+                # Merge, never replace: firmographics also holds the registry
+                # data (supercias), site e-mails and the provider profile.
+                company.firmographics = {
+                    **(company.firmographics or {}),
+                    "sales_intel": research.sales_intel,
+                }
 
-        # 2) Buy signals (hiring / expansion / transformation / problems).
-        signals = self._signals.detect(company)
+        # 2) Two specialists read the same dossier side by side: buy signals
+        #    (hiring / expansion / transformation / problems) and the people
+        #    named on public pages and profiles. Neither needs the other, and
+        #    each is mostly waiting on a model or a search — so they wait
+        #    together. Only this thread touches the database.
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="investigate") as pool:
+            people_job = pool.submit(
+                progress.bound(self._find_people), company, dossier
+            )
+            progress.step(
+                "Busca señales de compra en la evidencia reunida",
+                agent="senales",
+                detail=[
+                    "Contrataciones de atención al cliente o contact center",
+                    "Expansión, nuevas sedes o productos",
+                    "Transformación digital y quejas de clientes",
+                ],
+            )
+            signals = (
+                self._signals.detect(company, dossier=dossier)
+                if dossier is not None
+                else self._signals.detect(company)
+            )
+            found_people = people_job.result()
+        progress.done(
+            "senales",
+            f"{len(signals.signals)} señal(es) de compra",
+            detail=[f"{s.category} ({s.strength}): {s.description}" for s in signals.signals],
+        )
         company.buy_signals = [s.as_dict() for s in signals.signals]
         company.signal_score = signals.score
         company.signals_summary = signals.summary
@@ -78,32 +126,73 @@ class InvestigateCompany:
         self._companies.update(company)
 
         # 4) Pull officials/team mentioned on public pages into the roster.
-        self._scrape_people(company)
+        self._save_people(company, found_people)
         return company
 
-    def _scrape_people(self, company: TargetCompany) -> None:
+    def _find_people(self, company: TargetCompany, dossier=None) -> list:
         if self._people_agent is None or self._people is None:
+            return []
+        progress.step(
+            "Busca directivos y empleados con nombre y cargo",
+            agent="contactos",
+            detail=[
+                f"Páginas de {company.domain} (equipo, alta dirección)",
+                f'Búsqueda web: site:linkedin.com/in "{company.name}"',
+                "Solo acepta nombres que aparecen en la evidencia leída",
+            ],
+        )
+        try:
+            found = (
+                self._people_agent.extract(company, dossier=dossier)
+                if dossier is not None
+                else self._people_agent.extract(company)
+            )
+        except Exception as exc:  # the roster is a bonus, never the investigation
+            logger.warning("people scrape failed for %s: %s", company.domain, exc)
+            found = []
+        progress.done(
+            "contactos",
+            f"{len(found)} persona(s) con nombre",
+            detail=[f"{p.name} — {p.title}" if p.title else p.name for p in found[:12]],
+        )
+        return found
+
+    def _save_people(self, company: TargetCompany, found: list) -> None:
+        """Add the people found to the roster — one row per human. A name the
+        roster already holds under another spelling (registry "Apellidos
+        Nombres", an abbreviated surname) is that same person: the row on file
+        takes what this pass learned instead of gaining a twin."""
+        if not found or self._people is None:
             return
-        found = self._people_agent.extract(company)
-        if not found:
-            return
-        existing = {
-            p.name.strip().lower() for p in self._people.list_by_company(company.id)
-        }
-        new_people = [
-            CompanyPerson(
+        roster = self._people.list_by_company(company.id)
+        on_file = len(roster)
+        changed: dict[str, CompanyPerson] = {}
+        for sp in found:
+            person = CompanyPerson(
                 workspace_id=company.workspace_id,
                 company_id=company.id,
                 name=sp.name,
                 title=sp.title,
+                department=sp.department,
+                location=sp.location,
+                linkedin_url=sp.linkedin_url,
                 source="web",
                 details={"source_url": sp.source_url} if sp.source_url else {},
             )
-            for sp in found
-            if sp.name.strip().lower() not in existing
-        ]
-        if new_people:
-            self._people.add_people(company.id, new_people)
+            idx = match_person(person.name, [p.name for p in roster])
+            if idx is None:
+                roster.append(person)
+                continue
+            twin = roster[idx]
+            before = (twin.name, twin.title, twin.department, twin.location, twin.linkedin_url)
+            twin.merge_duplicate(person)
+            after = (twin.name, twin.title, twin.department, twin.location, twin.linkedin_url)
+            if idx < on_file and after != before:
+                changed[twin.id] = twin
+        for twin in changed.values():
+            self._people.update(twin)
+        if len(roster) > on_file:
+            self._people.add_people(company.id, roster[on_file:])
 
     def _filter_summary(self, workspace_id: str) -> str:
         if self._filters is None:

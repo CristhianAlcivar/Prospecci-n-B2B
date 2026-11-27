@@ -153,3 +153,19 @@ def test_history_is_capped_to_the_last_n_messages():
     last_history = orch.calls[-1][1]
     assert len(last_history) == 8
     assert last_history[0].seq == 3  # 12 stored at call time → 10 before turn 6… seq 3..10
+
+
+def test_workspace_and_user_reach_an_orchestrator_that_accepts_them():
+    """The investigation needs the workspace; legacy run(message, history)
+    stand-ins (the stub above) keep working because the keywords are only
+    passed when the orchestrator declares them."""
+
+    class _CtxOrchestrator(_StubOrchestrator):
+        def run(self, message, history=(), *, workspace_id=None, user_id=None):
+            self.ctx = (workspace_id, user_id)
+            return super().run(message, history)
+
+    orch = _CtxOrchestrator()
+    uc, _, _ = _uc(orch=orch)
+    uc.execute(workspace_id="ws1", message="investiga a ACME", user_id="u1")
+    assert orch.ctx == ("ws1", "u1")

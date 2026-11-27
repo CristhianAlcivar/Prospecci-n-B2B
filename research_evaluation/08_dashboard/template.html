@@ -1,0 +1,581 @@
+<meta charset="utf-8">
+<title>Visor de ejecuciones RAG-CAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: bitácora de laboratorio — cabecera con parámetros fijos, flujo, línea de tiempo de la corrida, inspector de una ejecución con las 3 configuraciones lado a lado, y tabla completa. */
+:root{
+  --bg:#f5f7f9; --panel:#ffffff; --ink:#111a24; --ink-2:#4a5664; --ink-3:#7a8694; --line:#dde3ea; --line-2:#eef1f5;
+  --accent:#2a78d6; --accent-soft:#e6f0fb;
+  --s-llm:#1baf7a; --s-rag:#eb6834; --s-hyb:#2a78d6;
+  --good:#1f8a4c; --good-bg:#e5f4ea; --warn:#a86a00; --warn-bg:#fbf1dc; --bad:#c23b3a; --bad-bg:#fbe7e6;
+  --stable:#6a5acd; --stable-bg:#eeebfb; --dyn:#0e7c86; --dyn-bg:#e2f3f4;
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Source Sans 3",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141a; --panel:#161d25; --ink:#eef2f6; --ink-2:#b3bdc8; --ink-3:#86919d; --line:#2a3440; --line-2:#1d252f;
+  --accent:#3987e5; --accent-soft:#1a2a3d;
+  --s-llm:#199e70; --s-rag:#d95926; --s-hyb:#3987e5;
+  --good:#5cc98a; --good-bg:#16301f; --warn:#e0a94a; --warn-bg:#33280f; --bad:#ef7b7a; --bad-bg:#3a1a1a;
+  --stable:#a79cf0; --stable-bg:#241f3f; --dyn:#56c2cb; --dyn-bg:#10302f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141a; --panel:#161d25; --ink:#eef2f6; --ink-2:#b3bdc8; --ink-3:#86919d; --line:#2a3440; --line-2:#1d252f;
+  --accent:#3987e5; --accent-soft:#1a2a3d;
+  --s-llm:#199e70; --s-rag:#d95926; --s-hyb:#3987e5;
+  --good:#5cc98a; --good-bg:#16301f; --warn:#e0a94a; --warn-bg:#33280f; --bad:#ef7b7a; --bad-bg:#3a1a1a;
+  --stable:#a79cf0; --stable-bg:#241f3f; --dyn:#56c2cb; --dyn-bg:#10302f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:20px;padding-block:28px 60px;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(28px,4vw,40px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:700}
+h3{font-size:16px;font-weight:700}
+p{margin:0}
+.muted{color:var(--ink-2)} .faint{color:var(--ink-3)}
+.mono{font-family:var(--f-mono);font-size:.86em}
+.eyebrow{font:600 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.num{font-variant-numeric:tabular-nums}
+header{display:grid;gap:12px}
+header .lede{max-width:68ch;color:var(--ink-2)}
+.params{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.param{font:12px/1 var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink-2)}
+.param b{color:var(--ink);font-weight:600}
+section{display:grid;gap:14px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+.sec-head p{max-width:70ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.c-LLM{--c:var(--s-llm)} .c-RAG{--c:var(--s-rag)} .c-RAG-CAG{--c:var(--s-hyb)}
+.dot{background:var(--c)}
+
+/* flujo */
+.lanes{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center}
+.lane-name{font:600 14px var(--f-mono);display:flex;align-items:center;gap:8px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.step{font-size:13.5px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);white-space:nowrap}
+.step.st{border-color:transparent;background:var(--stable-bg);color:var(--stable)}
+.step.dy{border-color:transparent;background:var(--dyn-bg);color:var(--dyn)}
+.step.rt{border-style:dashed;border-color:var(--s-hyb);color:var(--ink)}
+.step.ev{background:var(--accent-soft);border-color:transparent}
+.arrow{color:var(--ink-3);font-size:13px}
+.flow-note{font-size:14px;color:var(--ink-2);border-top:1px solid var(--line-2);padding-top:10px;margin-top:4px}
+
+/* kpis */
+.sumtable{width:100%;border-collapse:collapse;font-size:14.5px}
+.sumtable th,.sumtable td{padding:9px 10px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap}
+.sumtable th:first-child,.sumtable td:first-child{text-align:left}
+.sumtable thead th{font:600 12px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line)}
+.sumtable td.best{font-weight:600}
+.scroll{overflow-x:auto}
+
+/* timeline */
+#tl{width:100%;height:auto;display:block}
+#tl text{fill:var(--ink-3);font:11px var(--f-mono)}
+#tl .grid{stroke:var(--line-2)}
+#tl .axis{stroke:var(--line)}
+#tl circle{cursor:pointer;stroke:var(--panel);stroke-width:1.5}
+#tl circle.sel{stroke:var(--ink);stroke-width:2.5}
+#tl .band{fill:var(--line-2)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:6px;max-width:300px;z-index:10;line-height:1.4}
+.tip .mono{opacity:.8}
+
+/* inspector */
+.picker{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.field{display:grid;gap:4px}
+.field label{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+select,button{font:inherit;font-size:14.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+select{max-width:100%}
+#qsel{width:min(520px,100%)}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.quick span{font-size:13px;color:var(--ink-3);margin-right:2px}
+.quick button{font-size:13px;padding:5px 9px}
+.qcard{display:grid;gap:10px;border-left:3px solid var(--accent);padding:4px 0 4px 14px}
+.qtext{font-size:18px;font-weight:600;max-width:80ch}
+.qmeta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--ink-2)}
+details summary{cursor:pointer;color:var(--accent);font-size:14px}
+details[open] summary{margin-bottom:6px}
+.gold-ans{font-size:14.5px;color:var(--ink-2);max-width:90ch}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:980px){.cols{grid-template-columns:1fr}}
+.col{display:grid;gap:14px;align-content:start;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:16px;min-width:0}
+.col-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.col-head h3{font-family:var(--f-mono);font-size:16px}
+.chip{display:inline-flex;align-items:center;gap:5px;font:600 12px/1 var(--f-mono);padding:5px 7px;border-radius:5px;background:var(--line-2);color:var(--ink-2);white-space:nowrap}
+.chip.good{background:var(--good-bg);color:var(--good)} .chip.bad{background:var(--bad-bg);color:var(--bad)} .chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.st{background:var(--stable-bg);color:var(--stable)} .chip.dy{background:var(--dyn-bg);color:var(--dyn)}
+.blk{display:grid;gap:6px}
+.blk-t{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.lat{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--line-2);gap:2px}
+.lat i{display:block;height:100%}
+.lat .r{background:var(--s-hyb);opacity:.55} .lat .v{background:var(--dyn)} .lat .g{background:var(--ink-3)}
+.latleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--ink-2)}
+.latleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv div{display:grid;gap:1px}
+.kv .k{font-size:12px;color:var(--ink-3)}
+.kv .v{font:600 15px var(--f-mono);font-variant-numeric:tabular-nums}
+.docs{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.docs li{display:grid;grid-template-columns:22px minmax(0,1fr) 46px;gap:8px;align-items:center;font-size:13.5px}
+.docs .n{font:600 12px var(--f-mono);color:var(--ink-3)}
+.docs .ti{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.docs .sc{font:12px var(--f-mono);text-align:right;color:var(--ink-2)}
+.docs .bar{grid-column:2/4;height:3px;background:var(--line-2);border-radius:2px;margin-top:-2px}
+.docs .bar i{display:block;height:100%;background:var(--dyn);border-radius:2px}
+.docs .gold .ti::before{content:"★ ";color:var(--warn)}
+.cagbox{font-size:13.5px;background:var(--stable-bg);color:var(--stable);padding:8px 10px;border-radius:6px}
+.empty{font-size:13.5px;color:var(--ink-3);font-style:italic}
+.answer{font-size:14.5px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line-2);border-radius:6px;padding:10px 12px;max-height:300px;overflow:auto;overflow-wrap:anywhere}
+.answer .abst{color:var(--bad);font-weight:600}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.m{display:grid;gap:3px;text-align:center}
+.m .k{font-size:11px;color:var(--ink-3);line-height:1.2}
+.m .v{font:600 14px var(--f-mono);font-variant-numeric:tabular-nums}
+.m .meter{height:4px;background:var(--line-2);border-radius:2px;overflow:hidden}
+.m .meter i{display:block;height:100%;background:var(--c)}
+.judge{font-size:13.5px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+pre.ctx{font:12px/1.5 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line-2);border-radius:6px;padding:10px;max-height:340px;overflow:auto;margin:0;color:var(--ink-2)}
+
+/* tabla de corridas */
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filters .sep{width:1px;height:22px;background:var(--line);margin:0 6px}
+.runs-box{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.runs{width:100%;border-collapse:collapse;font-size:13.5px}
+.runs th{position:sticky;top:0;background:var(--panel);font:600 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.runs td{padding:6px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.runs td.r,.runs th.r{text-align:right}
+.runs tbody tr{cursor:pointer}
+.runs tbody tr:hover{background:var(--accent-soft)}
+.runs tr.sel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.perf-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px;align-items:start}
+.perf-grid.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:980px){.perf-grid,.perf-grid.two{grid-template-columns:1fr}}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.charts{grid-template-columns:1fr}}
+.ptitle{font-size:15px;margin-bottom:10px}
+.note{font-size:13px;color:var(--ink-3);margin-top:10px}
+.sumtable tr.grp td{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding-top:14px;border-bottom:1px solid var(--line)}
+.sumtable td.n{color:var(--ink-3);font-size:12.5px}
+svg.ch{width:100%;height:auto;display:block;overflow:visible}
+svg.ch text{fill:var(--ink-2);font:11px var(--f-mono)}
+svg.ch text.v{fill:var(--ink);font-weight:600}
+svg.ch .grid{stroke:var(--line-2)}
+.chleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--ink-2);margin-top:8px}
+.chleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.info{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;margin-left:8px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--accent);font:700 12px/1 var(--f-mono);vertical-align:3px;cursor:help;text-transform:none;letter-spacing:0}
+.info:hover,.info:focus-visible,.info[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.blk-t .info{width:17px;height:17px;font-size:10.5px;margin-left:6px;vertical-align:1px}
+.pop{position:fixed;z-index:20;max-width:min(360px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:14px/1.5 var(--f-body);box-shadow:0 8px 28px rgba(10,20,30,.18)}
+.pop b{display:block;font-family:var(--f-display);font-size:15px;margin-bottom:4px}
+.pop p+p{margin-top:6px}
+.pop .how{color:var(--ink-2)}
+footer{font-size:13.5px;color:var(--ink-3);max-width:90ch;display:grid;gap:6px}
+@media (max-width:640px){.lane{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:no-preference){.col{transition:border-color .2s}}
+</style>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">Experimento controlado · 11 de agosto de 2026</span>
+  <h1>Visor de ejecuciones RAG-CAG</h1>
+  <p class="lede" id="lede"></p>
+  <div class="params" id="params"></div>
+</header>
+
+<section aria-labelledby="h-flow">
+  <div class="sec-head"><h2 id="h-flow" data-info="flow">Cómo corre una ejecución</h2>
+    <p class="muted">Las tres configuraciones reciben la misma pregunta, el mismo prompt de sistema y los mismos parámetros. Solo cambia el acceso al conocimiento.</p></div>
+  <div class="panel lanes">
+    <div class="lane c-LLM"><div class="lane-name"><span class="dot"></span>A · LLM</div>
+      <div class="steps"><span class="step">Pregunta</span><span class="arrow">→</span><span class="step">gpt-4o-mini</span><span class="arrow">→</span><span class="step ev">RAGAS + juez de errores</span></div></div>
+    <div class="lane c-RAG"><div class="lane-name"><span class="dot"></span>B · RAG</div>
+      <div class="steps"><span class="step">Pregunta</span><span class="arrow">→</span><span class="step dy">pgvector · corpus completo (59 docs)</span><span class="arrow">→</span><span class="step">top-4 fragmentos</span><span class="arrow">→</span><span class="step">gpt-4o-mini</span><span class="arrow">→</span><span class="step ev">RAGAS + juez de errores</span></div></div>
+    <div class="lane c-RAG-CAG"><div class="lane-name"><span class="dot"></span>C · RAG-CAG</div>
+      <div class="steps"><span class="step">Pregunta</span><span class="arrow">→</span><span class="step st">CAG precargado · 12 docs estables</span><span class="arrow">→</span><span class="step rt">Enrutador: ¿datos dinámicos? SÍ / NO</span><span class="arrow">→</span><span class="step dy">si SÍ: pgvector · solo corpus dinámico (47 docs)</span><span class="arrow">→</span><span class="step">gpt-4o-mini</span><span class="arrow">→</span><span class="step ev">RAGAS + juez de errores</span></div></div>
+    <p class="flow-note">Cada ejecución guarda 28 campos: decisión del enrutador, documentos recuperados con su similitud, contexto íntegro enviado, respuesta, citas, latencia por etapa, tokens (incluidos los servidos desde caché), costo y errores. Luego RAGAS 0.4.3 calcula Faithfulness, Answer Relevancy, Context Precision y Context Recall, y un juez automático clasifica 12 tipos de error.</p>
+  </div>
+</section>
+
+<section aria-labelledby="h-perf">
+  <div class="sec-head"><h2 id="h-perf" data-info="perfsec">Tiempos, tokens y costo</h2>
+    <p class="muted">Equivale a la Tabla V y a las Figuras 4 a 7 del artículo, recalculadas aquí desde las 135 ejecuciones de cada configuración.</p></div>
+  <div class="perf-grid">
+    <div class="panel scroll"><h3 class="ptitle" data-info="perf">Rendimiento operativo por configuración</h3><table class="sumtable" id="perf"></table>
+      <p class="note">Las latencias por etapa promedian las 135 ejecuciones, contando 0 ms cuando la etapa no ocurre (como en el artículo). El enrutador de RAG-CAG es una llamada extra al modelo y no aparece en la Tabla V.</p></div>
+    <div class="charts">
+      <div class="panel"><h3 class="ptitle" data-info="stage">Latencia media por etapa</h3><div id="ch-stage"></div></div>
+      <div class="panel"><h3 class="ptitle" data-info="dist">Distribución de la latencia total</h3><div id="ch-dist"></div><p class="note">Cada punto es una ejecución. La barra marca la mediana y el rombo el P95.</p></div>
+      <div class="panel"><h3 class="ptitle" data-info="tok">Tokens promedio por consulta</h3><div id="ch-tok"></div></div>
+      <div class="panel"><h3 class="ptitle" data-info="cost">Costo promedio por consulta (USD)</h3><div id="ch-cost"></div></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-rt">
+  <div class="sec-head"><h2 id="h-rt" data-info="rtsec">Recuperaciones y enrutador</h2>
+    <p class="muted">Equivale a la Figura 7 y a la Tabla VI. RAG busca siempre; RAG-CAG busca solo cuando el enrutador responde SÍ.</p></div>
+  <div class="perf-grid two">
+    <div class="panel"><h3 class="ptitle" data-info="ret">Ejecuciones con recuperación por tipo de consulta</h3><div id="ch-ret"></div></div>
+    <div class="panel scroll"><h3 class="ptitle" data-info="router">Comportamiento del enrutador RAG-CAG</h3><table class="sumtable" id="router"></table>
+      <p class="note" id="router-note"></p></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-sum">
+  <div class="sec-head"><h2 id="h-sum" data-info="sum">Calidad y trazabilidad</h2>
+    <p class="muted">Equivale a la Tabla IV. Las métricas RAGAS promedian solo las ejecuciones con valor; la columna n indica cuántas hay.</p></div>
+  <div class="panel scroll"><table class="sumtable" id="sum"></table></div>
+</section>
+
+<section aria-labelledby="h-tl">
+  <div class="sec-head"><h2 id="h-tl" data-info="tl">Línea de tiempo de la corrida</h2>
+    <div class="legend"><span class="c-LLM"><span class="dot"></span>LLM</span><span class="c-RAG"><span class="dot"></span>RAG</span><span class="c-RAG-CAG"><span class="dot"></span>RAG-CAG</span></div></div>
+  <div class="panel">
+    <p class="muted" style="margin-bottom:10px">Cada punto es una ejecución real, en el orden y la hora en que se lanzó (hora de Ecuador). La altura es la latencia total. Las bandas marcan las tres repeticiones. Pulsa un punto para abrirlo en el inspector.</p>
+    <svg id="tl" viewBox="0 0 1000 300" role="img" aria-label="Latencia total de las 405 ejecuciones a lo largo de la corrida"></svg>
+  </div>
+</section>
+
+<section aria-labelledby="h-insp" id="inspector">
+  <div class="sec-head"><h2 id="h-insp" data-info="insp">Inspector de ejecución</h2>
+    <p class="muted">Elige una consulta y una repetición para ver, lado a lado, qué hizo cada configuración con ella.</p></div>
+  <div class="picker">
+    <div class="field"><label for="qsel">Consulta</label><select id="qsel"></select></div>
+    <div class="field"><label>Repetición</label><div class="quick" id="reps"></div></div>
+  </div>
+  <div class="quick" id="cases"><span>Casos ilustrativos:</span></div>
+  <div class="qcard" id="qcard"></div>
+  <div class="cols" id="cols"></div>
+</section>
+
+<section aria-labelledby="h-runs">
+  <div class="sec-head"><h2 id="h-runs" data-info="runs">Las 405 ejecuciones</h2><p class="muted" id="runcount"></p></div>
+  <div class="filters" id="filters"></div>
+  <div class="runs-box"><table class="runs" id="runs"></table></div>
+</section>
+
+<footer>
+  <p>Fuente: <span class="mono">research_evaluation/02_raw_results/experiments_raw.jsonl</span>, <span class="mono">03_metrics/rag_metrics.csv</span> y <span class="mono">03_metrics/error_analysis_detail.csv</span>. El contexto mostrado se recorta a 2.400 caracteres; la longitud real figura junto a él.</p>
+  <p>88 ejecuciones tienen alguna métrica RAGAS vacía porque el evaluador agotó la cuota de la API; así lo reporta también el artículo (los n de cada métrica).</p>
+</footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+<div class="pop" id="pop" role="tooltip" hidden></div>
+
+<script>
+/*DATA*/
+</script>
+<script>
+(function(){
+const {runs, queries, cfg} = window.EXP;
+const CFGS = ['LLM','RAG','RAG-CAG'];
+const TIPO = {estable:'Estable', dinamica:'Dinámica', mixta:'Mixta'};
+const ERRN = {cita_incorrecta:'Cita incorrecta',recuperacion_incorrecta:'Recuperación incorrecta',abstencion_incorrecta:'Abstención incorrecta',error_tool:'Error de herramienta',timeout:'Timeout',error_orquestador:'Error del orquestador',contexto_insuficiente:'Contexto insuficiente',mezcla_entidades:'Mezcla de entidades',informacion_desactualizada:'Info. desactualizada',fuente_no_confiable:'Fuente no confiable',recomendacion_sin_evidencia:'Recomendación sin evidencia',alucinacion:'Alucinación'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (x, d=0) => x == null ? '—' : x.toLocaleString('es-EC', {minimumFractionDigits:d, maximumFractionDigits:d});
+const ecTime = ts => { const d = new Date(new Date(ts).getTime() - 5*3600e3); return d.toISOString().slice(11,19); };
+const mean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+
+// cabecera
+const t0 = new Date(runs[0].ts), t1 = new Date(runs[runs.length-1].ts);
+const dur = Math.round((t1 - t0)/1000);
+const totalCost = runs.reduce((s,r)=>s+r.cost,0);
+$('#lede').textContent = `Registro real de las ${runs.length} ejecuciones del experimento: 45 consultas (15 estables, 15 dinámicas, 15 mixtas) × 3 configuraciones × 3 repeticiones. La corrida empezó a las ${ecTime(runs[0].ts)} y terminó a las ${ecTime(runs[runs.length-1].ts)} (hora de Ecuador), duró ${Math.floor(dur/60)} min ${dur%60} s y costó USD ${fmt(totalCost,4)} en llamadas al modelo.`;
+const P = [['Modelo',cfg.modelo_version],['Temperatura',cfg.temperatura],['max_tokens',cfg.max_tokens],['Semilla',cfg.seed],['Embeddings',`${cfg.embedding_modelo} · ${cfg.embedding_dim} dim`],['top_k',cfg.top_k],['Umbral de similitud',cfg.min_score],['Fragmentos por doc.',cfg.max_per_document],['Reranker','ninguno'],['Corpus',cfg.corpus_version]];
+$('#params').innerHTML = P.map(([k,v]) => `<span class="param">${esc(k)} <b>${esc(v)}</b></span>`).join('');
+
+// estadísticos (cuantiles con interpolación lineal, igual que pandas; DE muestral)
+const q = (a, p) => { const v = [...a].sort((x,y)=>x-y), h = (v.length-1)*p, lo = Math.floor(h); return v[lo] + (v[Math.min(lo+1,v.length-1)]-v[lo])*(h-lo); };
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)); };
+const sum = a => a.reduce((s,x)=>s+x,0);
+const byCfg = Object.fromEntries(CFGS.map(c => [c, runs.filter(r=>r.c===c)]));
+const thead = '<thead><tr><th>Indicador</th>' + CFGS.map(c=>`<th><span class="c-${c}"><span class="dot"></span></span> ${c}</th>`).join('') + '</tr></thead>';
+function table(el, rows){
+  let h = thead + '<tbody>';
+  for (const row of rows){
+    if (typeof row === 'string'){ h += `<tr class="grp"><td colspan="4">${row}</td></tr>`; continue; }
+    const [name, fn, d=0, suf=''] = row;
+    h += `<tr><td>${name}</td>` + CFGS.map(c => { const v = fn(byCfg[c], c); return `<td class="num">${v==null?'no definida':typeof v==='string'?v:fmt(v,d)+suf}</td>`; }).join('') + '</tr>';
+  }
+  $(el).innerHTML = h + '</tbody>';
+}
+const lat = r => r.map(x=>x.lt);
+table('#perf', [
+  'Latencia total (ms)',
+  ['Media', r => mean(lat(r)), 2],
+  ['Mediana', r => q(lat(r),.5), 2],
+  ['Desviación estándar', r => sd(lat(r)), 1],
+  ['Rango intercuartílico', r => q(lat(r),.75)-q(lat(r),.25), 1],
+  ['P95', r => q(lat(r),.95), 2],
+  ['Mínimo – máximo', r => `${fmt(Math.min(...lat(r)))} – ${fmt(Math.max(...lat(r)))}`],
+  'Latencia media por etapa (ms)',
+  ['Enrutador', r => mean(r.map(x=>x.rms)), 2],
+  ['Recuperación', r => mean(r.map(x=>x.lr)), 2],
+  ['Generación', r => mean(r.map(x=>x.lg)), 2],
+  'Recuperación',
+  ['Recuperaciones ejecutadas', r => `${r.filter(x=>x.ret).length}/${r.length} (${fmt(100*r.filter(x=>x.ret).length/r.length,1)} %)`],
+  'Tokens',
+  ['Tokens promedio', r => mean(r.map(x=>x.ti+x.to)), 2],
+  ['Entrada promedio', r => mean(r.map(x=>x.ti)), 2],
+  ['Salida promedio', r => mean(r.map(x=>x.to)), 2],
+  ['Entrada desde caché', r => 100*sum(r.map(x=>x.tc))/sum(r.map(x=>x.ti)), 1, ' %'],
+  ['Tokens totales', r => sum(r.map(x=>x.ti+x.to))],
+  'Costo (USD)',
+  ['Costo promedio', r => mean(r.map(x=>x.cost)), 6],
+  ['Costo total', r => sum(r.map(x=>x.cost)), 6],
+]);
+table('#sum', [
+  ['Faithfulness', (r,c) => c==='LLM' ? null : `${fmt(mean(r.map(x=>x.fa)),3)} <span class="n">(n=${r.filter(x=>x.fa!=null).length})</span>`],
+  ['Answer Relevancy', r => `${fmt(mean(r.map(x=>x.ar)),3)} <span class="n">(n=${r.filter(x=>x.ar!=null).length})</span>`],
+  ['Context Precision', (r,c) => c==='LLM' ? null : `${fmt(mean(r.map(x=>x.cp)),3)} <span class="n">(n=${r.filter(x=>x.cp!=null).length})</span>`],
+  ['Context Recall', (r,c) => c==='LLM' ? null : `${fmt(mean(r.map(x=>x.cr)),3)} <span class="n">(n=${r.filter(x=>x.cr!=null).length})</span>`],
+  ['Recall de fuentes esperadas', r => mean(r.map(x=>x.rf)), 3],
+  ['Abstenciones', r => 100*r.filter(x=>x.ab).length/r.length, 1, ' %'],
+  ['Ejecuciones con algún error (juez)', r => 100*r.filter(x=>x.fails.length).length/r.length, 1, ' %'],
+]);
+
+// gráficos
+const COL = {LLM:'var(--s-llm)', RAG:'var(--s-rag)', 'RAG-CAG':'var(--s-hyb)'};
+function hbars(el, items, {max, fmtv, legend}){
+  // items: [{label, segs:[{v,color}]}]
+  const W=420, rowH=34, lw=70, rw=W-lw-64, H=items.length*rowH+4;
+  const sx = v => v/max*rw;
+  let s = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img">`;
+  items.forEach((it,i) => {
+    const y0 = i*rowH+6; let x0 = lw; const tot = it.segs.reduce((a,b)=>a+b.v,0);
+    s += `<text x="0" y="${y0+15}">${it.label}</text>`;
+    it.segs.forEach((g,j) => { const w = sx(g.v); if (w<=0) return; const last = j===it.segs.length-1 || it.segs.slice(j+1).every(z=>!z.v);
+      s += `<rect x="${x0}" y="${y0}" width="${Math.max(w-(last?0:2),1)}" height="20" rx="${last?3:0}" style="fill:${g.color}"><title>${g.name}: ${fmtv(g.v)}</title></rect>`; x0 += w; });
+    s += `<text class="v" x="${x0+6}" y="${y0+15}">${fmtv(tot)}</text>`;
+  });
+  s += '</svg>';
+  if (legend) s += `<div class="chleg">${legend.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>`;
+  $(el).innerHTML = s;
+}
+const avg = (c,k) => mean(byCfg[c].map(x=>x[k]));
+const STAGES = [['Enrutador','rms','color-mix(in srgb, var(--s-hyb) 55%, var(--panel))'],['Recuperación','lr','var(--dyn)'],['Generación','lg','var(--ink-3)']];
+hbars('#ch-stage', CFGS.map(c => ({label:c, segs:STAGES.map(([n,k,col])=>({name:n, v:avg(c,k), color:col}))})), {max:3000, fmtv:v=>fmt(v)+' ms', legend:STAGES.map(([n,,c])=>[n,c])});
+const TOKS = [['Entrada sin caché',x=>x.ti-x.tc,'var(--ink-3)'],['Entrada desde caché',x=>x.tc,'var(--stable)'],['Salida',x=>x.to,'var(--warn)']];
+hbars('#ch-tok', CFGS.map(c => ({label:c, segs:TOKS.map(([n,f,col])=>({name:n, v:mean(byCfg[c].map(f)), color:col}))})), {max:4200, fmtv:v=>fmt(v), legend:TOKS.map(([n,,c])=>[n,c])});
+hbars('#ch-cost', CFGS.map(c => ({label:c, segs:[{name:'Costo', v:avg(c,'cost'), color:COL[c]}]})), {max:0.00042, fmtv:v=>'$'+fmt(v,6)});
+
+// distribución (strip plot)
+(function(){
+  const W=420, rowH=48, lw=70, rw=W-lw-14, top=4, H=CFGS.length*rowH+top+22;
+  const maxv = Math.ceil(Math.max(...runs.map(r=>r.lt))/1000)*1000, sx = v => lw + v/maxv*rw;
+  let s = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let v=0; v<=maxv; v+=2000) s += `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${top}" y2="${H-20}"/><text x="${sx(v)}" y="${H-6}" text-anchor="middle">${v/1000} s</text>`;
+  CFGS.forEach((c,i) => {
+    const yc = top + i*rowH + rowH/2, L = lat(byCfg[c]);
+    s += `<text x="0" y="${yc+4}">${c}</text>`;
+    byCfg[c].forEach((r,j) => { const jit = ((j*37)%17-8)*1.3; s += `<circle cx="${sx(r.lt).toFixed(1)}" cy="${(yc+jit).toFixed(1)}" r="2.6" style="fill:${COL[c]};opacity:.55"><title>${r.q} rep.${r.rep}: ${fmt(r.lt)} ms</title></circle>`; });
+    const md = q(L,.5), p95 = q(L,.95);
+    s += `<line x1="${sx(md)}" x2="${sx(md)}" y1="${yc-15}" y2="${yc+15}" style="stroke:var(--ink);stroke-width:2.5"><title>Mediana ${fmt(md)} ms</title></line>`;
+    s += `<path d="M${sx(p95)} ${yc-6} l6 6 l-6 6 l-6 -6z" style="fill:var(--ink)"><title>P95 ${fmt(p95)} ms</title></path>`;
+  });
+  $('#ch-dist').innerHTML = s + '</svg>';
+})();
+
+// recuperación por tipo (barras agrupadas)
+(function(){
+  const tipos = ['estable','dinamica','mixta'], W=420, H=210, l=40, b=40, t=16, gw=(W-l-8)/3, bw=26;
+  const sy = v => H-b - v/100*(H-b-t);
+  let s = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let v=0; v<=100; v+=25) s += `<line class="grid" x1="${l}" x2="${W-8}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${l-6}" y="${sy(v)+4}" text-anchor="end">${v}%</text>`;
+  tipos.forEach((tp,gi) => {
+    const cx = l + gi*gw + gw/2;
+    CFGS.forEach((c,ci) => {
+      const r = byCfg[c].filter(x=>x.t===tp), n = r.filter(x=>x.ret).length, p = 100*n/r.length, x0 = cx + (ci-1.5)*(bw+2);
+      if (p>0) s += `<path d="M${x0} ${sy(0)} V${sy(p)+3} q0 -3 3 -3 h${bw-6} q3 0 3 3 V${sy(0)}z" style="fill:${COL[c]}"><title>${c} · ${TIPO[tp]}: ${n}/${r.length}</title></path>`;
+      s += `<text class="v" x="${x0+bw/2}" y="${sy(p)-5}" text-anchor="middle">${Math.round(p)}</text>`;
+    });
+    s += `<text x="${cx}" y="${H-b+18}" text-anchor="middle">${TIPO[tp]}</text>`;
+  });
+  s += '</svg><div class="chleg">' + CFGS.map(c=>`<span><i style="background:${COL[c]}"></i>${c}</span>`).join('') + '</div>';
+  $('#ch-ret').innerHTML = s;
+})();
+
+// tabla del enrutador
+(function(){
+  const hy = byCfg['RAG-CAG'], exp = {estable:'NO', dinamica:'SI', mixta:'SI'};
+  let h = '<thead><tr><th>Tipo de consulta</th><th>Recuperó</th><th>No recuperó</th><th>Decisión correcta</th><th>Latencia media enrutador</th></tr></thead><tbody>';
+  for (const tp of ['estable','dinamica','mixta']){
+    const r = hy.filter(x=>x.t===tp), si = r.filter(x=>x.rd==='SI').length, ok = r.filter(x=>x.rd===exp[tp]).length;
+    h += `<tr><td>${TIPO[tp]}</td><td class="num">${si}/${r.length} (${fmt(100*si/r.length,1)} %)</td><td class="num">${r.length-si}/${r.length}</td><td class="num">${fmt(100*ok/r.length,1)} %</td><td class="num">${fmt(mean(r.map(x=>x.rms)))} ms</td></tr>`;
+  }
+  const si = hy.filter(x=>x.rd==='SI').length;
+  h += `<tr><td><b>Total</b></td><td class="num"><b>${si}/${hy.length} (${fmt(100*si/hy.length,1)} %)</b></td><td class="num">${hy.length-si}/${hy.length}</td><td></td><td class="num">${fmt(mean(hy.map(x=>x.rms)))} ms</td></tr>`;
+  $('#router').innerHTML = h + '</tbody>';
+  $('#router-note').textContent = `Frente a RAG (135/135), RAG-CAG ejecutó ${si} recuperaciones: una reducción del ${fmt(100*(1-si/135),1)} %. Se considera correcto no recuperar en consultas estables y recuperar en dinámicas y mixtas.`;
+})();
+
+// selección
+const state = {q:'M01', rep:1, sel:null};
+
+// línea de tiempo
+const svg = $('#tl'), W=1000, H=300, m={l:52,r:12,t:14,b:34};
+const x = t => m.l + (new Date(t)-t0)/(t1-t0)*(W-m.l-m.r);
+const maxL = Math.ceil(Math.max(...runs.map(r=>r.lt))/1000)*1000;
+const y = v => H-m.b - v/maxL*(H-m.t-m.b);
+let s = '';
+for (let rp=1; rp<=3; rp++){
+  const rr = runs.filter(r=>r.rep===rp); const a = x(rr[0].ts), b = x(rr[rr.length-1].ts);
+  if (rp===2) s += `<rect class="band" x="${a}" y="${m.t}" width="${b-a}" height="${H-m.t-m.b}" opacity=".6"/>`;
+  s += `<text x="${(a+b)/2}" y="${m.t+12}" text-anchor="middle">Repetición ${rp}</text>`;
+}
+for (let v=0; v<=maxL; v+=1000){ s += `<line class="grid" x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${v===0?'0':(v/1000)+' s'}</text>`; }
+for (let k=0; k<=dur; k+=120){ const t = new Date(t0.getTime()+k*1000).toISOString(); s += `<text x="${x(t)}" y="${H-m.b+18}" text-anchor="middle">${ecTime(t).slice(0,5)}</text>`; }
+s += `<line class="axis" x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}"/>`;
+runs.forEach((r,i) => { s += `<circle data-i="${i}" cx="${x(r.ts).toFixed(1)}" cy="${y(r.lt).toFixed(1)}" r="4" style="fill:var(--${r.c==='LLM'?'s-llm':r.c==='RAG'?'s-rag':'s-hyb'})"/>`; });
+svg.innerHTML = s;
+const tip = $('#tip');
+svg.addEventListener('pointermove', e => {
+  const c = e.target.closest('circle'); if (!c){ tip.hidden = true; return; }
+  const r = runs[+c.dataset.i];
+  tip.innerHTML = `<b>${r.q} · ${r.c}</b> · rep. ${r.rep}<br><span class="mono">${ecTime(r.ts)}</span> · ${fmt(r.lt)} ms${r.c==='RAG-CAG'?` · enrutador: ${r.rd==='SI'?'recupera':'no recupera'}`:''}<br>${esc(queries[r.q].p.slice(0,110))}${queries[r.q].p.length>110?'…':''}`;
+  tip.hidden = false;
+  const tx = Math.min(e.clientX+14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = tx+'px'; tip.style.top = (e.clientY+14)+'px';
+});
+svg.addEventListener('pointerleave', () => tip.hidden = true);
+svg.addEventListener('click', e => { const c = e.target.closest('circle'); if (c) openRun(runs[+c.dataset.i], true); });
+
+// picker
+const qsel = $('#qsel');
+qsel.innerHTML = ['estable','dinamica','mixta'].map(t => `<optgroup label="${TIPO[t]}">` + Object.entries(queries).filter(([k,v])=>v.t===t).map(([k,v]) => `<option value="${k}">${k} — ${esc(v.p.length>80?v.p.slice(0,80)+'…':v.p)}</option>`).join('') + '</optgroup>').join('');
+qsel.addEventListener('change', () => { state.q = qsel.value; state.sel=null; render(); });
+$('#reps').innerHTML = [1,2,3].map(n => `<button type="button" data-rep="${n}">${n}</button>`).join('');
+$('#reps').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ state.rep = +b.dataset.rep; state.sel=null; render(); }});
+const CASES = [['M01','Mixta: RAG se abstiene, RAG-CAG responde'],['E03','Estable: el enrutador evita la búsqueda'],['D02','Dinámica: ambas fallan igual'],['M05','Mixta: el enrutador se equivoca']];
+$('#cases').insertAdjacentHTML('beforeend', CASES.map(([q,l]) => `<button type="button" data-q="${q}">${q} · ${l}</button>`).join(''));
+$('#cases').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ state.q = b.dataset.q; state.rep=1; state.sel=null; render(); }});
+
+function openRun(r, scroll){ state.q = r.q; state.rep = r.rep; state.sel = r.id; render(); if (scroll) $('#inspector').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+
+function metric(k, v, c){ return `<div class="m"><span class="k">${k}</span><span class="v">${v==null?'—':v.toFixed(2)}</span><span class="meter"><i style="width:${v==null?0:v*100}%"></i></span></div>`; }
+
+function answerHtml(a){
+  return esc(a).replace('NO_TENGO_INFORMACION_SUFICIENTE', '<span class="abst">NO_TENGO_INFORMACION_SUFICIENTE</span>');
+}
+
+function render(){
+  qsel.value = state.q;
+  document.querySelectorAll('#reps button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.rep===state.rep));
+  document.querySelectorAll('#cases button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q===state.q));
+  const q = queries[state.q];
+  const gold = q.gold.split(';').map(s=>s.trim()).filter(Boolean);
+  $('#qcard').innerHTML = `<div class="qmeta"><span class="mono">${state.q}</span><span class="chip ${q.t==='estable'?'st':q.t==='dinamica'?'dy':''}">${TIPO[q.t]}</span>${q.ent && q.ent!=='-'?`<span>Entidad: <b>${esc(q.ent)}</b></span>`:''}<span>Fuentes esperadas: <span class="mono">${esc(gold.join(', '))}</span></span></div>
+    <p class="qtext">${esc(q.p)}</p>
+    <details><summary>Respuesta mínima aceptable (referencia)</summary><p class="gold-ans">${esc(q.min)}</p></details>`;
+  const set = CFGS.map(c => runs.find(r => r.q===state.q && r.rep===state.rep && r.c===c));
+  const maxLt = Math.max(...set.map(r=>r.lt));
+  $('#cols').innerHTML = set.map(r => {
+    const decision = r.c==='RAG-CAG' ? (r.rd==='SI' ? '<span class="chip dy">Enrutador: SÍ recupera</span>' : '<span class="chip st">Enrutador: NO recupera</span>') : r.c==='RAG' ? '<span class="chip dy">Recupera siempre</span>' : '<span class="chip">Sin conocimiento externo</span>';
+    const status = r.ab ? '<span class="chip bad">Se abstuvo</span>' : '<span class="chip good">Respondió</span>';
+    const pct = v => (v/maxLt*100).toFixed(1)+'%';
+    const lat = `<div class="lat" title="Latencia total ${fmt(r.lt)} ms" style="width:${pct(r.lt)}">${r.rms?`<i class="r" style="flex:${r.rms}"></i>`:''}${r.lr?`<i class="v" style="flex:${r.lr}"></i>`:''}<i class="g" style="flex:${r.lg}"></i></div>
+      <div class="latleg">${r.rms?`<span><i style="background:var(--s-hyb);opacity:.55"></i>Enrutador ${fmt(r.rms)} ms</span>`:''}${r.lr?`<span><i style="background:var(--dyn)"></i>Recuperación ${fmt(r.lr)} ms</span>`:''}<span><i style="background:var(--ink-3)"></i>Generación ${fmt(r.lg)} ms</span></div>`;
+    const docs = r.docs.length ? `<ul class="docs">${r.docs.map(d => `<li class="${gold.includes(d.id)?'gold':''}"><span class="n">[${d.n}]</span><span class="ti" title="${esc(d.ti)}"><span class="mono">${d.id}</span> ${esc(d.ti)}</span><span class="sc">${d.s!=null?d.s.toFixed(3):''}</span><span class="bar"><i style="width:${(d.s||0)*100}%"></i></span></li>`).join('')}</ul>` : `<p class="empty">${r.c==='LLM'?'No consulta la base de conocimiento.':'No se ejecutó búsqueda vectorial.'}</p>`;
+    const cag = r.c==='RAG-CAG' ? `<div class="cagbox">CAG precargado: 12 documentos estables (EST-01 … EST-12) siempre en el contexto.</div>` : '';
+    const fails = r.fails.length ? `<div class="chips">${r.fails.map(f=>`<span class="chip bad">${ERRN[f]||f}</span>`).join('')}</div>` : '<div class="chips"><span class="chip good">Sin errores detectados</span></div>';
+    return `<article class="col c-${r.c}${state.sel===r.id?' sel':''}">
+      <div class="col-head"><h3>${r.c}</h3><span class="mono faint">run ${r.id} · ${ecTime(r.ts)}</span></div>
+      <div class="chips">${decision}${status}${r.pr && r.pr!=='NA'?`<span class="chip warn">Prioridad ${r.pr}</span>`:''}</div>
+      <div class="blk"><span class="blk-t" data-info="c-lat">Latencia · ${fmt(r.lt)} ms</span>${lat}</div>
+      <span class="blk-t" data-info="c-tok">Tokens, contexto y costo</span><div class="kv"><div><span class="k">Tokens entrada</span><span class="v">${fmt(r.ti)}</span></div><div><span class="k">de caché</span><span class="v">${fmt(r.tc)}</span></div><div><span class="k">Tokens salida</span><span class="v">${fmt(r.to)}</span></div></div>
+      <div class="kv"><div><span class="k">Contexto</span><span class="v">${fmt(r.ctxn)} car.</span></div><div><span class="k">Citas</span><span class="v">${esc(r.cit||'ninguna')}</span></div><div><span class="k">Costo USD</span><span class="v">${fmt(r.cost,6)}</span></div></div>
+      <div class="blk"><span class="blk-t" data-info="c-docs">Documentos recuperados · similitud coseno</span>${cag}${docs}</div>
+      <div class="blk"><span class="blk-t" data-info="c-ans">Respuesta del modelo</span><div class="answer">${answerHtml(r.ans)}</div></div>
+      <div class="blk"><span class="blk-t" data-info="c-met">Métricas RAGAS y trazabilidad</span><div class="metrics">${metric('Faithful­ness',r.fa)}${metric('Answer Relev.',r.ar)}${metric('Context Prec.',r.cp)}${metric('Context Recall',r.cr)}${metric('Recall fuentes',r.rf)}</div>${r.me?`<span class="faint" style="font-size:12.5px">Métrica sin puntuar: cuota de la API agotada en el evaluador.</span>`:''}</div>
+      <div class="blk"><span class="blk-t" data-info="c-judge">Juez de errores</span>${fails}<p class="judge">${esc(r.judge)}</p></div>
+      <details><summary>Ver contexto enviado al modelo</summary><pre class="ctx">${esc(r.ctx)}${r.ctxn>2400?'\n…':''}</pre></details>
+    </article>`;
+  }).join('');
+  const ids = new Set(set.map(r=>r.id));
+  svg.querySelectorAll('circle').forEach(c => c.classList.toggle('sel', ids.has(runs[+c.dataset.i].id)));
+  renderRuns(ids);
+  decorate(document);
+}
+
+// tabla
+const filt = {c:'Todas', t:'Todos'};
+$('#filters').innerHTML = ['Todas',...CFGS].map(c=>`<button type="button" data-c="${c}">${c}</button>`).join('') + '<span class="sep"></span>' + ['Todos','estable','dinamica','mixta'].map(t=>`<button type="button" data-t="${t}">${TIPO[t]||t}</button>`).join('');
+$('#filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) filt.c = b.dataset.c; if (b.dataset.t) filt.t = b.dataset.t; render(); });
+$('#runs').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) openRun(runs[+tr.dataset.i], true); });
+function renderRuns(ids){
+  document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c ? b.dataset.c===filt.c : b.dataset.t===filt.t));
+  const list = runs.map((r,i)=>[r,i]).filter(([r]) => (filt.c==='Todas'||r.c===filt.c) && (filt.t==='Todos'||r.t===filt.t));
+  $('#runcount').textContent = `${list.length} de ${runs.length} ejecuciones · pulsa una fila para inspeccionarla`;
+  $('#runs').innerHTML = `<thead><tr><th>Hora</th><th>Consulta</th><th>Tipo</th><th>Config.</th><th>Rep.</th><th>Enrutador</th><th class="r">Docs</th><th class="r">Latencia ms</th><th class="r">Tokens</th><th class="r">Faith.</th><th class="r">Ans. Rel.</th><th class="r">Ctx Prec.</th><th class="r">Ctx Rec.</th><th>Estado</th></tr></thead><tbody>` +
+    list.map(([r,i]) => `<tr data-i="${i}" class="${ids.has(r.id)?'sel':''}"><td class="mono">${ecTime(r.ts)}</td><td class="mono">${r.q}</td><td>${TIPO[r.t]}</td><td><span class="c-${r.c}"><span class="dot"></span></span> ${r.c}</td><td>${r.rep}</td><td>${r.c==='RAG-CAG'?(r.rd==='SI'?'SÍ':'NO'):'—'}</td><td class="r">${r.docs.length}</td><td class="r">${fmt(r.lt)}</td><td class="r">${fmt(r.ti+r.to)}</td><td class="r">${r.fa==null?'—':r.fa.toFixed(2)}</td><td class="r">${r.ar==null?'—':r.ar.toFixed(2)}</td><td class="r">${r.cp==null?'—':r.cp.toFixed(2)}</td><td class="r">${r.cr==null?'—':r.cr.toFixed(2)}</td><td>${r.ab?'<span class="chip bad">Abstención</span>':r.fails.length?`<span class="chip warn">${r.fails.length} error${r.fails.length>1?'es':''}</span>`:'<span class="chip good">OK</span>'}</td></tr>`).join('') + '</tbody>';
+}
+// ayudas: botón «i» con explicación de cada gráfico, tabla o bloque
+const INFO = {
+  flow:['Cómo corre una ejecución','El recorrido que siguió cada una de las tres configuraciones para responder la misma pregunta. Morado es conocimiento estable (CAG), verde azulado es la búsqueda en la base vectorial y el recuadro punteado es el enrutador.','Solo cambia el acceso al conocimiento: el modelo, el prompt, la temperatura y los parámetros de búsqueda son idénticos en las tres.'],
+  perfsec:['Tiempos, tokens y costo','El rendimiento operativo del experimento: cuánto tardó cada configuración, cuántos tokens consumió y cuánto costó. Equivale a la Tabla V y a las Figuras 4 a 6 del artículo.','Todo se calcula en la página a partir de las 135 ejecuciones de cada configuración.'],
+  perf:['Rendimiento operativo','La latencia total en ms (media, mediana, dispersión y P95), la latencia media de cada etapa, las recuperaciones ejecutadas, los tokens y el costo en USD.','El P95 es el tiempo por debajo del cual quedó el 95 % de las ejecuciones. Una etapa que no ocurre cuenta como 0 ms; por eso RAG-CAG muestra 256,63 ms de recuperación aunque solo buscó en 84 de 135 casos.'],
+  stage:['Latencia media por etapa','En qué se va el tiempo de cada respuesta. Cada barra suma el enrutador (solo en RAG-CAG), la búsqueda vectorial y la generación del modelo.','RAG-CAG recupera más rápido que RAG, pero el enrutador añade unos 526 ms, y por eso su total es mayor.'],
+  dist:['Distribución de la latencia','Cada punto es una de las 135 ejecuciones de la configuración, ubicado según su latencia total. La línea vertical es la mediana y el rombo el P95.','Sirve para ver la variabilidad y los casos lentos, que un promedio esconde.'],
+  tok:['Tokens promedio por consulta','Cuántos tokens procesó el modelo en promedio, separados en entrada nueva, entrada servida desde la caché del proveedor y salida.','RAG-CAG consume más tokens porque envía siempre los 12 documentos estables, pero el 88 % de esa entrada llega desde caché y se cobra más barata.'],
+  cost:['Costo promedio por consulta','El costo estimado en USD de cada respuesta según la tarifa de gpt-4o-mini, con descuento para los tokens de caché.','Incluye la llamada del enrutador. RAG-CAG cuesta aproximadamente el doble que RAG por consulta, aunque en valores absolutos es menos de 0,0004 USD.'],
+  rtsec:['Recuperaciones y enrutador','Cuántas veces se consultó la base vectorial y si el enrutador de RAG-CAG decidió bien cuándo hacerlo. Equivale a la Figura 7 y a la Tabla VI.','La pregunta de investigación pedía reducir las recuperaciones al menos un 30 % frente a RAG.'],
+  ret:['Recuperación por tipo de consulta','El porcentaje de ejecuciones en las que se hizo búsqueda vectorial, separado por tipo de consulta.','RAG busca siempre (100 %). Lo esperado en RAG-CAG es buscar poco en las estables y siempre en las dinámicas y mixtas.'],
+  router:['Enrutador RAG-CAG','Cuántas veces el enrutador decidió buscar (SÍ) o no buscar (NO) en cada tipo de consulta, qué porcentaje de esas decisiones fue correcto y cuánto tardó en decidir.','Es correcto no buscar en las estables y buscar en las dinámicas y mixtas. Los 9 NO en mixtas son los errores más costosos, porque dejan sin datos de la empresa una pregunta que los necesitaba.'],
+  sum:['Calidad y trazabilidad','Las métricas RAGAS y de fuentes por configuración. Equivale a la Tabla IV.','Faithfulness mide si la respuesta se apoya en el contexto; Answer Relevancy, si responde a lo preguntado; Context Precision, cuánto del contexto era pertinente; Context Recall, si el contexto cubría la respuesta de referencia. La n indica cuántas ejecuciones tienen la métrica.'],
+  tl:['Línea de tiempo de la corrida','Las 405 ejecuciones en el orden y a la hora en que se lanzaron el 11 de agosto de 2026 (hora de Ecuador). La altura es la latencia total de cada una.','Es la evidencia de que la corrida ocurrió: 3 repeticiones seguidas en unos 13 minutos. Pasa el mouse por un punto para ver la consulta y pulsa para abrirla en el inspector.'],
+  insp:['Inspector de ejecución','Una misma consulta y repetición vista en las tres configuraciones, lado a lado, con todo lo que registró la telemetría.','Los casos ilustrativos incluyen aciertos y fallos de RAG-CAG, para que la muestra no esté elegida a conveniencia.'],
+  runs:['Las 405 ejecuciones','La matriz experimental completa: una fila por ejecución, con su configuración, la decisión del enrutador, la latencia, los tokens, las métricas RAGAS y el estado.','Filtra por configuración o tipo de consulta y pulsa una fila para verla en detalle. «—» indica una métrica no definida o sin puntuar.'],
+  'c-lat':['Latencia de esta ejecución','El tiempo que tardó esta respuesta, dividido en enrutador, recuperación y generación.','Las tres barras usan la misma escala, así que su largo se puede comparar entre columnas.'],
+  'c-tok':['Tokens, contexto y costo','Tokens de entrada (y cuántos llegaron desde caché), tokens de salida, largo del contexto enviado, fragmentos citados por el modelo y costo de esta respuesta.','Las citas son los números de fragmento que el modelo puso entre corchetes para respaldar sus afirmaciones.'],
+  'c-docs':['Documentos recuperados','Los fragmentos que devolvió la búsqueda vectorial (top-4, con un máximo de 2 por documento), con su similitud coseno de 0 a 1.','★ marca las fuentes esperadas para esta consulta. En RAG-CAG los 12 documentos estables van siempre en el contexto y aquí solo se listan los dinámicos.'],
+  'c-ans':['Respuesta del modelo','El texto exacto que devolvió gpt-4o-mini, con las líneas finales de PRIORIDAD y CITAS que exige el prompt.','NO_TENGO_INFORMACION_SUFICIENTE en rojo indica que el modelo se abstuvo.'],
+  'c-met':['Métricas de esta ejecución','Las puntuaciones RAGAS (0 a 1) y el recall de fuentes esperadas de esta respuesta.','«—» significa que la métrica no aplica (por ejemplo, Context Precision sin contexto) o que el evaluador no pudo puntuarla por falta de cuota de la API.'],
+  'c-judge':['Juez de errores','Un juez automático revisó la pregunta, la referencia, el contexto y la respuesta, y marcó cuáles de 12 tipos de error ocurrieron.','Debajo va su justificación textual. Estas marcas alimentan la Tabla IX y la Figura 8 del artículo.'],
+};
+const pop = $('#pop');
+function decorate(root){
+  root.querySelectorAll('[data-info]').forEach(el => {
+    if (el.querySelector(':scope > .info')) return;
+    const k = el.dataset.info; if (!INFO[k]) return;
+    el.insertAdjacentHTML('beforeend', `<button type="button" class="info" data-k="${k}" aria-label="Qué muestra: ${esc(INFO[k][0])}" aria-expanded="false">i</button>`);
+  });
+}
+let pinned = null;
+function showPop(btn){
+  const [t, what, how] = INFO[btn.dataset.k];
+  pop.innerHTML = `<b>${esc(t)}</b><p>${esc(what)}</p><p class="how">${esc(how)}</p>`;
+  pop.hidden = false;
+  const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const left = Math.min(Math.max(16, r.left + r.width/2 - pw/2), innerWidth - pw - 16);
+  let top = r.bottom + 8; if (top + ph > innerHeight - 8) top = Math.max(8, r.top - ph - 8);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  document.querySelectorAll('.info[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded','false'));
+  btn.setAttribute('aria-expanded','true');
+}
+function hidePop(){ pop.hidden = true; pinned = null; document.querySelectorAll('.info[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded','false')); }
+document.addEventListener('mouseover', e => { const b = e.target.closest && e.target.closest('.info'); if (b && !pinned) showPop(b); });
+document.addEventListener('mouseout', e => { const b = e.target.closest && e.target.closest('.info'); if (b && !pinned && !b.contains(e.relatedTarget)) hidePop(); });
+document.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.info'); if (b) showPop(b); });
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('.info') && !pinned) hidePop(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.info');
+  if (b){ e.stopPropagation(); if (pinned === b){ hidePop(); } else { showPop(b); pinned = b; } return; }
+  if (pinned && !(e.target.closest && e.target.closest('.pop'))) hidePop();
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+addEventListener('scroll', () => { if (!pop.hidden) hidePop(); }, {passive:true});
+
+render();
+})();
+</script>

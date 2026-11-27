@@ -273,7 +273,78 @@ class TargetCompanyModel(Base):
     )
     contact_channel: Mapped[str | None] = mapped_column(String(30), nullable=True)
     contact_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Commercial process. NULL = never moved explicitly: derived on read.
+    sales_stage: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    stage_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    lost_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SalesProjectModel(Base):
+    __tablename__ = "sales_projects"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    company_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("target_companies.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="oportunidad", index=True)
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    expected_close_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SalesActivityModel(Base):
+    __tablename__ = "sales_activities"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    company_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("target_companies.id"), index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("sales_projects.id"), nullable=True, index=True
+    )
+    type: Mapped[str] = mapped_column(String(20))
+    summary: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    contact_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SalesTaskModel(Base):
+    __tablename__ = "sales_tasks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    company_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("target_companies.id"), index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("sales_projects.id"), nullable=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(300))
+    due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pendiente", index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_to: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

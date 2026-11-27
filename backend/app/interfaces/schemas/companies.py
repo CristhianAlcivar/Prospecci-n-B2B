@@ -62,8 +62,17 @@ class TargetCompanyOut(BaseModel):
     contacted_at: datetime | None
     contact_channel: str | None
     contact_note: str | None
+    # Commercial process (derived on read when never set explicitly).
+    sales_stage: str
+    stage_changed_at: datetime | None
+    lost_reason: str
+    # Counts over the company_people roster + legacy key contacts (see
+    # domain/services/company_qualification.py::RosterCounts):
+    # people_count = Empleados tab rows, contact_count = Contactos tab entries,
+    # decision_maker_count = decision-makers among them.
     people_count: int
     contact_count: int
+    decision_maker_count: int = 0
     key_contacts: list[KeyContactOut]
     discovered_at: datetime
     updated_at: datetime
@@ -74,6 +83,8 @@ class TargetCompanyOut(BaseModel):
         c: TargetCompany,
         *,
         people_count: int = 0,
+        contact_count: int | None = None,
+        decision_maker_count: int = 0,
         account_score: int | None = None,
         account_band: str | None = None,
         account_breakdown: dict | None = None,
@@ -121,8 +132,12 @@ class TargetCompanyOut(BaseModel):
             contacted_at=c.contacted_at,
             contact_channel=c.contact_channel,
             contact_note=c.contact_note or None,
+            sales_stage=c.stage,
+            stage_changed_at=c.stage_changed_at,
+            lost_reason=c.lost_reason,
             people_count=people_count,
-            contact_count=c.contact_count,
+            contact_count=c.contact_count if contact_count is None else contact_count,
+            decision_maker_count=decision_maker_count,
             key_contacts=[
                 KeyContactOut(
                     name=k.name,

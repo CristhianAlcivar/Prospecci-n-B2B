@@ -15,6 +15,12 @@ class EcCompanyFilter:
     q: str | None = None  # matches name / activity / ruc
     province: str | None = None
     ciiu: str | None = None  # CIIU code prefix (section letter or detailed)
+    # Sector search: ANY of these CIIU prefixes (see domain/services/sectors).
+    # Codes are exact where the activity text is registry prose the user's
+    # words rarely match. ``sector`` is the catalogue key they came from —
+    # informational (labels, coverage notes), it filters nothing by itself.
+    ciiu_prefixes: tuple[str, ...] = ()
+    sector: str | None = None
     activity: str | None = None  # industry text (matches the CIIU description)
     company_type: str | None = None
     min_revenue: float | None = None

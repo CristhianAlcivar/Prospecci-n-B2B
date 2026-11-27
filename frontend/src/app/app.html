@@ -1,36 +1,107 @@
 @if (user(); as u) {
-  <div class="layout">
+  <div class="layout app-shell">
+    <!-- Menú en pantallas angostas: un checkbox controla el panel (sin lógica en la clase). -->
+    <input #navToggle class="nav-toggle" id="nav-toggle" type="checkbox" aria-label="Abrir o cerrar el menú" />
+    <header class="mobile-bar">
+      <label class="burger" for="nav-toggle" title="Menú">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </label>
+      <b>SETEINFO</b>
+      <button class="mobile-search" type="button" aria-label="Buscar" (click)="openPalette()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      </button>
+    </header>
+    <label class="nav-scrim" for="nav-toggle" aria-hidden="true"></label>
+
     <aside class="sidebar">
       <div class="brand">
-        <div class="logo">T</div>
+        <div class="logo">S</div>
         <div>
-          <b>TIDSEC</b>
+          <b>SETEINFO</b>
           <small>Prospección B2B</small>
         </div>
       </div>
-      <nav class="nav">
+      <button class="search-btn" type="button" (click)="openPalette(); navToggle.checked = false" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <span>Buscar…</span>
+        <kbd aria-hidden="true">{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+        <span class="sr-only">Atajo {{ isMac ? 'Comando' : 'Control' }} K</span>
+      </button>
+      <nav #nav class="nav" aria-label="Navegación principal">
         @for (group of groups; track group.title) {
           <div class="section">{{ group.title }}</div>
           @for (item of group.items; track item.path) {
-            <a [routerLink]="item.path" routerLinkActive="active">
-              <span class="ico">{{ item.icon }}</span>{{ item.label }}
+            @let b = badges()[item.path];
+            <a [routerLink]="item.path" routerLinkActive="active" (click)="navToggle.checked = false">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                @switch (item.path) {
+                  @case ('/buscar') { <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /> }
+                  @case ('/profiles') {
+                    <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+                    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.8 3.5 2.7 3.5 5.7" />
+                  }
+                  @case ('/prioridades') { <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" /> }
+                  @case ('/companies') {
+                    <rect x="4" y="3" width="11" height="18" rx="1.5" />
+                    <path d="M15 9h4a1 1 0 0 1 1 1v11h-5M8 7.5h3M8 11.5h3M8 15.5h3M2.5 21h19" />
+                  }
+                  @case ('/leads') { <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.1 3.6-7 8-7s8 2.9 8 7" /> }
+                  @case ('/messages') { <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7.5 8.5 6 8.5-6" /> }
+                  @case ('/proceso') {
+                    <rect x="3" y="4" width="4.5" height="16" rx="1.2" /><rect x="9.75" y="4" width="4.5" height="10" rx="1.2" />
+                    <rect x="16.5" y="4" width="4.5" height="13" rx="1.2" />
+                  }
+                  @case ('/seguimiento') { <rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m8 12 2.5 2.5L16 9M8 17.5h5" /> }
+                  @case ('/proyectos') { <path d="M3 8a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" /> }
+                  @case ('/investigacion') { <path d="M9.5 3h5M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3M7.5 15h9" /> }
+                  @case ('/knowledge') { <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15ZM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6M9 11h4" /> }
+                  @case ('/import') { <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" /> }
+                  @case ('/pipeline') {
+                    <rect x="3" y="4" width="5" height="16" rx="1.2" /><rect x="9.5" y="4" width="5" height="11" rx="1.2" />
+                    <rect x="16" y="4" width="5" height="7" rx="1.2" />
+                  }
+                  @case ('/agent-runs') { <path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5" /> }
+                  @case ('/dashboard') { <path d="M3 20.5h18M6.5 17v-6M12 17V5M17.5 17V9" /> }
+                  @case ('/settings') {
+                    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" />
+                  }
+                  @default { <circle cx="12" cy="12" r="3" /> }
+                }
+              </svg>
+              <span class="truncate">{{ item.label }}</span>
+              @if (b) {
+                @let v = pulses()[item.path] || 0;
+                @if (b.dot) {
+                  <span class="nav-dot" role="img" [attr.aria-label]="b.label"></span>
+                } @else {
+                  <span class="nav-badge" [class.pulse-a]="v % 2 === 1" [class.pulse-b]="v > 0 && v % 2 === 0" [attr.data-tone]="b.tone" role="img" [attr.aria-label]="b.label">{{ b.count > 99 ? '99+' : b.count }}</span>
+                }
+              }
             </a>
           }
         }
       </nav>
       <div class="foot">
+        <span class="me-avatar" aria-hidden="true">{{ (u.full_name || u.email || '?').slice(0, 1) }}</span>
         <div class="me">
-          <span class="me-name">{{ u.full_name }}</span>
-          <span class="me-email">{{ u.email }}</span>
+          <span class="me-name" [title]="u.full_name">{{ u.full_name }}</span>
+          <span class="me-email" [title]="u.email">{{ u.email }}</span>
         </div>
-        <button class="logout" type="button" (click)="logout()">Cerrar sesión</button>
+        <button class="logout" type="button" (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9" /></svg>
+        </button>
       </div>
     </aside>
 
     <div class="content">
       <router-outlet />
     </div>
+    @if (paletteOpen()) {
+      <app-command-palette [pages]="paletteLinks()" (closed)="paletteOpen.set(false)" />
+    }
   </div>
 } @else {
   <router-outlet />
 }
+
+<app-toast-host />

@@ -264,3 +264,41 @@ def test_extends_name_accepts_the_unlock_and_rejects_a_different_person():
     assert extends_name("María", "Maria Fernanda Salazar")  # accents unify
     assert not extends_name("Kevin", "John Smith")
     assert not extends_name("Alexandra Villota", "Alexandra")
+
+
+# --- same human, written differently ---------------------------------------
+def test_same_person_ignores_order_accents_and_abbreviated_surnames():
+    from app.domain.services.person_name_completion import same_person
+
+    assert same_person("RIBADENEIRA JARAMILLO ALEJANDRO", "Alejandro Ribadeneira Jaramillo")
+    assert same_person("Jose Luis Muñoz A.", "José Luis Muñoz Alarcón")
+    assert same_person("Santiago Diaz", "Diaz Torres Santiago Javier")
+    # An initial that stands for none of the extra tokens is another surname.
+    assert not same_person("Jose Luis Muñoz B.", "José Luis Muñoz Alarcón")
+    # One shared token is not an identity; neither are two different surnames.
+    assert not same_person("Maria", "Maria Salazar")
+    assert not same_person("Pablo Salazar Egas", "Pablo Salazar Mora")
+
+
+def test_match_person_refuses_to_guess_between_two_candidates():
+    from app.domain.services.person_name_completion import match_person
+
+    roster = ["Pablo Salazar Egas", "Pablo Salazar Mora", "Ana Ruiz"]
+    assert match_person("Pablo Salazar", roster) is None
+    assert match_person("pablo salazar mora", roster) == 1
+    assert match_person("Ruiz Ana", roster) == 2
+
+
+def test_fuller_name_prefers_more_detail_and_natural_order_over_registry():
+    from app.domain.services.person_name_completion import fuller_name
+
+    assert fuller_name("Jose Luis Muñoz A.", "José Luis Muñoz Alarcón") == "José Luis Muñoz Alarcón"
+    assert (
+        fuller_name(
+            "Ribadeneira Jaramillo Alejandro",
+            "Alejandro Ribadeneira Jaramillo",
+            current_is_registry=True,
+        )
+        == "Alejandro Ribadeneira Jaramillo"
+    )
+    assert fuller_name("Ana Ruiz", "Ruiz Ana") == "Ana Ruiz"

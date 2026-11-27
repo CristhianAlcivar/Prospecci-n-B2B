@@ -51,6 +51,19 @@ class SqlCompanyPersonRepository(CompanyPersonRepository):
             )
             return [company_person_to_entity(r) for r in s.scalars(stmt).all()]
 
+    def list_by_companies(self, company_ids: list[str]) -> dict[str, list[CompanyPerson]]:
+        ids = list(dict.fromkeys(company_ids))
+        if not ids:
+            return {}
+        with self._sf() as s:
+            stmt = select(CompanyPersonModel).where(
+                CompanyPersonModel.company_id.in_(ids)
+            )
+            out: dict[str, list[CompanyPerson]] = {}
+            for r in s.scalars(stmt).all():
+                out.setdefault(r.company_id, []).append(company_person_to_entity(r))
+            return out
+
     def count_by_company(self, company_id: str) -> int:
         with self._sf() as s:
             stmt = (

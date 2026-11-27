@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..clock import utcnow
+from ..services.person_name_completion import fuller_name
 from ..value_objects.identifiers import new_id
 
 # How real each source is, best first. Lower = more trustworthy. Mirrored (as
@@ -165,4 +166,25 @@ class CompanyPerson:
         # nothing, so it must not lend its label to the other row's data.
         contributed = any(getattr(better, f) for f in _VALUE_FIELDS)
         self.source = better.source if contributed else worse.source
+        return self
+
+    def merge_duplicate(self, other: "CompanyPerson") -> "CompanyPerson":
+        """``absorb`` for a duplicate that is WRITTEN differently ("Ribadeneira
+        Jaramillo Alejandro" from the registry, "Alejandro Ribadeneira
+        Jaramillo" off the company's own site): besides the values, the row
+        takes whichever spelling says more. The registry's verbatim filing
+        stays in ``details["registry_name"]`` either way."""
+        name = fuller_name(
+            self.name, other.name, current_is_registry=self.discovered_by == "supercias"
+        )
+        # "Representante Legal" is the capacity the tax registry files someone
+        # under, not their job: when another channel knows the actual position
+        # ("Gerente General"), that is the title a salesperson needs to see.
+        legal_capacity = (self.title or "").strip().lower() == "representante legal"
+        title = other.title if legal_capacity and other.title else None
+        self.absorb(other)
+        self.name = name
+        if title:
+            self.details["registry_title"] = self.title
+            self.title = title
         return self

@@ -1,0 +1,51 @@
+C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\harness\metrics_rag.py:158: DeprecationWarning: Importing embedding_factory from ragas.embeddings is deprecated. Import directly from ragas.embeddings.base or use modern providers: from ragas.embeddings import OpenAIEmbeddings, GoogleEmbeddings, HuggingFaceEmbeddings
+  emb = embedding_factory("openai", model=CONFIG.embedding_model, client=client)
+Evaluando 810 ejecuciones con RAGAS 0.4.3 (juez: gpt-4o-mini)
+  evaluadas 20/810
+  evaluadas 40/810
+  evaluadas 60/810
+  evaluadas 80/810
+  evaluadas 100/810
+  evaluadas 120/810
+  evaluadas 140/810
+  evaluadas 160/810
+  evaluadas 180/810
+  evaluadas 200/810
+  evaluadas 220/810
+  evaluadas 240/810
+  evaluadas 260/810
+  evaluadas 280/810
+  evaluadas 300/810
+  evaluadas 320/810
+  evaluadas 340/810
+  evaluadas 360/810
+  evaluadas 380/810
+  evaluadas 400/810
+  evaluadas 420/810
+  evaluadas 440/810
+  evaluadas 460/810
+  evaluadas 480/810
+  evaluadas 500/810
+  evaluadas 520/810
+  evaluadas 560/810
+  evaluadas 540/810
+  evaluadas 580/810
+  evaluadas 600/810
+  evaluadas 620/810
+  evaluadas 640/810
+  evaluadas 660/810
+  evaluadas 680/810
+  evaluadas 700/810
+  evaluadas 720/810
+  evaluadas 740/810
+  evaluadas 760/810
+  evaluadas 780/810
+  evaluadas 800/810
+
+Métricas escritas en C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\10_ablation\03_metrics\rag_metrics.csv (810 filas)
+C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\harness\metrics_rag.py:158: DeprecationWarning: Importing embedding_factory from ragas.embeddings is deprecated. Import directly from ragas.embeddings.base or use modern providers: from ragas.embeddings import OpenAIEmbeddings, GoogleEmbeddings, HuggingFaceEmbeddings
+  emb = embedding_factory("openai", model=CONFIG.embedding_model, client=client)
+Evaluando 810 ejecuciones con RAGAS 0.4.3 (juez: gpt-4o-mini)
+  reanudando: 810 ya evaluadas, 0 pendientes
+
+Métricas escritas en C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\10_ablation\03_metrics\rag_metrics.csv (810 filas)

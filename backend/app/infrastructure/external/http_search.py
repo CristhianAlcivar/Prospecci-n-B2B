@@ -68,9 +68,17 @@ class SerperSearch:
         social networks and directories. Used by the web-intel adapter to
         gather deep-research evidence pages — unlike ``find_*``, which
         collapse results to bare domains."""
+        return [r["url"] for r in self.results(query, limit=limit)]
+
+    def results(self, query: str, *, limit: int = 5) -> list[dict]:
+        """Like ``result_urls`` but keeping what Google already says about
+        each result: ``{url, title, snippet}``. The snippet comes free with
+        the API call and is often the very sentence the research needs
+        ("Banco X atiende por WhatsApp..."), so the web-intel adapter uses it
+        as evidence without downloading the page."""
         if not query.strip():
             return []
-        out: list[str] = []
+        out: list[dict] = []
         seen: set[str] = set()
         for item in self._organic(query):
             link = item.get("link") or ""
@@ -78,7 +86,51 @@ class SerperSearch:
             if not dom or dom in seen or _is_denied(dom):
                 continue
             seen.add(dom)
-            out.append(link)
+            out.append(
+                {
+                    "url": link,
+                    "title": str(item.get("title") or "").strip() or None,
+                    "snippet": str(item.get("snippet") or "").strip() or None,
+                }
+            )
+            if len(out) >= limit:
+                break
+        return out
+
+    def raw_results(self, query: str, *, limit: int = 6) -> list[dict]:
+        """Every organic row as ``{url, title, snippet}``, social hosts and
+        repeated domains included — for looking one named person up."""
+        if not query.strip():
+            return []
+        return [
+            {
+                "url": str(item.get("link") or ""),
+                "title": str(item.get("title") or "").strip() or None,
+                "snippet": str(item.get("snippet") or "").strip() or None,
+            }
+            for item in self._organic(query)
+            if item.get("link")
+        ][:limit]
+
+    def profile_results(self, query: str, *, limit: int = 10) -> list[dict]:
+        """LinkedIn profile results (``/in/``) as ``{url, title, snippet}``.
+        ``results`` drops social hosts and keeps one row per domain — right
+        for research, wrong here, where every row is a different person on
+        the same host."""
+        if not query.strip():
+            return []
+        out: list[dict] = []
+        for item in self._organic(query):
+            link = str(item.get("link") or "")
+            if "linkedin.com/in/" not in link:
+                continue
+            out.append(
+                {
+                    "url": link,
+                    "title": str(item.get("title") or "").strip() or None,
+                    "snippet": str(item.get("snippet") or "").strip() or None,
+                }
+            )
             if len(out) >= limit:
                 break
         return out

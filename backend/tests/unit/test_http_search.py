@@ -65,3 +65,28 @@ def test_composite_falls_back_when_primary_raises():
     c = CompositeDomainFinder(_Stub(raise_it=True), _Stub(domain="scrape.com", candidates=["scrape.com"]))
     assert c.find_domain("X") == "scrape.com"
     assert c.find_candidates("X") == ["scrape.com"]
+
+
+def test_results_keep_title_and_snippet(monkeypatch):
+    import httpx
+
+    payload = {
+        "organic": [
+            {"link": "https://www.linkedin.com/company/x", "title": "LI", "snippet": "s"},
+            {"link": "https://diario.ec/acme", "title": "Acme contrata",
+             "snippet": "Acme busca asesores de call center."},
+            {"link": "https://otro.ec/a", "title": "Otro"},
+        ]
+    }
+    monkeypatch.setattr(
+        httpx, "post",
+        lambda *a, **k: httpx.Response(200, json=payload, request=httpx.Request("POST", "https://x")),
+    )
+    s = SerperSearch("k")
+    rows = s.results("acme", limit=5)
+    assert rows == [
+        {"url": "https://diario.ec/acme", "title": "Acme contrata",
+         "snippet": "Acme busca asesores de call center."},
+        {"url": "https://otro.ec/a", "title": "Otro", "snippet": None},
+    ]
+    assert s.result_urls("acme", limit=1) == ["https://diario.ec/acme"]

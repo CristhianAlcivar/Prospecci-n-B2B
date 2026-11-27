@@ -1,9 +1,10 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
+import { StepsWatch } from '../core/steps-watch';
 import {
   EcAppliedFilter,
   EcChatConversationSummary,
@@ -11,8 +12,14 @@ import {
   EcChatResponse,
   EcChatTaskResult,
   EcCompany,
+  ProgressStep,
+  SalesIntel,
 } from '../core/models';
+import { ToastService } from '../core/toast.service';
+import { tierClass } from '../core/tones';
 import { apiError } from '../core/util';
+import { AgentTrace } from '../shared/agent-trace';
+import { SalesIntelCard } from '../shared/sales-intel-card';
 
 interface Turn {
   role: 'user' | 'assistant';
@@ -23,6 +30,8 @@ interface Turn {
   tasks?: EcChatTaskResult[];
   // Preguntas de seguimiento que el backend calculó para este turno.
   suggestions?: string[];
+  // Paso a paso de lo que hicieron los agentes para contestar este turno.
+  steps?: ProgressStep[];
 }
 
 /**
@@ -40,74 +49,84 @@ interface Turn {
  * secuencia explícita — la barra lateral lista los hilos del workspace y
  * abrirlos reproduce la conversación entera (informes y sugerencias
  * incluidos) sin re-ejecutar ninguna búsqueda.
+ *
+ * También INVESTIGA una empresa para venta ("Investiga a <empresa> para
+ * venta", o el botón de cada fila): la ficha de venta (dolor, enfoque,
+ * decisores, señales) aparece en el hilo como un turno más del asistente.
  */
+import { Icon } from '../shared/icon';
 @Component({
   selector: 'app-company-search',
-  imports: [FormsModule, DecimalPipe, DatePipe, RouterLink],
+  imports: [FormsModule, DecimalPipe, DatePipe, RouterLink, AgentTrace, SalesIntelCard, Icon],
   styles: [
     `
-      .layout { display: flex; gap: 16px; align-items: flex-start; }
-      .threads { flex: none; width: 240px; position: sticky; top: 8px; }
-      .threads .card { padding: 10px; }
-      .thread-item { padding: 8px 10px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-      .thread-item:hover { background: var(--surface-2, #f1f5f9); }
-      .thread-item.active { background: var(--primary, #4f46e5); color: #fff; }
-      .thread-item.active .muted { color: #e0e7ff; }
-      .thread-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .thread-meta { font-size: 11px; }
-      @media (max-width: 900px) { .layout { flex-direction: column; } .threads { position: static; width: 100%; } }
+      /* Dos columnas: hilos guardados + conversación. */
+      .chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+      .threads { position: sticky; top: 112px; min-width: 0; }
+      .thread-list { max-height: calc(100vh - 250px); overflow-y: auto; }
+      .thread-item { flex-direction: column; align-items: stretch; gap: 2px; }
+      .thread-title { font-size: 13px; font-weight: 600; }
+      @media (max-width: 1100px) {
+        .chat-layout { grid-template-columns: minmax(0, 1fr); }
+        .threads { position: static; }
+        .thread-list { max-height: 200px; }
+      }
 
-      .chat { flex: 1; min-width: 0; max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-      .bubble-row { display: flex; align-items: flex-end; gap: 6px; }
+      .chat { width: 100%; max-width: 980px; margin: 0 auto; }
+      .state .intro { max-width: 70ch; margin: 0 auto; }
+      .state .starter { justify-content: center; max-width: 720px; margin-top: var(--sp-4); }
+
+      /* Burbujas del hilo */
+      .bubble-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
       .bubble-row.user { justify-content: flex-end; }
       .bubble-msg {
-        padding: 10px 14px; border-radius: 14px; font-size: 14px; max-width: 80%;
-        line-height: 1.45; white-space: pre-line;
+        padding: 10px 14px; border-radius: 14px; font-size: 14px; max-width: min(80%, 72ch);
+        line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere;
       }
-      .bubble-row.user .bubble-msg { background: var(--primary, #4f46e5); color: #fff; border-bottom-right-radius: 4px; }
-      .bubble-row.assistant .bubble-msg { background: var(--surface-2, #f1f5f9); color: var(--text, #0f172a); border-bottom-left-radius: 4px; }
+      .bubble-row.user .bubble-msg { background: var(--primary); color: var(--surface); border-bottom-right-radius: var(--sp-1); }
+      .bubble-row.assistant .bubble-msg {
+        background: var(--surface); color: var(--text); border: 1px solid var(--border);
+        border-bottom-left-radius: var(--sp-1); box-shadow: var(--shadow-xs);
+      }
       /* La secuencia del hilo, discreta: confirma el orden 1,2,3… persistido. */
-      .seqno { font-size: 10px; color: var(--muted, #94a3b8); font-variant-numeric: tabular-nums; }
-      .task-label { font-size: 12px; font-weight: 700; color: var(--muted, #475569); margin: 6px 0 0; text-transform: none; }
-      .task-error { padding: 8px 12px; border-radius: 10px; font-size: 13px; color: var(--neg, #b91c1c); background: var(--neg-bg, #fef2f2); border: 1px solid #fecaca; }
-      .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
-      .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
-      .suggestion { cursor: pointer; border: 1px solid var(--border, #e5e7eb); background: var(--surface, #fff); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; color: var(--muted, #475569); }
-      .suggestion:hover { border-color: var(--primary, #4f46e5); color: var(--primary, #4f46e5); }
-      .sug-hint { font-size: 12px; color: var(--muted, #94a3b8); }
+      .seqno { font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+      /* Paso a paso gráfico de los agentes, bajo la respuesta. */
+      .trace-done { font-size: 12.5px; color: var(--text-2); }
+      .trace-done summary { cursor: pointer; margin-bottom: var(--sp-1); }
+      .trace-live { margin-top: var(--sp-2); }
+      .task-label { font-size: 12.5px; font-weight: 700; color: var(--text-2); margin-top: var(--sp-2); }
 
       /* Informe: los agregados de TODAS las coincidencias. Es la respuesta a
          "¿cuántas hay / dónde están?", que una tabla de 20 filas no responde. */
-      .informe { padding: 12px 14px; }
-      .informe-head { font-size: 12px; font-weight: 700; color: var(--muted, #475569); margin-bottom: 10px; }
-      .kpis { display: flex; flex-wrap: wrap; gap: 8px; }
-      .kpi { flex: 1 1 120px; min-width: 110px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2, #f8fafc); border: 1px solid var(--border, #e5e7eb); }
-      .kpi b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--text, #0f172a); }
-      .kpi span { font-size: 11.5px; color: var(--muted, #64748b); line-height: 1.3; display: block; }
-      .bars { margin-top: 12px; }
-      .bars-title { font-size: 11.5px; font-weight: 600; color: var(--muted, #64748b); margin-bottom: 5px; }
-      .bar-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: 12.5px; }
-      .bar-label { flex: none; width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text, #0f172a); }
-      .bar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2, #f1f5f9); overflow: hidden; }
-      .bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary, #4f46e5); }
-      .bar-num { flex: none; width: 74px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #64748b); }
-      @media (max-width: 560px) { .bar-label { width: 88px; } }
-      .composer { position: sticky; bottom: 0; display: flex; gap: 8px; padding-top: 8px; background: var(--bg, #fff); }
-      .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .empty-hint { color: var(--muted, #64748b); text-align: center; padding: 30px 10px; }
-      /* Soft-red pill shown ONLY for non-ACTIVA companies (in dissolution /
-         liquidation) — the healthy majority spends zero pixels on status. */
-      .status-bad { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; vertical-align: middle; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; }
-      .tel { color: inherit; text-decoration: none; }
-      .tel:hover { color: var(--primary, #4f46e5); text-decoration: underline; }
+      .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
+      .insight-grid .stat { text-align: left; background: var(--surface-2); }
+      .bar-row { display: flex; align-items: center; gap: var(--sp-2); padding: 3px 0; font-size: 12.5px; }
+      .bar-label { flex: none; width: 140px; color: var(--text); }
+      .bar-label.wide { flex: 1; width: auto; min-width: 0; }
+      .bar-num { flex: none; min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+      @media (max-width: 560px) { .bar-label { width: 92px; } }
+
+      /* Tabla de resultados */
+      .co-name { min-width: 220px; }
+      .tel:hover { color: var(--primary); text-decoration: underline; }
       /* Registry names are long ("GONZALEZ RODRIGUEZ JUAN CARLOS…"): clamp the
          cell and let the tooltip carry the full name. */
       .rep { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       /* Grey = the "representative" is another company, not a person to call. */
-      .rep-company { color: var(--muted, #94a3b8); }
+      .rep-company { color: var(--muted-2); }
       /* Discreet chevron: the whole row opens the registry record (/buscar/:ruc),
          and this is the only visual hint besides cursor/hover. */
-      .chev { color: var(--muted, #94a3b8); font-size: 16px; text-align: right; width: 24px; }
+      .chev { color: var(--muted-2); font-size: 16px; text-align: right; width: 24px; }
+
+      /* El redactor queda pegado abajo mientras se recorre el hilo. */
+      .composer {
+        position: sticky; bottom: 0; z-index: 2; padding: var(--sp-3) 0 var(--sp-4);
+        background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+      }
+      .composer-box {
+        padding: var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius);
+        background: var(--surface); box-shadow: var(--shadow-md);
+      }
     `,
   ],
   template: `
@@ -115,229 +134,287 @@ interface Turn {
       <div>
         <h1>Asistente de prospección · Ecuador</h1>
         <div class="sub">
-          Pídeme empresas, pregúntame por el panorama de un sector o pídeme criterio: trabajo sobre el registro oficial (SuperCías).
-          @if (catalogTotal) { <b>{{ catalogTotal | number }}</b> empresas
-            @if (catalogYear) { · datos {{ catalogYear }} } }
+          Pídeme empresas, el panorama de un sector, criterio para priorizar o que investigue una empresa para venta: trabajo sobre el registro oficial (SuperCías) y la web.
         </div>
       </div>
+      @if (catalogTotal) {
+        <div class="actions">
+          <span class="badge lg" title="Empresas en el catálogo SuperCías cargado">
+            <b>{{ catalogTotal | number }}</b> empresas
+            @if (catalogYear) { · datos {{ catalogYear }} }
+          </span>
+        </div>
+      }
     </div>
 
     <div class="page">
-      <div class="layout">
+      <div class="chat-layout">
         <aside class="threads">
           <div class="card">
-            <button class="btn primary" style="width:100%" (click)="newConversation()">+ Nueva conversación</button>
-            @if (threads.length) {
-              <div style="margin-top:10px; display:flex; flex-direction:column; gap:2px">
-                @for (c of threads; track c.id) {
-                  <div class="thread-item" [class.active]="c.id === activeId" (click)="openConversation(c.id)">
-                    <span class="thread-title">{{ c.title || 'Sin título' }}</span>
-                    <span class="thread-meta muted">{{ c.message_count }} mensajes · {{ c.updated_at | date: 'dd/MM HH:mm' }}</span>
+            <div class="bd tight stack md">
+              <button class="btn primary block" (click)="newConversation()">+ Nueva conversación</button>
+              @if (threads.length) {
+                <div>
+                  <div class="section-title">Conversaciones</div>
+                  <div class="list thread-list">
+                    @for (c of threads; track c.id) {
+                      <div class="list-item thread-item" [class.active]="c.id === activeId" (click)="openConversation(c.id)">
+                        <span class="thread-title truncate">{{ c.title || 'Sin título' }}</span>
+                        <span class="muted text-xs">{{ c.message_count }} mensajes · {{ c.updated_at | date: 'dd/MM HH:mm' }}</span>
+                      </div>
+                    }
                   </div>
-                }
-              </div>
-            } @else {
-              <div class="muted small" style="margin-top:10px; text-align:center">Aún no hay conversaciones guardadas.</div>
-            }
+                </div>
+              } @else {
+                <div class="muted small text-center">Aún no hay conversaciones guardadas.</div>
+              }
+            </div>
           </div>
         </aside>
 
-        <div class="chat">
-        @if (!turns.length && !loadingThread) {
-          <div class="empty-hint">
-            <div style="font-size:30px">💬</div>
-            <h3 style="margin:8px 0 4px">¿En qué te ayudo?</h3>
-            <div>
-              Escríbelo como se lo dirías a un colega: pídeme una <b>lista</b> ("call centers en Guayas"),
-              pregúntame por el <b>panorama</b> ("¿en qué provincia se concentran?") o pídeme <b>criterio</b>
-              ("¿a cuáles llamo primero?"). Cada conversación guarda su historial, así que puedes refinar
-              con "de esas, solo las de Guayas". Por ejemplo:
+        <div class="chat stack">
+          @if (!turns.length && !loadingThread) {
+            <div class="state">
+              <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="message" [size]="20" /></span>
+              <h4>¿En qué te ayudo?</h4>
+              <div class="intro">
+                Escríbelo como se lo dirías a un colega: pídeme una <b>lista</b> ("call centers en Guayas"),
+                pregúntame por el <b>panorama</b> ("¿en qué provincia se concentran?"), pídeme <b>criterio</b>
+                ("¿a cuáles llamo primero?") o que <b>investigue una empresa para venta</b>
+                ("Investiga a Konecta para venta": te devuelvo dolor probable, con qué abrir la llamada,
+                decisores y señales de compra; tarda cerca de un minuto). Cada conversación guarda su historial, así que puedes refinar
+                con "de esas, solo las de Guayas". Por ejemplo:
+              </div>
+              <div class="chips starter">
+                @for (s of suggestions; track s) {
+                  <span class="chip" (click)="useSuggestion(s)">{{ s }}</span>
+                }
+              </div>
             </div>
-            <div class="suggestions" style="justify-content:center">
-              @for (s of suggestions; track s) {
-                <span class="suggestion" (click)="useSuggestion(s)">{{ s }}</span>
-              }
+          }
+          @if (loadingThread) {
+            <div class="state sm"><span class="loading-inline"><span class="spinner sm"></span> Cargando conversación…</span></div>
+          }
+
+          @for (t of turns; track $index; let isLast = $last) {
+            <div class="bubble-row {{ t.role }}">
+              @if (t.role === 'assistant' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
+              <div class="bubble-msg">{{ t.text }}</div>
+              @if (t.role === 'user' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
             </div>
-          </div>
-        }
-        @if (loadingThread) {
-          <div class="empty-hint"><span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Cargando conversación…</div>
-        }
 
-        @for (t of turns; track $index; let isLast = $last) {
-          <div class="bubble-row {{ t.role }}">
-            @if (t.role === 'assistant' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
-            <div class="bubble-msg">{{ t.text }}</div>
-            @if (t.role === 'user' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
-          </div>
-
-          @if (t.role === 'assistant') {
-            @for (task of t.tasks ?? []; track $index) {
-              @if ((t.tasks ?? []).length > 1 && task.label) {
-                <div class="task-label">{{ task.label }} · {{ task.total | number }} coincidencias</div>
+            @if (t.role === 'assistant') {
+              @if ((t.steps ?? []).length) {
+                <details class="trace-done">
+                  <summary>Ver qué hizo cada agente ({{ agentCount(t.steps) }} agentes)</summary>
+                  <app-agent-trace [steps]="t.steps ?? []" />
+                </details>
               }
-              @if (task.error) {
-                <div class="task-error">⚠️ No se pudo ejecutar esta búsqueda.</div>
-              }
-              @if (hasFilter(task.applied_filter)) {
-                <div class="filter-chips">
-                  @if (task.applied_filter.q) { <span class="badge blue">🔎 {{ task.applied_filter.q }}</span> }
-                  @if (task.applied_filter.province) { <span class="badge gray">📍 {{ task.applied_filter.province }}</span> }
-                  @if (task.applied_filter.min_revenue) { <span class="badge gray">ventas ≥ {{ money(task.applied_filter.min_revenue) }}</span> }
-                  @if (task.applied_filter.max_revenue) { <span class="badge gray">ventas ≤ {{ money(task.applied_filter.max_revenue) }}</span> }
-                  @if (task.applied_filter.min_employees) { <span class="badge gray">≥ {{ task.applied_filter.min_employees }} empleados</span> }
-                  @if (task.applied_filter.max_employees) { <span class="badge gray">≤ {{ task.applied_filter.max_employees }} empleados</span> }
-                  @if (task.applied_filter.exclude_defunct) { <span class="badge gray">sin empresas en liquidación</span> }
-                  @if (task.applied_filter.legal_status) { <span class="badge gray">{{ statusChip(task.applied_filter.legal_status!) }}</span> }
-                  @if (task.applied_filter.city) { <span class="badge gray">📍 {{ task.applied_filter.city }}</span> }
-                  @if (task.applied_filter.has_phone) { <span class="badge gray">con teléfono ☎</span> }
-                </div>
-              }
-              <!-- Informe: agregados de TODAS las coincidencias (solo en los
-                   turnos de consulta). Responde "¿cuántas y dónde?", que la
-                   tabla de 20 filas no puede responder. -->
-              @if (task.insight; as ins) {
-                @if (ins.total) {
-                  <div class="card informe">
-                    <div class="informe-head">📊 Panorama de las {{ ins.total | number }} coincidencias</div>
-                    <div class="kpis">
-                      <div class="kpi">
-                        <b>{{ ins.with_phone | number }}</b>
-                        <span>con teléfono marcable ({{ pct(ins.with_phone, ins.total) }}%)</span>
+              @for (task of t.tasks ?? []; track $index) {
+                @if ((t.tasks ?? []).length > 1 && task.label && task.kind !== 'investigar') {
+                  <div class="task-label">{{ task.label }} · {{ task.total | number }} coincidencias</div>
+                }
+                @if (task.error) {
+                  <div class="alert error sm">No se pudo ejecutar esta búsqueda.</div>
+                }
+                @if (hasFilter(task.applied_filter)) {
+                  <div class="chips">
+                    @if (task.applied_filter.sector_label) { <span class="badge blue" title="Filtrado por el código oficial de actividad (CIIU)">🏷 {{ task.applied_filter.sector_label }}</span> }
+                    @if (task.applied_filter.q) { <span class="badge blue">🔎 {{ task.applied_filter.q }}</span> }
+                    @if (task.applied_filter.province) { <span class="badge gray">📍 {{ task.applied_filter.province }}</span> }
+                    @if (task.applied_filter.min_revenue) { <span class="badge gray">ventas ≥ {{ money(task.applied_filter.min_revenue) }}</span> }
+                    @if (task.applied_filter.max_revenue) { <span class="badge gray">ventas ≤ {{ money(task.applied_filter.max_revenue) }}</span> }
+                    @if (task.applied_filter.min_employees) { <span class="badge gray">≥ {{ task.applied_filter.min_employees }} empleados</span> }
+                    @if (task.applied_filter.max_employees) { <span class="badge gray">≤ {{ task.applied_filter.max_employees }} empleados</span> }
+                    @if (task.applied_filter.exclude_defunct) { <span class="badge gray">sin empresas en liquidación</span> }
+                    @if (task.applied_filter.legal_status) { <span class="badge gray">{{ statusChip(task.applied_filter.legal_status!) }}</span> }
+                    @if (task.applied_filter.city) { <span class="badge gray">📍 {{ task.applied_filter.city }}</span> }
+                    @if (task.applied_filter.has_phone) { <span class="badge gray">con teléfono ☎</span> }
+                  </div>
+                }
+                <!-- Ficha de venta (turnos "investigar" o el botón de la fila). El
+                     reintento con dominio reemplaza ESTA ficha, no añade otra. -->
+                @if (task.sales_intel; as si) {
+                  <div class="card pad">
+                    <app-sales-intel-card [intel]="si" [busy]="!!investigating"
+                      (retryDomain)="investigate(si.ruc, si.name || si.commercial_name || si.ruc, $event, task)" />
+                  </div>
+                }
+                <!-- Informe: agregados de TODAS las coincidencias (solo en los
+                     turnos de consulta). Responde "¿cuántas y dónde?", que la
+                     tabla de 20 filas no puede responder. -->
+                @if (task.insight; as ins) {
+                  @if (ins.total) {
+                    <div class="card">
+                      <div class="hd"><h3>Panorama de las {{ ins.total | number }} coincidencias</h3></div>
+                      <div class="bd stack">
+                        <div class="insight-grid">
+                          <div class="stat">
+                            <div class="n">{{ ins.with_phone | number }}</div>
+                            <div class="l">con teléfono marcable ({{ pct(ins.with_phone, ins.total) }}%)</div>
+                          </div>
+                          <div class="stat">
+                            <div class="n">{{ ins.high_fit | number }}</div>
+                            <div class="l">alta afinidad con contact center</div>
+                          </div>
+                          <div class="stat">
+                            <div class="n">{{ ins.with_financials | number }}</div>
+                            <div class="l">con estados financieros</div>
+                          </div>
+                          @if (ins.revenue_total) {
+                            <div class="stat"><div class="n">{{ money(ins.revenue_total) }}</div><div class="l">facturación sumada</div></div>
+                          }
+                          @if (avgEmployees(ins); as avg) {
+                            <div class="stat"><div class="n">{{ avg | number }}</div><div class="l">empleados promedio</div></div>
+                          }
+                        </div>
+                        @if (ins.by_province.length > 1) {
+                          <div>
+                            <div class="section-title">Por provincia</div>
+                            @for (b of ins.by_province; track b.label) {
+                              <div class="bar-row">
+                                <span class="bar-label truncate" [title]="b.label">{{ b.label }}</span>
+                                <span class="meter grow">
+                                  <i [style.width.%]="share(b.count, ins.by_province[0].count)"></i>
+                                </span>
+                                <span class="bar-num">{{ b.count | number }} · {{ pct(b.count, ins.total) }}%</span>
+                              </div>
+                            }
+                          </div>
+                        }
+                        @if (ins.by_activity.length > 1) {
+                          <div>
+                            <div class="section-title">Actividades más frecuentes</div>
+                            @for (b of ins.by_activity; track b.label) {
+                              <div class="bar-row">
+                                <span class="bar-label wide truncate" [title]="b.label">{{ b.label }}</span>
+                                <span class="bar-num">{{ b.count | number }}</span>
+                              </div>
+                            }
+                          </div>
+                        }
                       </div>
-                      <div class="kpi">
-                        <b>{{ ins.high_fit | number }}</b>
-                        <span>alta afinidad con contact center</span>
-                      </div>
-                      <div class="kpi">
-                        <b>{{ ins.with_financials | number }}</b>
-                        <span>con estados financieros</span>
-                      </div>
-                      @if (ins.revenue_total) {
-                        <div class="kpi"><b>{{ money(ins.revenue_total) }}</b><span>facturación sumada</span></div>
-                      }
-                      @if (avgEmployees(ins); as avg) {
-                        <div class="kpi"><b>{{ avg | number }}</b><span>empleados promedio</span></div>
-                      }
                     </div>
-                    @if (ins.by_province.length > 1) {
-                      <div class="bars">
-                        <div class="bars-title">Por provincia</div>
-                        @for (b of ins.by_province; track b.label) {
-                          <div class="bar-row">
-                            <span class="bar-label" [title]="b.label">{{ b.label }}</span>
-                            <span class="bar-track">
-                              <span class="bar-fill" [style.width.%]="share(b.count, ins.by_province[0].count)"></span>
-                            </span>
-                            <span class="bar-num">{{ b.count | number }} · {{ pct(b.count, ins.total) }}%</span>
-                          </div>
-                        }
-                      </div>
-                    }
-                    @if (ins.by_activity.length > 1) {
-                      <div class="bars">
-                        <div class="bars-title">Actividades más frecuentes</div>
-                        @for (b of ins.by_activity; track b.label) {
-                          <div class="bar-row">
-                            <span class="bar-label" style="width:auto; flex:1" [title]="b.label">{{ b.label }}</span>
-                            <span class="bar-num">{{ b.count | number }}</span>
-                          </div>
-                        }
+                  }
+                }
+                @if (task.results.length) {
+                  <div class="card">
+                    <div class="table-wrap">
+                      <table class="tbl">
+                        <thead><tr><th>Empresa</th><th class="num" title="Probabilidad de que necesite un contact center tipo Genesys (sector + tamaño + ventas)">Genesys</th><th>Teléfono</th><th>Representante</th><th>Ciudad</th><th class="num">Facturación</th><th class="num">Empleados</th><th class="actions"></th><th></th></tr></thead>
+                        <tbody>
+                          @for (c of ranked(task); track c.id) {
+                            <!-- Activity lives in the row tooltip: it is context, not
+                                 something a seller scans column-by-column. The whole
+                                 row opens the registry record (cursor/hover come from
+                                 the global .tbl styles). -->
+                            <tr [routerLink]="['/buscar', c.ruc]" [title]="c.activity || ''">
+                              <td class="co-name">
+                                <div class="cell-name">
+                                  {{ c.name }}
+                                  @if (inactive(c)) { <span class="badge red ml-1" title="Situación legal en el registro — no está activa">{{ c.legal_status }}</span> }
+                                </div>
+                                <div class="cell-sub mono">{{ c.ruc }}</div>
+                              </td>
+                              <td class="num">
+                                <span class="badge {{ tierCls(c.genesys_tier) }}" [title]="c.genesys_reason">
+                                  {{ c.genesys_score }} · {{ c.genesys_tier }}
+                                </span>
+                              </td>
+                              <td class="small nowrap">
+                                <!-- stopPropagation: tapping the phone must dial, not
+                                     also navigate the row to the detail page. -->
+                                @if (c.phone) { <a class="tel mono" [href]="'tel:' + c.phone" (click)="$event.stopPropagation()">{{ c.phone }}</a> }
+                                @else { <span class="muted">—</span> }
+                              </td>
+                              <td class="small">
+                                @if (c.legal_rep_name) {
+                                  <div class="rep" [class.rep-company]="c.legal_rep_is_company" [title]="repTitle(c)">{{ c.legal_rep_name }}</div>
+                                  @if (c.legal_rep_title) { <div class="rep muted small">{{ c.legal_rep_title }}</div> }
+                                } @else { <span class="muted">—</span> }
+                              </td>
+                              <td class="small">{{ c.city || c.province || '—' }}</td>
+                              <td class="num">{{ c.revenue !== null && c.revenue !== undefined ? money(c.revenue) : '—' }}</td>
+                              <td class="num">{{ c.employees !== null && c.employees !== undefined ? (c.employees | number) : '—' }}</td>
+                              <td class="actions">
+                                <!-- stopPropagation: la acción no debe abrir además la ficha del registro. -->
+                                <button class="btn sm" (click)="$event.stopPropagation(); investigate(c.ruc, c.name)" [disabled]="!!investigating || loading"
+                                  title="Investiga la web de la empresa y arma el enfoque de llamada (tarda entre 1 y 3 minutos)">Investigar para venta</button>
+                              </td>
+                              <td class="chev">›</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (task.total > task.results.length) {
+                      <div class="ft muted small">
+                        Mostrando {{ task.results.length }} de {{ task.total | number }} coincidencias — afina con más criterios (provincia, tamaño, sector).
                       </div>
                     }
                   </div>
                 }
               }
-              @if (task.results.length) {
-                <div class="card">
-                  <div class="table-wrap" style="border:0">
-                    <table class="tbl">
-                      <thead><tr><th>Empresa</th><th class="num" title="Probabilidad de que necesite un contact center tipo Genesys (sector + tamaño + ventas)">Genesys</th><th>Teléfono</th><th>Representante</th><th>Ciudad</th><th class="num">Facturación</th><th class="num">Empleados</th><th></th></tr></thead>
-                      <tbody>
-                        @for (c of ranked(task); track c.id) {
-                          <!-- Activity lives in the row tooltip: it is context, not
-                               something a seller scans column-by-column. The whole
-                               row opens the registry record (cursor/hover come from
-                               the global .tbl styles). -->
-                          <tr [routerLink]="['/buscar', c.ruc]" [title]="c.activity || ''">
-                            <td class="cell-name">
-                              {{ c.name }} <span class="muted small mono">{{ c.ruc }}</span>
-                              @if (inactive(c)) { <span class="status-bad" title="Situación legal en el registro — no está activa">{{ c.legal_status }}</span> }
-                            </td>
-                            <td class="num">
-                              <span class="badge" [title]="c.genesys_reason"
-                                [style.background]="genesysBg(c.genesys_tier)"
-                                [style.color]="genesysColor(c.genesys_tier)"
-                                [style.border]="'1px solid ' + genesysColor(c.genesys_tier) + '40'">
-                                {{ c.genesys_score }} · {{ c.genesys_tier }}
-                              </span>
-                            </td>
-                            <td class="small">
-                              <!-- stopPropagation: tapping the phone must dial, not
-                                   also navigate the row to the detail page. -->
-                              @if (c.phone) { <a class="tel mono" [href]="'tel:' + c.phone" (click)="$event.stopPropagation()">{{ c.phone }}</a> }
-                              @else { <span class="muted">—</span> }
-                            </td>
-                            <td class="small">
-                              @if (c.legal_rep_name) {
-                                <div class="rep" [class.rep-company]="c.legal_rep_is_company" [title]="repTitle(c)">{{ c.legal_rep_name }}</div>
-                                @if (c.legal_rep_title) { <div class="rep muted small">{{ c.legal_rep_title }}</div> }
-                              } @else { <span class="muted">—</span> }
-                            </td>
-                            <td class="small">{{ c.city || c.province || '—' }}</td>
-                            <td class="num">{{ c.revenue !== null && c.revenue !== undefined ? money(c.revenue) : '—' }}</td>
-                            <td class="num">{{ c.employees !== null && c.employees !== undefined ? (c.employees | number) : '—' }}</td>
-                            <td class="chev">›</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                  @if (task.total > task.results.length) {
-                    <div class="muted small" style="padding:8px 14px">
-                      Mostrando {{ task.results.length }} de {{ task.total | number }} coincidencias — afina con más criterios (provincia, tamaño, sector).
-                    </div>
+              <!-- Sugerencias del turno: solo bajo la ÚLTIMA respuesta, que es
+                   donde el usuario está decidiendo qué preguntar ahora. -->
+              @if (isLast && !loading && (t.suggestions ?? []).length) {
+                <div class="chips">
+                  <span class="muted small">Sigue con:</span>
+                  @for (s of t.suggestions ?? []; track s) {
+                    <span class="chip" (click)="useSuggestion(s)">{{ s }}</span>
                   }
                 </div>
               }
             }
-            <!-- Sugerencias del turno: solo bajo la ÚLTIMA respuesta, que es
-                 donde el usuario está decidiendo qué preguntar ahora. -->
-            @if (isLast && !loading && (t.suggestions ?? []).length) {
-              <div class="suggestions">
-                <span class="sug-hint">Sigue con:</span>
-                @for (s of t.suggestions ?? []; track s) {
-                  <span class="suggestion" (click)="useSuggestion(s)">{{ s }}</span>
-                }
-              </div>
-            }
           }
-        }
 
-        @if (loading) {
-          <div class="bubble-row assistant"><div class="bubble-msg"><span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Planificando y buscando…</div></div>
-        }
-        @if (error) {
-          <div style="padding:10px 14px; border-radius:10px; color:var(--neg); background:var(--neg-bg); border:1px solid #fecaca">⚠️ {{ error }}</div>
-        }
+          @if (loading) {
+            <div class="bubble-row assistant"><div class="bubble-msg"><span class="spinner sm"></span>
+              @if (researching) { Investigando para venta… Lee el sitio de la empresa, busca en la web y arma el enfoque: tarda entre 1 y 3 minutos. }
+              @else { Planificando y buscando… }
+            </div></div>
+          }
+          @if (investigating) {
+            <div class="bubble-row assistant"><div class="bubble-msg"><span class="spinner sm"></span> Investigando a {{ investigating }} para venta… Lee su sitio, busca en la web y arma el enfoque: tarda entre 1 y 3 minutos.</div></div>
+          }
+          @if ((loading || investigating) && steps.length) {
+            <app-agent-trace class="trace-live" [steps]="steps" [live]="true" />
+          }
+          @if (error) {
+            <div class="alert error">{{ error }}</div>
+          }
 
-        <div class="composer">
-          <input class="input" style="flex:1" placeholder="Ej: BPOs en Pichincha con ventas sobre 1 millón y más de 50 empleados"
-            [(ngModel)]="draft" (keyup.enter)="send()" [disabled]="loading" />
-          <button class="btn primary" (click)="send()" [disabled]="loading || draft.trim().length < 3">Enviar</button>
-        </div>
+          <div class="composer">
+            <div class="composer-box input-row">
+              <input class="input" placeholder="Ej: BPOs en Pichincha con ventas sobre 1 millón y más de 50 empleados"
+                [(ngModel)]="draft" (keyup.enter)="send()" [disabled]="loading || !!investigating" />
+              <button class="btn primary" (click)="send()" [disabled]="loading || !!investigating || draft.trim().length < 3">Enviar</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   `,
 })
-export class CompanySearchPage implements OnInit {
+export class CompanySearchPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private toast = inject(ToastService);
 
   turns: Turn[] = [];
   draft = '';
   loading = false;
   loadingThread = false;
+  // Nombre de la empresa en investigación (null = ninguna). Una a la vez: cada
+  // investigación es larga y cara en búsquedas web.
+  investigating: string | null = null;
+  // El turno en curso es una investigación (≈1 min), no una búsqueda en el
+  // registro (instantánea): cambia el texto de espera.
+  researching = false;
+  // Lo que los agentes van reportando mientras se espera la respuesta.
+  private watch = new StepsWatch(this.api);
+  get steps(): ProgressStep[] {
+    return this.watch.steps;
+  }
   error: string | null = null;
   catalogTotal = 0;
   catalogYear: number | null = null;
@@ -352,6 +429,7 @@ export class CompanySearchPage implements OnInit {
     'Call centers en Pichincha con más de 100 empleados',
     '¿En qué provincia se concentran los call centers?',
     'Las BPO más grandes del Ecuador por facturación',
+    'Investiga a Banco Pichincha para venta',
     '¿Cuántas empresas de software en Guayas tienen teléfono?',
   ];
 
@@ -381,7 +459,7 @@ export class CompanySearchPage implements OnInit {
   }
 
   openConversation(id: string): void {
-    if (this.loading || id === this.activeId) return;
+    if (this.loading || this.investigating || id === this.activeId) return;
     this.loadingThread = true;
     this.error = null;
     this.turns = [];
@@ -394,10 +472,11 @@ export class CompanySearchPage implements OnInit {
           role: m.role,
           text: m.content,
           seq: m.seq,
-          tasks: m.role === 'assistant' ? (m.payload?.tasks ?? []) : undefined,
+          tasks: m.role === 'assistant' ? this.normTasks(m.payload?.tasks) : undefined,
           // Las sugerencias se guardaron con el turno: el hilo se reabre con
           // los mismos chips con los que se respondió.
           suggestions: m.role === 'assistant' ? (m.payload?.suggestions ?? []) : undefined,
+          steps: m.role === 'assistant' ? (m.payload?.trace ?? []) : undefined,
         }));
       },
       error: (e) => {
@@ -414,12 +493,15 @@ export class CompanySearchPage implements OnInit {
 
   send(): void {
     const message = this.draft.trim();
-    if (message.length < 3 || this.loading) return;
+    if (message.length < 3 || this.loading || this.investigating) return;
     this.turns.push({ role: 'user', text: message, seq: null });
     this.draft = '';
     this.loading = true;
     this.error = null;
-    this.api.ecChat(message, this.activeId).subscribe({
+    this.researching = /investiga|ficha de venta|llamada con|^(es|s[ií])\b/i.test(message);
+    const research = this.researching;
+    const progressId = this.watch.start();
+    this.api.ecChat(message, this.activeId, progressId).subscribe({
       next: (res) => {
         this.loading = false;
         // El backend confirma el hilo y la posición de cada turno.
@@ -433,13 +515,96 @@ export class CompanySearchPage implements OnInit {
           tasks: this.toTasks(res),
           suggestions: res.suggestions ?? [],
         });
+        const answered = this.turns[this.turns.length - 1];
+        this.watch.stop((steps) => (answered.steps = steps));
         this.refreshThreads();
+        // Una investigación tarda minutos: el aviso llega aunque se esté mirando otra cosa.
+        if (research) this.intelToast(answered.tasks);
       },
       error: (e) => {
         this.loading = false;
+        this.watch.stop();
+        // El error se queda en el hilo, junto al mensaje que falló (no se repite en aviso).
         this.error = apiError(e);
       },
     });
+  }
+
+  /** Investiga una empresa del registro para venta y pinta la ficha en el hilo.
+   * Siempre que se puede va POR EL CHAT (el orquestador reconoce estas frases
+   * sin LLM): así el turno queda guardado en el hilo y la respuesta trae el
+   * criterio del asesor. Solo el reintento con dominio sobre una ficha que ya
+   * no es el último turno usa el endpoint directo y actualiza esa ficha en
+   * sitio (`replace`), sin persistirse. */
+  investigate(ruc: string, name: string, domain?: string, replace?: EcChatTaskResult): void {
+    if (this.investigating || this.loading) return;
+    if (!replace) {
+      this.useSuggestion(`Investiga a ${name} (RUC ${ruc}) para venta`);
+      return;
+    }
+    const last = this.turns[this.turns.length - 1];
+    if (domain && last?.tasks?.includes(replace)) {
+      this.useSuggestion(`Es ${domain}`);
+      return;
+    }
+    if (!replace) {
+      this.turns.push({ role: 'user', text: `Investigar para venta: ${name}`, seq: null });
+    }
+    this.investigating = name;
+    this.error = null;
+    const progressId = this.watch.start();
+    this.api.salesIntel(ruc, { domain, progressId }).subscribe({
+      next: (intel) => {
+        this.investigating = null;
+        this.watch.stop();
+        if (replace) {
+          replace.sales_intel = intel;
+        } else {
+          this.turns.push({ role: 'assistant', text: this.intelText(intel, name), seq: null, tasks: [this.intelTask(intel, name)] });
+        }
+        this.intelToast([this.intelTask(intel, name)]);
+      },
+      error: (e) => {
+        this.investigating = null;
+        this.watch.stop();
+        // Reintento sobre una ficha antigua del hilo: el aviso global se ve aunque esté lejos.
+        this.toast.error(`No se pudo investigar a ${name}: ${apiError(e)}`);
+      },
+    });
+  }
+
+  /** Resultado de una investigación para venta (por chat o directa). */
+  private intelToast(tasks: EcChatTaskResult[] | undefined): void {
+    const intel = tasks?.find((t) => t.kind === 'investigar' && t.sales_intel)?.sales_intel;
+    if (!intel) return;
+    if (intel.status === 'needs_domain') {
+      this.toast.info('Falta confirmar el sitio web de la empresa: indícalo en la ficha');
+    } else {
+      const band = intel.account_band ? ` · banda ${intel.account_band}` : '';
+      this.toast.success(`Ficha de venta de ${intel.name || 'la empresa'} lista${band}`);
+    }
+  }
+
+  agentCount(steps: ProgressStep[] | undefined): number {
+    return new Set((steps ?? []).map((s) => s.agent || 'orquestador')).size;
+  }
+
+  ngOnDestroy(): void {
+    this.watch.clear();
+  }
+
+  /** Un turno "investigar" puede venir sin `results` (y uno antiguo sin
+   * `kind`/`sales_intel`): se normaliza aquí para que la plantilla no dependa de ello. */
+  private normTasks(tasks: EcChatTaskResult[] | undefined): EcChatTaskResult[] {
+    return (tasks ?? []).map((t) => ({ ...t, results: t.results ?? [], total: t.total ?? 0 }));
+  }
+
+  private intelTask(intel: SalesIntel, name: string): EcChatTaskResult {
+    return { label: name, lookup: false, applied_filter: {} as EcAppliedFilter, total: 0, results: [], kind: 'investigar', sales_intel: intel };
+  }
+
+  private intelText(intel: SalesIntel, name: string): string {
+    return intel.status === 'needs_domain' ? intel.message : `Ficha de venta de ${intel.name || name}:`;
   }
 
   /** Tareas del turno: las del orquestador, o (backend antiguo) la forma
@@ -447,7 +612,7 @@ export class CompanySearchPage implements OnInit {
    * Un array VACÍO es legítimo — una consulta respondida con el historial no
    * ejecuta ninguna tarea — así que solo se reconstruye si no viene el campo. */
   private toTasks(res: EcChatResponse): EcChatTaskResult[] {
-    if (res.tasks) return res.tasks;
+    if (res.tasks) return this.normTasks(res.tasks);
     return [
       {
         label: '',
@@ -462,7 +627,7 @@ export class CompanySearchPage implements OnInit {
   hasFilter(f: EcAppliedFilter | undefined): boolean {
     if (!f) return false;
     return !!(
-      f.q || f.province || f.min_revenue || f.max_revenue ||
+      f.q || f.sector_label || f.province || f.min_revenue || f.max_revenue ||
       f.min_employees || f.max_employees ||
       f.legal_status || f.city || f.has_phone || f.exclude_defunct
     );
@@ -499,12 +664,9 @@ export class CompanySearchPage implements OnInit {
     return `solo ${status.trim().toLowerCase()}`;
   }
 
-  genesysColor(tier: string): string {
-    return tier === 'alto' ? '#dc2626' : tier === 'medio' ? '#d97706' : '#64748b';
-  }
-
-  genesysBg(tier: string): string {
-    return tier === 'alto' ? '#fef2f2' : tier === 'medio' ? '#fffbeb' : '#f1f5f9';
+  /** Encaje Genesys: alto = verde, medio = ámbar, bajo = pizarra (core/tones.ts). Alto nunca es rojo. */
+  tierCls(tier: string): string {
+    return tierClass(tier);
   }
 
   /** Porcentaje redondeado sobre el total del conjunto analizado. */

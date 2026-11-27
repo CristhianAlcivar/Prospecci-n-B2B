@@ -14,9 +14,11 @@ from dataclasses import dataclass, field
 
 from ...domain.entities.target_company import TargetCompany
 from ..llm_json import clamp_int, extract_json_object
+from ..passages import select_passages
 from ..ports.llm import LLMPort
-from ..ports.web_intel import WebIntelPort
+from ..ports.web_intel import WebIntel, WebIntelPort
 from ..prompt_context import SALES_DOC_TYPES, ContextAssembler, PromptContext
+from ..web_scope import home_country, scope_to_country
 
 logger = logging.getLogger("prospeccion.buy_signals")
 
@@ -30,7 +32,18 @@ _SYSTEM = (
 _CATEGORIES = {"contratacion", "expansion", "transformacion", "crecimiento", "problema"}
 _STRENGTHS = {"alta", "media", "baja"}
 _PAGE_CHARS = 900
-_MAX_PAGES = 6
+_MAX_PAGES = 8
+_MAX_SNIPPETS = 12
+# Passage selection: the part of a page that talks about hiring, expansion,
+# digital channels or complaints — not its menu.
+_SIGNAL_KEYWORDS = (
+    "vacante", "empleo", "contrata", "postula", "se busca", "oferta laboral",
+    "call center", "contact center", "experiencia del cliente", "servicio al cliente",
+    "expansion", "nueva sucursal", "nueva agencia", "inaugura", "abre", "lanza",
+    "app", "ecommerce", "e-commerce", "transformacion digital", "digital",
+    "whatsapp", "chatbot", "omnicanal", "crecimiento", "inversion", "millones",
+    "queja", "reclamo", "mala atencion", "demora", "denuncia",
+)
 
 
 @dataclass
@@ -72,8 +85,13 @@ class BuySignalAgent:
         self._context = context
         self._web = web_intel
 
-    def detect(self, company: TargetCompany) -> BuySignalResult:
-        evidence_text, evidence = self._gather(company)
+    def detect(
+        self, company: TargetCompany, *, dossier: WebIntel | None = None
+    ) -> BuySignalResult:
+        """``dossier``: evidence another pass of the same investigation
+        already gathered. Reused when it holds web evidence (no new
+        searches); otherwise this agent runs its own signal searches."""
+        evidence_text, evidence = self._gather(company, dossier)
         data = self._ask(company, evidence_text)
         if data is None:
             result = self._fallback(company)
@@ -107,7 +125,9 @@ class BuySignalAgent:
             signals=signals[:8], score=score, summary=summary, evidence=evidence
         )
 
-    def _gather(self, company: TargetCompany) -> tuple[str, list[dict]]:
+    def _gather(
+        self, company: TargetCompany, dossier: WebIntel | None = None
+    ) -> tuple[str, list[dict]]:
         """Returns (prompt evidence text, UI evidence rows)."""
         blocks: list[str] = []
         evidence: list[dict] = []
@@ -115,13 +135,24 @@ class BuySignalAgent:
             blocks.append(f"Investigación previa: {company.research_summary[:500]}")
         if company.tech_verdict:
             blocks.append(f"Tecnología CX detectada: {company.tech_verdict}")
-        if self._web is not None:
+        intel = dossier if dossier is not None and dossier.has_web_evidence() else None
+        if intel is None and self._web is not None:
             intel = self._safe_collect(company)
-            if intel and intel.pages:
-                for p in intel.pages[:_MAX_PAGES]:
-                    head = f"[{p.url}]" + (f" {p.title}" if p.title else "")
-                    blocks.append(f"{head}\n{p.text[:_PAGE_CHARS]}")
-                evidence = intel.as_evidence()
+        if intel is not None and (intel.pages or intel.hits):
+            # External pages first: signals live in news and job boards more
+            # than on the company's own site.
+            pages = sorted(intel.pages, key=lambda p: 0 if p.source == "web" else 1)
+            for p in pages[:_MAX_PAGES]:
+                head = f"[{p.url}]" + (f" {p.title}" if p.title else "")
+                blocks.append(f"{head}\n{select_passages(p.text, _SIGNAL_KEYWORDS, _PAGE_CHARS)}")
+            snippets = [
+                f"- [{h.url}] " + " — ".join(filter(None, (h.title, h.snippet)))
+                for h in intel.hits[:_MAX_SNIPPETS]
+                if h.title or h.snippet
+            ]
+            if snippets:
+                blocks.append("Resultados de búsqueda:\n" + "\n".join(snippets))
+            evidence = intel.as_evidence()
         return "\n\n".join(blocks), evidence
 
     def _safe_collect(self, company: TargetCompany):
@@ -132,10 +163,12 @@ class BuySignalAgent:
             'lanza OR app OR ecommerce OR "transformación digital")',
         ]
         try:
-            return self._web.collect(company.domain, search_queries=queries, max_pages=0)
+            intel = self._web.collect(company.domain, search_queries=queries, max_pages=0)
         except Exception as exc:  # adapter promised best-effort, but be safe
             logger.warning("buy-signal web intel failed for %s: %s", company.domain, exc)
             return None
+        # A namesake's job ad in another country is not THIS company hiring.
+        return scope_to_country(intel, home_country(company))
 
     def _ask(self, company: TargetCompany, evidence: str) -> dict | None:
         try:

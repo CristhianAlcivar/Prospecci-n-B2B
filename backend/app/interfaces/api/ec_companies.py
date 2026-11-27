@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from ..controllers.ec_companies_controller import (
     EcChatController,
     EcCompaniesController,
+    EcSalesIntelController,
 )
 from ..schemas.ec_companies import (
     ChatConversationDetailOut,
@@ -13,9 +14,15 @@ from ..schemas.ec_companies import (
     ChatResponse,
     EcCompaniesResult,
     EcCompanyOut,
+    SalesIntelOut,
+    SalesIntelRequest,
 )
 from ...domain.repositories.ec_company_repository import EcCompanyFilter
-from .deps import get_ec_chat_controller, get_ec_companies_controller
+from .deps import (
+    get_ec_chat_controller,
+    get_ec_companies_controller,
+    get_ec_sales_intel_controller,
+)
 
 router = APIRouter(tags=["ec-companies"])
 
@@ -50,6 +57,24 @@ def get_chat_conversation(
 ):
     """Full thread with its messages in sequence order (seq 1, 2, 3…)."""
     return ctrl.conversation(conversation_id)
+
+
+@router.post("/ec-companies/{ruc}/sales-intel", response_model=SalesIntelOut)
+def ec_company_sales_intel(
+    ruc: str,
+    body: SalesIntelRequest | None = None,
+    refresh: bool = False,
+    ctrl: EcSalesIntelController = Depends(get_ec_sales_intel_controller),
+):
+    """Ficha de venta of a registry company: promotes it to an account (or
+    reuses the existing one), investigates it and builds the consultative brief.
+
+    Slow the first time (sequential web scraping); a ficha investigated in the
+    last days is served from storage unless ``refresh`` (query or body) is set.
+    When the official website cannot be confirmed it answers
+    ``status="needs_domain"`` without investigating — send ``domain`` then."""
+    body = body or SalesIntelRequest()
+    return ctrl.sales_intel(ruc, domain=body.domain, refresh=refresh or body.refresh)
 
 
 @router.get("/ec-companies", response_model=EcCompaniesResult)

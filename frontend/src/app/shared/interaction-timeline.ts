@@ -1,23 +1,8 @@
 import { Component, Input } from '@angular/core';
 
 import { InteractionTimeline, TimelineEvent, TimelineParticipant } from '../core/models';
-
-/** Colour + glyph per event kind. The glyph is what makes a marker readable
- *  without hovering it, so every kind the backend can emit needs an entry. */
-const KIND: Record<string, { glyph: string; color: string }> = {
-  discovery: { glyph: '✦', color: 'var(--cold)' },
-  import: { glyph: '⇩', color: 'var(--neu)' },
-  enrichment: { glyph: '⊕', color: 'var(--primary)' },
-  scoring: { glyph: '◈', color: 'var(--warm)' },
-  draft: { glyph: '✎', color: 'var(--primary-600)' },
-  approval: { glyph: '✓', color: 'var(--pos)' },
-  rejection: { glyph: '✕', color: 'var(--neg)' },
-  sent: { glyph: '➤', color: 'var(--pos)' },
-  message_in: { glyph: '↩', color: 'var(--warm)' },
-  message_out: { glyph: '↪', color: 'var(--primary-600)' },
-  note: { glyph: '≡', color: 'var(--neu)' },
-  summary: { glyph: '❖', color: 'var(--primary)' },
-};
+import { timelineKindClass, timelineKindIcon } from '../core/tones';
+import { Icon } from './icon';
 
 const ROLE_LABEL: Record<string, string> = {
   agent: 'Agente IA',
@@ -31,8 +16,8 @@ interface Marker {
   who: string;
   left: number;
   width: number | null;
-  glyph: string;
-  color: string;
+  icon: string;
+  cls: string;
   hint: string;
 }
 
@@ -54,6 +39,7 @@ interface Lane {
  */
 @Component({
   selector: 'app-interaction-timeline',
+  imports: [Icon],
   template: `
     @if (lanes.length) {
       <div class="itl">
@@ -74,12 +60,11 @@ interface Lane {
             <div class="track">
               @for (m of lane.markers; track $index) {
                 @if (m.width !== null) {
-                  <span class="seg" [style.left.%]="m.left" [style.width.%]="m.width"
-                    [style.background]="m.color"></span>
+                  <span class="seg {{ m.cls }}" [style.left.%]="m.left" [style.width.%]="m.width"></span>
                 }
-                <button type="button" class="mk" [class.on]="selected === m.ev"
-                  [style.left.%]="m.left" [style.background]="m.color"
-                  [title]="m.hint" [attr.aria-label]="m.hint" (click)="pick(m)">{{ m.glyph }}</button>
+                <button type="button" class="mk {{ m.cls }}" [class.on]="selected === m.ev"
+                  [style.left.%]="m.left"
+                  [title]="m.hint" [attr.aria-label]="m.hint" (click)="pick(m)"><app-icon [name]="m.icon" [size]="11" /></button>
               }
             </div>
           </div>
@@ -95,53 +80,57 @@ interface Lane {
       </div>
 
       @if (selected; as ev) {
-        <div class="bubble" style="margin-top:8px">
-          <div class="flex" style="gap:8px; align-items:flex-start">
-            <div>
-              <b>{{ ev.label }}</b>
+        <div class="bubble mt-2">
+          <div class="row sm top nowrap">
+            <div class="grow">
+              <b class="break">{{ ev.label }}</b>
               <div class="muted small">{{ selectedWho }} · {{ stamp(ev.at) }} · {{ offset(ev.at) }}</div>
             </div>
-            <span class="spacer"></span>
-            <button class="btn sm" (click)="selected = null">✕</button>
+            <button type="button" class="close-x" title="Cerrar" aria-label="Cerrar" (click)="selected = null"><app-icon name="x" [size]="14" /></button>
           </div>
           @if (ev.duration_seconds !== null) {
-            <div class="small" style="margin-top:6px">
+            <div class="small mt-2">
               Esperó <b>{{ dur(ev.duration_seconds) }}</b> hasta que un humano decidió.
             </div>
           } @else if (ev.status === 'suggested') {
-            <div class="small" style="margin-top:6px">Sigue esperando decisión humana.</div>
+            <div class="small mt-2">Sigue esperando decisión humana.</div>
           }
-          @if (ev.detail) { <div class="small" style="margin-top:6px">{{ ev.detail }}</div> }
+          @if (ev.detail) { <div class="small mt-2 break">{{ ev.detail }}</div> }
         </div>
       }
     } @else {
-      <div class="muted small">Sin actividad registrada todavía.</div>
+      <div class="empty-hint">Sin actividad registrada todavía. Aquí aparecerán el descubrimiento, los mensajes y las decisiones sobre este lead.</div>
     }
   `,
   styles: [
     `
-      .itl { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-      .ihd { display: flex; align-items: center; gap: 5px; padding: 7px 10px; font-size: 11.5px;
-        border-bottom: 1px solid var(--border); }
-      .lane { display: grid; grid-template-columns: 104px 1fr; gap: 8px; align-items: center;
-        padding: 5px 10px; border-bottom: 1px dashed var(--border); }
+      /* carriles por participante sobre un eje de tiempo compartido (cabe en un drawer de 460px) */
+      .itl { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+      .ihd { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3);
+        font-size: var(--fs-xs); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+      .lane { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--sp-3); align-items: center;
+        padding: 6px var(--sp-3); border-bottom: 1px dashed var(--border); }
       .who { min-width: 0; }
-      .who .nm { font-size: 11.5px; font-weight: 650; white-space: nowrap; overflow: hidden;
+      .who .nm { font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; overflow: hidden;
         text-overflow: ellipsis; }
       .who .rl { font-size: 10.5px; color: var(--muted); }
-      .track { position: relative; height: 22px; }
+      /* margen lateral: los marcadores en 0% y 100% no se cortan contra el borde */
+      .track { position: relative; height: 24px; margin: 0 var(--sp-2); }
       .track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%;
-        height: 1px; background: var(--border); }
+        height: 1px; background: var(--border-strong); }
       .seg { position: absolute; top: 50%; transform: translateY(-50%); height: 6px;
-        min-width: 4px; border-radius: 3px; opacity: 0.3; }
-      .mk { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px;
-        border-radius: 50%; border: 1.5px solid var(--surface); display: grid; place-items: center;
-        font-size: 8.5px; line-height: 1; color: #fff; padding: 0; cursor: pointer; }
-      .mk:hover, .mk.on { transform: translate(-50%, -50%) scale(1.25); z-index: 3;
-        box-shadow: 0 0 0 2px var(--primary-soft); }
-      .axis { display: grid; grid-template-columns: 104px 1fr; gap: 8px; padding: 4px 10px 7px; }
-      .axis .ax { display: flex; justify-content: space-between; font-size: 10.5px;
-        color: var(--muted-2); }
+        min-width: 4px; border-radius: var(--radius-pill); opacity: 0.3; background: var(--tone-solid, var(--muted)); }
+      .mk { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px;
+        border-radius: 50%; border: 2px solid var(--surface); display: grid; place-items: center;
+        background: var(--tone-solid, var(--muted)); color: #fff; padding: 0; cursor: pointer;
+        transition: transform 0.12s, box-shadow 0.12s; }
+      .mk:hover, .mk.on { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
+      .mk:hover { box-shadow: 0 0 0 2px var(--primary-soft); }
+      .mk.on, .mk:focus-visible { box-shadow: 0 0 0 2px var(--primary); outline: none; }
+      .axis { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--sp-3);
+        padding: var(--sp-1) var(--sp-3) var(--sp-2); }
+      .axis .ax { display: flex; justify-content: space-between; margin: 0 var(--sp-2);
+        font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
     `,
   ],
 })
@@ -223,7 +212,6 @@ export class InteractionTimelineView {
   }
 
   private marker(ev: TimelineEvent, who: string): Marker {
-    const kind = KIND[ev.kind] ?? { glyph: '•', color: 'var(--muted)' };
     const left = this.pos(ev.at);
     const wait = ev.duration_seconds !== null ? ` · esperó ${this.dur(ev.duration_seconds)}` : '';
     return {
@@ -232,8 +220,8 @@ export class InteractionTimelineView {
       left,
       // Segments only make sense while the axis covers real time.
       width: ev.ends_at && this.range > 0 ? Math.max(0.8, this.pos(ev.ends_at) - left) : null,
-      glyph: kind.glyph,
-      color: kind.color,
+      icon: timelineKindIcon(ev.kind),
+      cls: timelineKindClass(ev.kind),
       hint: `${who} · ${ev.label} · ${this.stamp(ev.at)}${wait}`,
     };
   }

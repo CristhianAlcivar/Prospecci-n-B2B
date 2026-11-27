@@ -147,7 +147,10 @@ class Settings(BaseSettings):
     # block (DuckDuckGo/Bing return bot challenges). Set a key here to use a
     # real search API instead — scraping stays as the automatic fallback.
     # Provider "serper" = Serper.dev (Google results as JSON, free tier).
+    # Provider "openai" = OpenAI's hosted web_search tool: needs no key here
+    # (reuses OPENAI_API_KEY) and runs on SEARCH_API_MODEL, default LLM_MODEL.
     search_api_provider: str = "serper"
+    search_api_model: str | None = None
     search_api_key: str | None = None
     search_api_base_url: str = "https://google.serper.dev"
 

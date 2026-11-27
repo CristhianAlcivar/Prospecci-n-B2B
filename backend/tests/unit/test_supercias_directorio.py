@@ -201,7 +201,7 @@ def _lie_about_dimensions(src: Path, dst: Path) -> Path:
             data = zin.read(item.filename)
             if item.filename == "xl/worksheets/sheet1.xml":
                 data, n = re.subn(
-                    rb'<dimension ref="[^"]*"/>', b'<dimension ref="A1"/>', data
+                    rb'<dimension ref="[^"]*"\s*/>', b'<dimension ref="A1"/>', data
                 )
                 assert n == 1, "fixture layout changed; dimension tag not found"
             zout.writestr(item, data)

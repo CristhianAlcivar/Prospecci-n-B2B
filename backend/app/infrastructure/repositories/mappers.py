@@ -22,7 +22,11 @@ from ...domain.entities.search_conversation import (
     SearchChatMessage,
     SearchConversation,
 )
+from ...domain.entities.sales_activity import SalesActivity
+from ...domain.entities.sales_project import SalesProject
+from ...domain.entities.sales_task import SalesTask
 from ...domain.entities.target_company import KeyContact, TargetCompany
+from ...domain.services.sales_process import as_utc
 from ...domain.value_objects.enums import (
     AgentRunStatus,
     DraftChannel,
@@ -472,6 +476,9 @@ def target_company_to_model(c: TargetCompany) -> m.TargetCompanyModel:
         contacted_at=c.contacted_at,
         contact_channel=c.contact_channel,
         contact_note=c.contact_note or None,
+        sales_stage=c.sales_stage or None,
+        stage_changed_at=c.stage_changed_at,
+        lost_reason=c.lost_reason or None,
         discovered_at=c.discovered_at,
         created_at=c.created_at,
         updated_at=c.updated_at,
@@ -479,6 +486,8 @@ def target_company_to_model(c: TargetCompany) -> m.TargetCompanyModel:
 
 
 def target_company_to_entity(row: m.TargetCompanyModel) -> TargetCompany:
+    # Datetimes are normalized to aware UTC: SQLite hands them back naive and
+    # the API would then serialize them without zone (read as local time).
     return TargetCompany(
         id=row.id,
         workspace_id=row.workspace_id,
@@ -497,33 +506,146 @@ def target_company_to_entity(row: m.TargetCompanyModel) -> TargetCompany:
         fit_reason=row.fit_reason or "",
         suggested_approach=row.suggested_approach or "",
         fit_score=row.fit_score,
-        researched_at=row.researched_at,
+        researched_at=as_utc(row.researched_at),
         research_evidence=list(row.research_evidence or []),
-        evidence_collected_at=row.evidence_collected_at,
+        evidence_collected_at=as_utc(row.evidence_collected_at),
         employee_count=row.employee_count,
         annual_revenue=row.annual_revenue,
         founded_year=row.founded_year,
         firmographics=dict(row.firmographics or {}),
-        enriched_at=row.enriched_at,
+        enriched_at=as_utc(row.enriched_at),
         enrichment_source=row.enrichment_source,
         pain_hypothesis=row.pain_hypothesis or "",
         value_hypothesis=row.value_hypothesis or "",
         discovery_questions=list(row.discovery_questions or []),
-        brief_generated_at=row.brief_generated_at,
+        brief_generated_at=as_utc(row.brief_generated_at),
         outreach=dict(row.outreach or {}),
-        outreach_generated_at=row.outreach_generated_at,
+        outreach_generated_at=as_utc(row.outreach_generated_at),
         buy_signals=list(row.buy_signals or []),
         signal_score=row.signal_score,
         signals_summary=row.signals_summary or "",
-        signals_checked_at=row.signals_checked_at,
+        signals_checked_at=as_utc(row.signals_checked_at),
         last_band=row.last_band,
-        prepared_at=row.prepared_at,
-        contacted_at=row.contacted_at,
+        prepared_at=as_utc(row.prepared_at),
+        contacted_at=as_utc(row.contacted_at),
         contact_channel=row.contact_channel,
         contact_note=row.contact_note or "",
-        discovered_at=row.discovered_at,
-        created_at=row.created_at,
-        updated_at=row.updated_at,
+        # NULL stays "" so the entity derives it on read (see TargetCompany.stage).
+        sales_stage=row.sales_stage or "",
+        stage_changed_at=as_utc(row.stage_changed_at),
+        lost_reason=row.lost_reason or "",
+        discovered_at=as_utc(row.discovered_at),
+        created_at=as_utc(row.created_at),
+        updated_at=as_utc(row.updated_at),
+    )
+
+
+# --- Commercial process (activities, tasks, projects) ------------------
+# Datetimes are normalized to aware UTC on read: SQLite hands them back
+# naive, and the overdue / "today" rules compare against an aware now.
+def sales_activity_to_model(a: SalesActivity) -> m.SalesActivityModel:
+    return m.SalesActivityModel(
+        id=a.id,
+        workspace_id=a.workspace_id,
+        company_id=a.company_id,
+        project_id=a.project_id,
+        type=a.type,
+        summary=a.summary,
+        outcome=a.outcome,
+        contact_name=a.contact_name,
+        occurred_at=a.occurred_at,
+        created_by=a.created_by or None,
+        created_at=a.created_at,
+    )
+
+
+def sales_activity_to_entity(row: m.SalesActivityModel) -> SalesActivity:
+    return SalesActivity(
+        id=row.id,
+        workspace_id=row.workspace_id,
+        company_id=row.company_id,
+        project_id=row.project_id,
+        type=row.type,
+        summary=row.summary or "",
+        outcome=row.outcome,
+        contact_name=row.contact_name,
+        occurred_at=as_utc(row.occurred_at),
+        created_by=row.created_by or "",
+        created_at=as_utc(row.created_at),
+    )
+
+
+def sales_task_to_model(t: SalesTask) -> m.SalesTaskModel:
+    return m.SalesTaskModel(
+        id=t.id,
+        workspace_id=t.workspace_id,
+        company_id=t.company_id,
+        project_id=t.project_id,
+        title=t.title,
+        due_at=t.due_at,
+        status=t.status,
+        done_at=t.done_at,
+        assigned_to=t.assigned_to or None,
+        created_by=t.created_by or None,
+        created_at=t.created_at,
+        updated_at=t.updated_at,
+    )
+
+
+def sales_task_to_entity(row: m.SalesTaskModel) -> SalesTask:
+    return SalesTask(
+        id=row.id,
+        workspace_id=row.workspace_id,
+        company_id=row.company_id,
+        project_id=row.project_id,
+        title=row.title,
+        due_at=as_utc(row.due_at),
+        status=row.status,
+        done_at=as_utc(row.done_at),
+        assigned_to=row.assigned_to or "",
+        created_by=row.created_by or "",
+        created_at=as_utc(row.created_at),
+        updated_at=as_utc(row.updated_at),
+    )
+
+
+def sales_project_to_model(p: SalesProject) -> m.SalesProjectModel:
+    return m.SalesProjectModel(
+        id=p.id,
+        workspace_id=p.workspace_id,
+        company_id=p.company_id,
+        name=p.name,
+        description=p.description or None,
+        status=p.status,
+        amount=p.amount,
+        currency=p.currency,
+        expected_close_date=p.expected_close_date,
+        start_date=p.start_date,
+        end_date=p.end_date,
+        owner=p.owner or None,
+        created_at=p.created_at,
+        updated_at=p.updated_at,
+        closed_at=p.closed_at,
+    )
+
+
+def sales_project_to_entity(row: m.SalesProjectModel) -> SalesProject:
+    return SalesProject(
+        id=row.id,
+        workspace_id=row.workspace_id,
+        company_id=row.company_id,
+        name=row.name,
+        description=row.description or "",
+        status=row.status,
+        amount=row.amount,
+        currency=row.currency or "USD",
+        expected_close_date=row.expected_close_date,
+        start_date=row.start_date,
+        end_date=row.end_date,
+        owner=row.owner or "",
+        created_at=as_utc(row.created_at),
+        updated_at=as_utc(row.updated_at),
+        closed_at=as_utc(row.closed_at),
     )
 
 

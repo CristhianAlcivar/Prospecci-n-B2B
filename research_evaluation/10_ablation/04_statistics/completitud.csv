@@ -1,0 +1,7 @@
+configuracion,ejecuciones,consultas,errores_ejecucion,fallos_juez,n_faithfulness,n_answer_relevancy,n_context_precision,n_context_recall,n_recall_fuentes_dinamicas,n_citas_validas,n_abstencion
+C0_LLM,135,45,0,0,0,135,0,0,90,0,135
+C1_RAG,135,45,0,0,135,135,135,135,90,93,135
+C2_RAG_COND,135,45,0,0,135,135,135,135,90,102,135
+C3_CAG,135,45,0,0,135,135,135,135,90,39,135
+C4_CAG_RAGDYN,135,45,0,0,135,135,135,135,90,99,135
+C5_RAG_CAG,135,45,0,0,135,135,135,135,90,95,135

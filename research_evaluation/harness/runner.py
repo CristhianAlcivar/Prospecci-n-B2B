@@ -59,6 +59,41 @@ _PRIOR_RE = re.compile(r"^PRIORIDAD:\s*(A\+|A|B|C|NA)\s*$", re.MULTILINE | re.IG
 _URL_RE = re.compile(r"https?://[^\s\)\]]+")
 _ABSTAIN = "NO_TENGO_INFORMACION_SUFICIENTE"
 
+# --- estudio de ablación (respuesta al editor de IJDSA) ---------------------
+# Cada condición cambia UNA cosa respecto a su vecina, para poder atribuir el
+# efecto a cada componente de RAG-CAG por separado:
+#
+#   C0_LLM         sin conocimiento externo (solo referencia descriptiva)
+#   C1_RAG         recuperación top-k sobre el corpus completo
+#   C2_RAG_COND    RAG condicional: enrutador + filtros por metadata, SIN CAG.
+#                  Lo estable se RECUPERA (filtrado a playbook/offer) y lo
+#                  dinámico se recupera (filtrado a company/other) solo si el
+#                  enrutador dice SI.
+#   C3_CAG         solo la precarga estable, sin ninguna recuperación
+#   C4_CAG_RAGDYN  precarga + recuperación dinámica SIEMPRE (sin enrutador)
+#   C5_RAG_CAG     sistema completo: precarga + enrutador + recuperación dinámica
+#
+# Contrastes planificados:
+#   C2 vs C5  aporte de la precarga CAG (solo cambia CÓMO llega lo estable)
+#   C4 vs C5  aporte del enrutador
+#   C3 vs C5  aporte de la recuperación dinámica
+#   C1 vs C2  aporte de enrutador + filtros, sin CAG
+#   C1 vs C5  efecto total del mecanismo híbrido
+#
+# A diferencia de la configuración "RAG-CAG" de la v1 (que filtraba DESPUÉS de
+# elegir el top-k y podía quedarse con menos fragmentos), aquí el filtro por
+# clase de conocimiento se aplica DENTRO de la consulta a pgvector (ver
+# `_prefiltered`), antes de elegir el top-k.
+STABLE_DOC_TYPES = ("playbook", "offer")
+DYNAMIC_DOC_TYPES = ("company", "other")
+ABLATION_CONFIGS = (
+    "C0_LLM", "C1_RAG", "C2_RAG_COND", "C3_CAG", "C4_CAG_RAGDYN", "C5_RAG_CAG",
+)
+# Condiciones cuyo contexto lleva el bloque estable precargado íntegro.
+CAG_CONFIGS = frozenset({"RAG-CAG", "C3_CAG", "C4_CAG_RAGDYN", "C5_RAG_CAG"})
+# Condiciones que no consultan el índice vectorial.
+NO_RETRIEVAL_CONFIGS = frozenset({"LLM", "C0_LLM", "C3_CAG"})
+
 
 @dataclass
 class RunResult:
@@ -151,15 +186,22 @@ class ExperimentRunner:
         return len(build_stable_docs())
 
     # --- recuperación ----------------------------------------------------
-    def _retrieve(self, question: str, *, only_dynamic: bool, offset: int):
+    def _retrieve(self, question: str, *, only_dynamic: bool, offset: int,
+                  doc_types: tuple[str, ...] | None = None,
+                  header: str = "## CONOCIMIENTO RECUPERADO (RAG)"):
+        """`only_dynamic` reproduce el filtrado posterior de la v1; `doc_types`
+        filtra por metadata antes del top-k (estudio de ablación)."""
         t0 = time.perf_counter()
-        matches = self.agent.retrieve(
-            self.workspace_id,
-            question,
-            CONFIG.top_k,
-            min_score=CONFIG.min_score,
-            max_per_document=CONFIG.max_per_document,
-        )
+        if doc_types:
+            matches = self._prefiltered(question, doc_types)
+        else:
+            matches = self.agent.retrieve(
+                self.workspace_id,
+                question,
+                CONFIG.top_k,
+                min_score=CONFIG.min_score,
+                max_per_document=CONFIG.max_per_document,
+            )
         if only_dynamic:
             matches = [
                 m for m in matches
@@ -169,7 +211,7 @@ class ExperimentRunner:
 
         docs, urls = [], []
         lines = [
-            "## CONOCIMIENTO RECUPERADO (RAG)",
+            header,
             "Fragmentos recuperados de la base de conocimiento para esta consulta.",
         ]
         for i, m in enumerate(matches, start=offset + 1):
@@ -188,6 +230,41 @@ class ExperimentRunner:
             lines.append(f"[{i}] ({m.metadata.get('title')}) {m.content}")
         block = "\n".join(lines) if matches else ""
         return matches, docs, urls, block, elapsed
+
+    def _prefiltered(self, question: str, doc_types: tuple[str, ...]):
+        """Top-k con el filtro por clase dentro de la consulta a pgvector.
+
+        El `doc_types` de `KnowledgeRetrievalAgent.retrieve` filtra DESPUÉS de
+        traer los 16 vecinos más cercanos del corpus completo; en una pregunta
+        sobre una empresa, el primer fragmento estable aparece en el puesto
+        ~30 aunque supere el umbral, así que el filtro devolvía cero. Aquí se
+        consulta el `PgVectorStore` real una vez por tipo con `filters` (que
+        solo admite un valor exacto) y se aplican las MISMAS reglas del agente:
+        umbral de score, tope por documento y top-k.
+        """
+        from collections import Counter
+
+        embedding = self.agent._embeddings.embed_one(question)
+        fetch = max(CONFIG.top_k, CONFIG.top_k * 4)
+        candidates = []
+        for t in doc_types:
+            candidates += self.agent._vector_store.query(
+                embedding, top_k=fetch, workspace_id=self.workspace_id,
+                filters={"doc_type": t},
+            )
+        candidates.sort(key=lambda m: m.score, reverse=True)
+        selected, per_doc = [], Counter()
+        for m in candidates:
+            if m.score < CONFIG.min_score:
+                break
+            doc = str(m.metadata.get("document_id") or m.id)
+            if per_doc[doc] >= CONFIG.max_per_document:
+                continue
+            per_doc[doc] += 1
+            selected.append(m)
+            if len(selected) >= CONFIG.top_k:
+                break
+        return selected
 
     # --- enrutador de RAG-CAG -------------------------------------------
     def _route(self, question: str) -> tuple[str, float, int, int]:
@@ -215,8 +292,63 @@ class ExperimentRunner:
             + output_tokens * CONFIG.price_output_per_1m / 1e6
         )
 
+    # --- condiciones del estudio de ablación -----------------------------
+    def _run_ablation(self, q: Query, configuracion: str, r: RunResult,
+                      blocks: list[str]) -> None:
+        """Arma el contexto de una condición C0..C5 y registra la trazabilidad."""
+        if configuracion == "C0_LLM":
+            return
+
+        preload = configuracion in CAG_CONFIGS
+        if preload:
+            blocks.append(self.cag_block)
+
+        decision = "NA"
+        if configuracion in {"C2_RAG_COND", "C5_RAG_CAG"}:
+            decision, ms_r, ti, to = self._route(q.pregunta)
+            r.router_decision = decision
+            r.router_latency_ms = ms_r
+            r.router_input_tokens = ti
+            r.router_output_tokens = to
+
+        # (doc_types, cabecera) de cada recuperación que hace esta condición
+        plan: list[tuple[tuple[str, ...] | None, str]] = []
+        if configuracion == "C1_RAG":
+            plan.append((None, "## CONOCIMIENTO RECUPERADO (RAG)"))
+        elif configuracion == "C2_RAG_COND":
+            plan.append((STABLE_DOC_TYPES,
+                         "## CONOCIMIENTO ESTABLE RECUPERADO (RAG filtrado)"))
+            if decision == "SI":
+                plan.append((DYNAMIC_DOC_TYPES,
+                             "## CONOCIMIENTO DINÁMICO RECUPERADO (RAG filtrado)"))
+        elif configuracion == "C4_CAG_RAGDYN" or decision == "SI":
+            plan.append((DYNAMIC_DOC_TYPES,
+                         "## CONOCIMIENTO DINÁMICO RECUPERADO (RAG filtrado)"))
+
+        offset = self.n_cag_fragments if preload else 0
+        all_docs: list[dict] = []
+        all_urls: list[str] = []
+        for doc_types, header in plan:
+            _m, docs, urls, block, ms = self._retrieve(
+                q.pregunta, only_dynamic=False, offset=offset,
+                doc_types=doc_types, header=header,
+            )
+            r.recuperacion_ejecutada = True
+            r.latencia_recuperacion_ms += ms
+            offset += len(docs)
+            all_docs.extend(docs)
+            all_urls.extend(urls)
+            if block:
+                blocks.append(block)
+
+        r.n_documentos_recuperados = len(all_docs)
+        r.documentos_recuperados = json.dumps(all_docs, ensure_ascii=False)
+        r.fuentes_ids = "; ".join(d["doc_id"] for d in all_docs)
+        r.fuentes_urls = "; ".join(dict.fromkeys(all_urls))
+
     # --- ejecución de una consulta --------------------------------------
     def run_one(self, q: Query, configuracion: str, repeticion: int) -> RunResult:
+        uses_retrieval = configuracion not in NO_RETRIEVAL_CONFIGS
         r = RunResult(
             run_id=uuid.uuid4().hex,
             query_id=q.query_id,
@@ -229,13 +361,13 @@ class ExperimentRunner:
             temperatura=CONFIG.temperature,
             max_tokens=CONFIG.max_tokens,
             seed=CONFIG.seed,
-            embedding_modelo=CONFIG.embedding_model if configuracion != "LLM" else "",
-            embedding_dim=CONFIG.embedding_dim if configuracion != "LLM" else 0,
-            top_k=CONFIG.top_k if configuracion != "LLM" else 0,
-            min_score=CONFIG.min_score if configuracion != "LLM" else 0.0,
-            max_per_document=CONFIG.max_per_document if configuracion != "LLM" else 0,
+            embedding_modelo=CONFIG.embedding_model if uses_retrieval else "",
+            embedding_dim=CONFIG.embedding_dim if uses_retrieval else 0,
+            top_k=CONFIG.top_k if uses_retrieval else 0,
+            min_score=CONFIG.min_score if uses_retrieval else 0.0,
+            max_per_document=CONFIG.max_per_document if uses_retrieval else 0,
             reranker=CONFIG.reranker,
-            cag_version=CONFIG.cag_version if configuracion == "RAG-CAG" else "",
+            cag_version=CONFIG.cag_version if configuracion in CAG_CONFIGS else "",
             corpus_version=CONFIG.corpus_version,
         )
         t_start = time.perf_counter()
@@ -274,6 +406,9 @@ class ExperimentRunner:
                     r.fuentes_urls = "; ".join(dict.fromkeys(urls))
                     if block:
                         blocks.append(block)
+
+            elif configuracion in ABLATION_CONFIGS:
+                self._run_ablation(q, configuracion, r, blocks)
 
             blocks.append(f"## PREGUNTA\n{q.pregunta}")
             user_content = "\n\n".join(blocks)

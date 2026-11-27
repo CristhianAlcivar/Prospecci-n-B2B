@@ -93,12 +93,4 @@ class PrepareAccounts:
         return summary
 
     def _band(self, company) -> str:
-        return self._scoring.compute(
-            industry=company.industry,
-            employees=company.employee_count,
-            tech_category=company.tech_category,
-            fit_score=company.fit_score,
-            signal_points=(
-                company.signal_score if company.signals_checked_at else None
-            ),
-        ).band
+        return self._scoring.for_company(company).band

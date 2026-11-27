@@ -178,3 +178,56 @@ def test_fallback_provider_is_deterministic_and_labeled_mock():
     assert len(dir1.employees) >= 8
     assert [e.name for e in dir1.employees] == [e.name for e in dir2.employees]
     assert all(e.email and e.email.endswith("@acme.com") for e in dir1.employees)
+
+
+def test_refresh_unifies_the_same_person_written_differently():
+    """The registry's representative and that same person scraped off the
+    company site (and an abbreviated surname) must end up as one row each."""
+
+    class _Web(_StubEnrichment):
+        def list_employees(self, *, domain, name, limit=100):
+            return EmployeeDirectory(
+                employees=[
+                    EmployeeRecord(name="Jose Luis Muñoz A.", source="web"),
+                    EmployeeRecord(
+                        name="José Luis Muñoz Alarcón", title="Gerente de TI", source="web"
+                    ),
+                ],
+                total=2,
+                provider="web",
+            )
+
+    company = TargetCompany(workspace_id="ws1", domain="banco.ec", name="Banco")
+    companies, people = _MemCompanies(company), _MemPeople()
+    registry = CompanyPerson(
+        workspace_id="ws1",
+        company_id=company.id,
+        name="Ribadeneira Jaramillo Alejandro",
+        title="Representante Legal",
+        source="supercias",
+        details={"registry_name": "RIBADENEIRA JARAMILLO ALEJANDRO"},
+    )
+    scraped = CompanyPerson(
+        workspace_id="ws1",
+        company_id=company.id,
+        name="Alejandro Ribadeneira Jaramillo",
+        title="Gerente General",
+        linkedin_url="https://ec.linkedin.com/in/alejandro-ribadeneira",
+        source="web",
+    )
+    people.add_people(company.id, [registry, scraped])
+
+    EnrichCompanyProfile(companies, people, _Web()).execute("ws1", company.id)
+
+    roster = people.list_by_company(company.id)
+    assert sorted(p.name for p in roster) == [
+        "Alejandro Ribadeneira Jaramillo",
+        "José Luis Muñoz Alarcón",
+    ]
+    boss = next(p for p in roster if p.id == registry.id)
+    # The registry's legal capacity gives way to the actual position.
+    assert boss.title == "Gerente General"
+    assert boss.details["registry_title"] == "Representante Legal"
+    assert boss.linkedin_url == "https://ec.linkedin.com/in/alejandro-ribadeneira"
+    assert boss.details["registry_name"] == "RIBADENEIRA JARAMILLO ALEJANDRO"
+    assert next(p for p in roster if p.id != registry.id).title == "Gerente de TI"

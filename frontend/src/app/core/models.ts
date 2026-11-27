@@ -174,20 +174,6 @@ export interface KnowledgeSearchResult {
   hits: KnowledgeHit[];
 }
 
-export interface TechDetection {
-  domain: string;
-  detected_at: string;
-  technologies: string[];
-  category: string; // target | competitor | none | error
-  verdict: string;
-  title: string | null;
-  description: string | null;
-  stack: string[];
-  emails: string[];
-  linkedin_url: string | null;
-  error: string | null;
-}
-
 export interface ProspectHit {
   name: string;
   title: string | null;
@@ -319,6 +305,10 @@ export interface TargetCompany {
   people_count: number;
   contact_count: number;
   key_contacts: KeyContact[];
+  // Proceso comercial: etapa de la cuenta (clave del catálogo, ver core/sales.ts).
+  sales_stage: string;
+  stage_changed_at: string | null;
+  lost_reason: string;
   discovered_at: string;
   updated_at: string;
 }
@@ -558,6 +548,11 @@ export interface EcCompaniesResult {
 
 export interface EcAppliedFilter {
   q: string | null;
+  // Búsqueda por sector (código CIIU): etiqueta del chip y, si SuperCías no
+  // registra ese sector (bancos, cooperativas), el aviso que hay que mostrar.
+  sector?: string | null;
+  sector_label?: string | null;
+  coverage_note?: string | null;
   province: string | null;
   min_revenue: number | null;
   max_revenue: number | null;
@@ -591,7 +586,87 @@ export interface EcChatInsight {
   by_activity: EcInsightBucket[];
 }
 
+/** Ficha de venta de una empresa del registro (POST /ec-companies/{ruc}/sales-intel). */
+export interface SalesIntelFinding {
+  // plataforma | canales | operacion | decisores | quejas | vacantes | noticias
+  topic: string;
+  finding: string;
+  // alta | media | baja
+  confidence: string;
+  source: string | null;
+}
+
+export interface SalesIntelSignal {
+  category: string;
+  description: string;
+  strength: string;
+  source: string | null;
+}
+
+export interface SalesIntelContact {
+  name: string;
+  title: string | null;
+  email: string | null;
+  phone: string | null;
+  linkedin_url: string | null;
+  source: string | null;
+}
+
+export interface SalesIntelEvidence {
+  url: string;
+  title: string | null;
+  source: string;
+  snippet: string;
+}
+
+export interface SalesIntel {
+  // needs_domain: no se pudo confirmar el sitio oficial; hay que pedirlo.
+  status: 'ok' | 'needs_domain';
+  message: string;
+  suggested_domain: string | null;
+  commercial_name: string | null;
+  ruc: string;
+  // Ficha completa de la cuenta: /companies/{company_id}.
+  company_id: string | null;
+  name: string | null;
+  domain: string | null;
+  // A+ | A | B | C
+  account_band: string | null;
+  summary: string;
+  fit_score: number | null;
+  fit_reason: string;
+  suggested_approach: string;
+  pain_hypothesis: string;
+  value_hypothesis: string;
+  discovery_questions: string[];
+  technologies: string[];
+  tech_verdict: string;
+  findings: SalesIntelFinding[];
+  // Lo que no se pudo averiguar.
+  gaps: string[];
+  // false = los buscadores no devolvieron nada; solo se leyó el sitio propio.
+  web_evidence: boolean;
+  buy_signals: SalesIntelSignal[];
+  signals_summary: string;
+  contacts: SalesIntelContact[];
+  evidence: SalesIntelEvidence[];
+  researched_at: string | null;
+}
+
 /** Una tarea planificada por el orquestador y ejecutada por un trabajador. */
+/** Un paso que el backend reportó mientras atendía una petición larga. */
+export interface ProgressStep {
+  /** Agente que lo hizo (clave: planificador, catalogo, sri, investigacion…). */
+  agent?: string;
+  text: string;
+  /** Lo que consultó para hacerlo: búsquedas, páginas, filtros. */
+  detail?: string[];
+  /** Es el resultado con el que el agente terminó. */
+  done?: boolean;
+  /** Segundos desde que empezó la petición. */
+  at: number;
+}
+
 export interface EcChatTaskResult {
   label: string;
   lookup: boolean;
@@ -601,6 +676,10 @@ export interface EcChatTaskResult {
   results: EcCompany[];
   // Solo en tareas de análisis (turnos de tipo "consultar").
   insight?: EcChatInsight | null;
+  // Ausentes en respuestas antiguas: todo debe renderizar igual sin ellos.
+  kind?: 'sector' | 'empresa' | 'analisis' | 'investigar';
+  // Turnos "investigar": la ficha de venta (y puede no haber `results`).
+  sales_intel?: SalesIntel | null;
 }
 
 export interface EcChatResponse {
@@ -646,6 +725,8 @@ export interface EcChatMessage {
     mode?: string;
     suggestions?: string[];
     tasks?: EcChatTaskResult[];
+    /** Paso a paso de los agentes, guardado con el turno. */
+    trace?: ProgressStep[];
   } | null;
 }
 
@@ -728,4 +809,156 @@ export interface Health {
   llm_provider: string;
   vector_store: string;
   crawler_provider: string;
+}
+
+
+// --- Proceso comercial, seguimiento y proyectos ---
+export interface SalesActivity {
+  id: string;
+  company_id: string;
+  company_name: string;
+  project_id: string | null;
+  type: string; // llamada | email | reunion | whatsapp | linkedin | nota | propuesta | cambio_etapa
+  summary: string;
+  outcome: string | null; // positivo | neutral | negativo | sin_respuesta
+  contact_name: string | null;
+  occurred_at: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface SalesTask {
+  id: string;
+  company_id: string;
+  company_name: string;
+  project_id: string | null;
+  title: string;
+  due_at: string | null;
+  status: string; // pendiente | hecha
+  overdue: boolean;
+  done_at: string | null;
+  assigned_to: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface SalesProject {
+  id: string;
+  company_id: string;
+  company_name: string;
+  name: string;
+  description: string;
+  status: string;
+  amount: number | null;
+  currency: string;
+  expected_close_date: string | null; // YYYY-MM-DD
+  start_date: string | null;
+  end_date: string | null;
+  owner: string;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+export interface SalesNextTask {
+  id: string;
+  title: string;
+  due_at: string | null;
+  overdue: boolean;
+}
+
+export interface AccountCard {
+  company_id: string;
+  name: string;
+  domain: string;
+  industry: string | null;
+  sales_stage: string;
+  stage_changed_at: string | null;
+  days_in_stage: number;
+  lost_reason: string;
+  fit_score: number | null;
+  contacted_at: string | null;
+  last_activity_at: string | null;
+  last_activity_summary: string | null;
+  next_task: SalesNextTask | null;
+  pending_tasks: number;
+  overdue_tasks: number;
+  open_projects: number;
+  pipeline_amount: number;
+}
+
+export interface SalesBoard {
+  stages: { key: string; count: number; pipeline_amount: number }[];
+  accounts: AccountCard[];
+}
+
+export interface SalesSummary {
+  accounts_by_stage: Record<string, number>;
+  open_accounts: number;
+  won_accounts: number;
+  lost_accounts: number;
+  tasks_overdue: number;
+  tasks_today: number;
+  tasks_week: number;
+  tasks_pending: number;
+  activities_7d: number;
+  pipeline_amount: number;
+  won_amount: number;
+  open_projects: number;
+  active_projects: number;
+}
+
+export interface AccountSales {
+  account: AccountCard;
+  activities: SalesActivity[];
+  tasks: SalesTask[];
+  projects: SalesProject[];
+}
+
+export interface NextStepInput {
+  title: string;
+  due_at: string | null;
+}
+
+export interface ActivityInput {
+  type: string;
+  summary: string;
+  outcome?: string | null;
+  contact_name?: string | null;
+  occurred_at?: string | null;
+  project_id?: string | null;
+  next_step?: NextStepInput | null;
+}
+
+export interface ActivityCreated {
+  activity: SalesActivity;
+  task: SalesTask | null;
+}
+
+export interface ActivityDraft {
+  type: string;
+  summary: string;
+  outcome: string | null;
+  contact_name: string | null;
+  suggested_stage: string | null;
+  next_step: NextStepInput | null;
+  source: string; // llm | heuristic
+}
+
+export interface TaskInput {
+  title: string;
+  due_at?: string | null;
+  project_id?: string | null;
+  assigned_to?: string | null;
+}
+
+export interface ProjectInput {
+  name: string;
+  description?: string;
+  status?: string;
+  amount?: number | null;
+  expected_close_date?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  owner?: string | null;
 }

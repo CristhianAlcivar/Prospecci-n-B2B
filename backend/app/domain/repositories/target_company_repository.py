@@ -38,3 +38,11 @@ class TargetCompanyRepository(ABC):
 
     @abstractmethod
     def stats(self, workspace_id: str) -> dict: ...
+
+    @abstractmethod
+    def names(self, workspace_id: str, company_ids: list[str]) -> dict[str, str]:
+        """``{id: name}`` for the given accounts of the workspace (one query)."""
+
+    @abstractmethod
+    def stage_counts(self, workspace_id: str) -> dict[str, int]:
+        """Accounts per sales stage — derived stages included (one query)."""

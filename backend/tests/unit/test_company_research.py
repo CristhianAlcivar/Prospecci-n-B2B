@@ -172,7 +172,31 @@ def test_deep_research_runs_one_extra_search_round_when_model_asks():
     assert web.calls[1][1] == ["acme ecuador empleados", "acme noticias"]
     assert "prensa.com/acme" in llm.prompts[1]  # extra evidence reached round 2
     assert "ronda final" in llm.prompts[1]
-    assert res is not None and res.fit_score == 85  # refined answer wins
+    assert res is not None and res.summary.startswith("BPO ecuatoriano")  # refined wins
+
+
+def test_deep_research_skips_the_extra_round_when_most_topics_are_covered():
+    """A first answer that already backs most sales topics with a source is
+    the ficha: asking again would double the wait to polish it."""
+    from app.application.agents.company_research_agent import _ENOUGH_TOPICS, _TOPICS
+
+    first = json.dumps(
+        {
+            "resumen": "Ficha completa.",
+            "fit_score": 70,
+            "busquedas_adicionales": ["acme noticias"],
+            "hallazgos": [
+                {"tema": t, "hallazgo": f"dato de {t}", "fuente": "https://acme.com/nosotros"}
+                for t in list(_TOPICS)[:_ENOUGH_TOPICS]
+            ],
+        }
+    )
+    llm = StubLLM(first, RESEARCH_JSON)
+    web = FakeWebIntel()
+    res = CompanyResearchAgent(llm, web_intel=web).research_company(_company(), _intel())
+
+    assert len(llm.prompts) == 1 and len(web.calls) == 1
+    assert res is not None and res.summary == "Ficha completa."
 
 
 def test_deep_research_keeps_first_answer_if_refinement_fails():
@@ -372,3 +396,161 @@ def test_discover_uses_planned_queries_for_scraping_provider():
 
     assert run.stats["companies"] == 3  # base + 2 planned-query domains
     assert "q1" in search.queries and "q2" in search.queries
+
+
+# --- contact-center sales intel -------------------------------------------
+class _TopicWeb:
+    """WebIntelPort double that answers the topic searches with snippets."""
+
+    def __init__(self, *, web=True, report_queries=True) -> None:
+        self.calls: list[tuple[str, list[str] | None, int]] = []
+        self._web = web
+        self._report = report_queries
+
+    def collect(self, domain, *, search_queries=None, max_pages=5):
+        from app.application.ports.web_intel import PageContent, SearchHit, WebIntel
+
+        self.calls.append((domain, search_queries, max_pages))
+        site = [
+            PageContent(
+                url="https://acme.com",
+                text="Inicio | Productos | " * 80
+                + "Atendemos por WhatsApp y en nuestro call center de Quito.",
+                source="site",
+            )
+        ]
+        hits = []
+        if self._web and search_queries:
+            hits = [
+                SearchHit(
+                    url="https://empleos.ec/acme-asesores",
+                    title="Acme busca 40 asesores de call center",
+                    snippet="Vacante: asesor de servicio al cliente, Guayaquil.",
+                    query=search_queries[min(5, len(search_queries) - 1)],
+                )
+            ]
+        return WebIntel(
+            pages=site,
+            hits=hits,
+            queries_run=list(search_queries or []) if self._report else None,
+        )
+
+
+def _intel_reply(**extra) -> str:
+    base = json.loads(RESEARCH_JSON)
+    base.update(extra)
+    return json.dumps(base)
+
+
+def test_research_queries_cover_every_sales_topic():
+    agent = CompanyResearchAgent(StubLLM(RESEARCH_JSON))
+    plan = agent.research_queries(_company())
+    assert set(plan.values()) == {
+        "plataforma", "canales", "operacion", "decisores", "quejas", "vacantes", "noticias"
+    }
+    assert all('"Acme"' in q for q in plan)
+    assert len(CompanyResearchAgent(StubLLM("x"), max_queries=3).research_queries(_company())) == 3
+    assert len(agent.research_queries(_company(), limit=1)) == 1
+
+
+def test_sales_intel_keeps_only_findings_backed_by_evidence():
+    reply = _intel_reply(
+        hallazgos=[
+            {"tema": "vacantes", "hallazgo": "Busca 40 asesores de call center",
+             "confianza": "alta", "fuente": "https://empleos.ec/acme-asesores/"},
+            {"tema": "canales", "hallazgo": "Atiende por WhatsApp", "confianza": "MEDIA",
+             "fuente": "http://www.acme.com"},
+            {"tema": "plataforma", "hallazgo": "Usa Genesys (inventado)",
+             "confianza": "alta", "fuente": "https://no-leida.com/x"},  # not read -> dropped
+            {"tema": "decisores", "hallazgo": "Sin fuente", "confianza": "alta",
+             "fuente": None},  # unbacked -> dropped
+            {"tema": "otro", "hallazgo": "tema inválido", "fuente": "https://acme.com"},
+        ],
+        vacios=["No se encontró la plataforma actual"],
+    )
+    llm = StubLLM(reply)
+    web = _TopicWeb()
+    res = CompanyResearchAgent(llm, web_intel=web).research_company(_company(), _intel())
+
+    intel = res.sales_intel
+    assert set(intel) == {"findings", "gaps", "queries", "web_evidence", "generated_at"}
+    assert [(f["topic"], f["confidence"]) for f in intel["findings"]] == [
+        ("vacantes", "alta"), ("canales", "media")
+    ]
+    assert intel["findings"][0]["source"] == "https://empleos.ec/acme-asesores"
+    assert intel["web_evidence"] is True
+    assert intel["queries"] == web.calls[0][1] and len(intel["queries"]) == 7
+    assert intel["generated_at"].endswith("+00:00")
+    gaps = " ".join(intel["gaps"]).lower()
+    assert "plataforma actual" in gaps  # model's own gap kept...
+    assert "sin evidencia: plataforma" not in gaps  # ...and not duplicated
+    assert "quejas" in gaps and "decisores" in gaps  # uncovered topics -> gaps
+    # The prompt got the relevant passage (not the menu) and the snippets.
+    prompt = llm.prompts[0]
+    assert "call center de Quito" in prompt
+    assert "RESULTADOS DE BÚSQUEDA" in prompt and "40 asesores" in prompt
+    assert '"hallazgos"' in prompt
+    assert res.dossier is not None
+
+
+def test_sales_intel_is_honest_without_web_evidence():
+    reply = _intel_reply(
+        hallazgos=[{"tema": "quejas", "hallazgo": "Muchas quejas", "fuente": "https://x.com"}]
+    )
+    llm = StubLLM(reply)
+    res = CompanyResearchAgent(llm, web_intel=_TopicWeb(web=False)).research_company(_company())
+    intel = res.sales_intel
+    assert intel["web_evidence"] is False
+    assert intel["findings"] == []
+    assert "sin evidencia web" in intel["gaps"][0].lower()
+    assert len(intel["gaps"]) == 1 + 7  # web gap + every topic
+    assert "NO inventes" in llm.prompts[0]
+
+
+def test_sales_intel_queries_fall_back_to_requested_when_adapter_does_not_report():
+    web = _TopicWeb(report_queries=False)
+    res = CompanyResearchAgent(StubLLM(RESEARCH_JSON), web_intel=web).research_company(_company())
+    assert res.sales_intel["queries"] == web.calls[0][1]
+
+
+def test_sales_intel_without_web_intel_has_no_queries():
+    res = CompanyResearchAgent(StubLLM(RESEARCH_JSON)).research_company(_company(), _intel())
+    assert res.sales_intel["queries"] == []
+    assert res.sales_intel["web_evidence"] is False
+    assert res.dossier is None
+
+
+def test_fit_score_is_capped_by_the_solid_evidence_behind_it():
+    """A deep research with one solid topic cannot claim 85/100: the cap is
+    40 + 12 per topic with an alta/media finding, and the reason says so."""
+    reply = _intel_reply(
+        hallazgos=[
+            {"tema": "vacantes", "hallazgo": "Busca 40 asesores de call center",
+             "confianza": "alta", "fuente": "https://empleos.ec/acme-asesores/"},
+        ]
+    )
+    res = CompanyResearchAgent(StubLLM(reply), web_intel=_TopicWeb()).research_company(_company())
+    assert res.fit_score == 52
+    assert "limitado a 52/100" in res.fit_reason
+    assert res.fit_reason.startswith("Opera contact center")
+
+
+def test_fit_score_is_not_capped_without_deep_research():
+    res = CompanyResearchAgent(StubLLM(RESEARCH_JSON)).research_company(_company(), _intel())
+    assert res.fit_score == 85 and "limitado" not in res.fit_reason
+
+
+def test_finding_that_does_not_talk_about_its_topic_is_never_confident():
+    reply = _intel_reply(
+        hallazgos=[
+            {"tema": "operacion", "hallazgo": "Ofrece banca en línea y móvil",
+             "confianza": "alta", "fuente": "http://www.acme.com"},
+            {"tema": "canales", "hallazgo": "Atiende por WhatsApp", "confianza": "alta",
+             "fuente": "http://www.acme.com"},
+        ]
+    )
+    res = CompanyResearchAgent(StubLLM(reply), web_intel=_TopicWeb()).research_company(_company())
+    assert [(f["topic"], f["confidence"]) for f in res.sales_intel["findings"]] == [
+        ("operacion", "baja"), ("canales", "alta")
+    ]
+    assert res.fit_score == 52  # only "canales" counts as solid

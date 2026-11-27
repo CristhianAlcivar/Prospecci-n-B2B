@@ -1,0 +1,65 @@
+Ejecuciones planificadas: 810 (45 consultas x 6 configuraciones x 3 repeticiones)
+Modelo: gpt-4o-mini · temperatura 0.0 · max_tokens 700 · seed 20260811
+Embeddings: text-embedding-3-small (384d) · top_k 4 · min_score 0.3
+
+CAG: 12 documentos estables precargados (12,029 caracteres)
+
+  [15/810] rep 1 · C0_LLM        · último E15 · coste acumulado $0.0011
+  [30/810] rep 1 · C0_LLM        · último D15 · coste acumulado $0.0022
+  [45/810] rep 1 · C0_LLM        · último M15 · coste acumulado $0.0033
+  [60/810] rep 1 · C1_RAG        · último E15 · coste acumulado $0.0063
+  [75/810] rep 1 · C1_RAG        · último D15 · coste acumulado $0.0094
+  [90/810] rep 1 · C1_RAG        · último M15 · coste acumulado $0.0127
+  [105/810] rep 1 · C2_RAG_COND   · último E15 · coste acumulado $0.0161
+  [120/810] rep 1 · C2_RAG_COND   · último D15 · coste acumulado $0.0211
+  [135/810] rep 1 · C2_RAG_COND   · último M15 · coste acumulado $0.0264
+  [150/810] rep 1 · C3_CAG        · último E15 · coste acumulado $0.0313
+  [165/810] rep 1 · C3_CAG        · último D15 · coste acumulado $0.0359
+  [180/810] rep 1 · C3_CAG        · último M15 · coste acumulado $0.0405
+  [195/810] rep 1 · C4_CAG_RAGDYN · último E15 · coste acumulado $0.0465
+  [210/810] rep 1 · C4_CAG_RAGDYN · último D15 · coste acumulado $0.0530
+  [225/810] rep 1 · C4_CAG_RAGDYN · último M15 · coste acumulado $0.0598
+  [240/810] rep 1 · C5_RAG_CAG    · último E15 · coste acumulado $0.0649
+  [255/810] rep 1 · C5_RAG_CAG    · último D15 · coste acumulado $0.0708
+  [270/810] rep 1 · C5_RAG_CAG    · último M15 · coste acumulado $0.0770
+  [285/810] rep 2 · C0_LLM        · último E15 · coste acumulado $0.0780
+  [300/810] rep 2 · C0_LLM        · último D15 · coste acumulado $0.0790
+  [315/810] rep 2 · C0_LLM        · último M15 · coste acumulado $0.0802
+  [330/810] rep 2 · C1_RAG        · último E15 · coste acumulado $0.0832
+  [345/810] rep 2 · C1_RAG        · último D15 · coste acumulado $0.0863
+  [360/810] rep 2 · C1_RAG        · último M15 · coste acumulado $0.0896
+  [375/810] rep 2 · C2_RAG_COND   · último E15 · coste acumulado $0.0930
+  [390/810] rep 2 · C2_RAG_COND   · último D15 · coste acumulado $0.0981
+  [405/810] rep 2 · C2_RAG_COND   · último M15 · coste acumulado $0.1034
+  [420/810] rep 2 · C3_CAG        · último E15 · coste acumulado $0.1081
+  [435/810] rep 2 · C3_CAG        · último D15 · coste acumulado $0.1124
+  [450/810] rep 2 · C3_CAG        · último M15 · coste acumulado $0.1169
+  [465/810] rep 2 · C4_CAG_RAGDYN · último E15 · coste acumulado $0.1232
+  [480/810] rep 2 · C4_CAG_RAGDYN · último D15 · coste acumulado $0.1300
+  [495/810] rep 2 · C4_CAG_RAGDYN · último M15 · coste acumulado $0.1370
+  [510/810] rep 2 · C5_RAG_CAG    · último E15 · coste acumulado $0.1420
+  [525/810] rep 2 · C5_RAG_CAG    · último D15 · coste acumulado $0.1480
+  [540/810] rep 2 · C5_RAG_CAG    · último M15 · coste acumulado $0.1541
+  [555/810] rep 3 · C0_LLM        · último E15 · coste acumulado $0.1552
+  [570/810] rep 3 · C0_LLM        · último D15 · coste acumulado $0.1562
+  [585/810] rep 3 · C0_LLM        · último M15 · coste acumulado $0.1574
+  [600/810] rep 3 · C1_RAG        · último E15 · coste acumulado $0.1604
+  [615/810] rep 3 · C1_RAG        · último D15 · coste acumulado $0.1635
+  [630/810] rep 3 · C1_RAG        · último M15 · coste acumulado $0.1666
+  [645/810] rep 3 · C2_RAG_COND   · último E15 · coste acumulado $0.1701
+  [660/810] rep 3 · C2_RAG_COND   · último D15 · coste acumulado $0.1752
+  [675/810] rep 3 · C2_RAG_COND   · último M15 · coste acumulado $0.1804
+  [690/810] rep 3 · C3_CAG        · último E15 · coste acumulado $0.1851
+  [705/810] rep 3 · C3_CAG        · último D15 · coste acumulado $0.1895
+  [720/810] rep 3 · C3_CAG        · último M15 · coste acumulado $0.1942
+  [735/810] rep 3 · C4_CAG_RAGDYN · último E15 · coste acumulado $0.2004
+  [750/810] rep 3 · C4_CAG_RAGDYN · último D15 · coste acumulado $0.2070
+  [765/810] rep 3 · C4_CAG_RAGDYN · último M15 · coste acumulado $0.2139
+  [780/810] rep 3 · C5_RAG_CAG    · último E15 · coste acumulado $0.2189
+  [795/810] rep 3 · C5_RAG_CAG    · último D15 · coste acumulado $0.2249
+  [810/810] rep 3 · C5_RAG_CAG    · último M15 · coste acumulado $0.2311
+
+Completadas 810 ejecuciones (0 con error).
+Coste estimado del experimento: $0.2311 USD
+Datos crudos: C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\10_ablation\02_raw_results\experiments_raw.csv
+Contextos íntegros: C:\Users\Usuario\OneDrive\Documentos\Codigo\Seteinfo\prospección-B2B\research_evaluation\10_ablation\02_raw_results\experiments_raw.jsonl

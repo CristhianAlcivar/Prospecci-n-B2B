@@ -1,16 +1,19 @@
 import { Component, Input } from '@angular/core';
 
-const MAP: Record<string, { label: string; cls: string }> = {
-  positive: { label: 'Positivo', cls: 'pos' },
-  neutral: { label: 'Neutral', cls: 'neu' },
-  negative: { label: 'Negativo', cls: 'neg' },
+import { sentimentClass } from '../core/tones';
+
+/** Etiquetas del sentimiento. El color sale de core/tones.ts: negativo no es un error (pizarra). */
+const LABEL: Record<string, string> = {
+  positive: 'Positivo',
+  neutral: 'Neutral',
+  negative: 'Negativo',
 };
 
 @Component({
   selector: 'app-sentiment-badge',
   template: `
     @if (sentiment) {
-      <span class="badge {{ cls }}"><span class="dot"></span>{{ label }}</span>
+      <span class="badge {{ cls }}"><span class="dot" aria-hidden="true"></span>{{ label }}</span>
     } @else {
       <span class="muted small">—</span>
     }
@@ -19,9 +22,9 @@ const MAP: Record<string, { label: string; cls: string }> = {
 export class SentimentBadge {
   @Input() sentiment: string | null = null;
   get label(): string {
-    return MAP[this.sentiment ?? '']?.label ?? this.sentiment ?? '';
+    return LABEL[this.sentiment ?? ''] ?? this.sentiment ?? '';
   }
   get cls(): string {
-    return MAP[this.sentiment ?? '']?.cls ?? 'gray';
+    return sentimentClass(this.sentiment);
   }
 }

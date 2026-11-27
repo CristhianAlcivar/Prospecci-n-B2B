@@ -76,3 +76,50 @@ class KnowledgeType(str, Enum):
     PROFILE = "profile"
     LEAD = "lead"
     OTHER = "other"
+
+
+# --- Commercial process (account stages, follow-up, projects) -----------
+# The VALUES are stable API keys shared with the frontend, which owns the
+# human labels. Order matters: it is the funnel order the board renders.
+class SalesStage(str, Enum):
+    DESCUBRIMIENTO = "descubrimiento"
+    CALIFICACION = "calificacion"
+    CONTACTO = "contacto"
+    REUNION = "reunion"
+    PROPUESTA = "propuesta"
+    NEGOCIACION = "negociacion"
+    GANADA = "ganada"
+    PERDIDA = "perdida"
+
+
+class ActivityType(str, Enum):
+    LLAMADA = "llamada"
+    EMAIL = "email"
+    REUNION = "reunion"
+    WHATSAPP = "whatsapp"
+    LINKEDIN = "linkedin"
+    NOTA = "nota"
+    PROPUESTA = "propuesta"
+    CAMBIO_ETAPA = "cambio_etapa"  # system-generated only
+
+
+class ActivityOutcome(str, Enum):
+    POSITIVO = "positivo"
+    NEUTRAL = "neutral"
+    NEGATIVO = "negativo"
+    SIN_RESPUESTA = "sin_respuesta"
+
+
+class TaskStatus(str, Enum):
+    PENDIENTE = "pendiente"
+    HECHA = "hecha"
+
+
+class ProjectStatus(str, Enum):
+    OPORTUNIDAD = "oportunidad"
+    PROPUESTA = "propuesta"
+    NEGOCIACION = "negociacion"
+    GANADO = "ganado"
+    EN_EJECUCION = "en_ejecucion"
+    ENTREGADO = "entregado"
+    PERDIDO = "perdido"

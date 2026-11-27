@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import {
+  AccountCard,
+  AccountSales,
+  ActivityCreated,
+  ActivityDraft,
+  ActivityInput,
   AgentRun,
   BringContactsResult,
   CompanyContact,
@@ -28,15 +33,23 @@ import {
   KnowledgeSearchResult,
   LeadDetail,
   LeadFilters,
+  ProgressStep,
   LeadImportResult,
   LeadSummary,
   MarkContactedResult,
   PrepareSummary,
   ProspectFromRegistryResult,
+  SalesActivity,
+  SalesBoard,
+  SalesIntel,
+  SalesProject,
+  SalesSummary,
+  SalesTask,
+  ProjectInput,
+  TaskInput,
   ResearchDashboard,
   SalesProfile,
   TargetCompany,
-  TechDetection,
   WeeklyDigest,
   WhatsAppStatus,
 } from './models';
@@ -71,8 +84,10 @@ export class ApiService {
   runProspecting(body: { posts_per_profile?: number; engagers_per_post?: number }) {
     return this.http.post<AgentRun>(`${this.base}/workflows/prospecting/run`, body);
   }
-  listRuns(): Observable<AgentRun[]> {
-    return this.http.get<AgentRun[]>(`${this.base}/agent-runs`);
+  /** `limit` (opcional) acota a las N más recientes; sin él, el API devuelve 50. */
+  listRuns(limit?: number): Observable<AgentRun[]> {
+    const params = limit ? new HttpParams().set('limit', String(limit)) : undefined;
+    return this.http.get<AgentRun[]>(`${this.base}/agent-runs`, { params });
   }
 
   // --- leads ---
@@ -128,11 +143,6 @@ export class ApiService {
     return this.http.post<KnowledgeReindexResult>(`${this.base}/knowledge/reindex`, {});
   }
 
-  // --- tech detection (technographics) ---
-  analyzeCompanies(domains: string[]): Observable<TechDetection[]> {
-    return this.http.post<TechDetection[]>(`${this.base}/tech/analyze`, { domains });
-  }
-
   // --- import leads ---
   importLeads(leads: unknown[]): Observable<LeadImportResult> {
     return this.http.post<LeadImportResult>(`${this.base}/leads/import`, { leads });
@@ -147,6 +157,8 @@ export class ApiService {
       search?: string;
       /** true = solo ya contactadas; false = solo pendientes; omitir = todas. */
       contacted?: boolean;
+      /** Por defecto el API devuelve 100 (máx. 500). */
+      limit?: number;
     } = {},
   ): Observable<TargetCompany[]> {
     let params = new HttpParams();
@@ -277,11 +289,25 @@ export class ApiService {
   }
 
   // --- Ecuador registry (SuperCías) + conversational search ---
-  ecChat(message: string, conversationId?: string | null): Observable<EcChatResponse> {
-    return this.http.post<EcChatResponse>(`${this.base}/ec-companies/chat`, {
-      message,
-      conversation_id: conversationId ?? null,
-    });
+  ecChat(
+    message: string,
+    conversationId?: string | null,
+    progressId?: string,
+  ): Observable<EcChatResponse> {
+    return this.http.post<EcChatResponse>(
+      `${this.base}/ec-companies/chat`,
+      { message, conversation_id: conversationId ?? null },
+      this.tracked(progressId),
+    );
+  }
+
+  // Paso a paso de una petición larga: el cliente la nombra con
+  // `X-Progress-Id` y consulta aquí lo que los agentes van reportando.
+  progress(progressId: string): Observable<{ steps: ProgressStep[] }> {
+    return this.http.get<{ steps: ProgressStep[] }>(`${this.base}/progress/${progressId}`);
+  }
+  private tracked(progressId?: string): { headers?: Record<string, string> } {
+    return progressId ? { headers: { 'X-Progress-Id': progressId } } : {};
   }
   ecChatConversations(): Observable<EcChatConversationsResult> {
     return this.http.get<EcChatConversationsResult>(
@@ -324,6 +350,96 @@ export class ApiService {
       `${this.base}/companies/from-registry/${ruc}`,
       { domain: domain ?? null },
     );
+  }
+
+  // Ficha de venta de una empresa del registro: investiga la web y arma el
+  // enfoque de llamada. Tarda decenas de segundos (≈1 min): la UI debe mostrar
+  // un estado de carga que lo deje claro. Los campos ausentes no se envían
+  // (el contrato los declara opcionales, no nulos).
+  salesIntel(
+    ruc: string,
+    opts: { domain?: string; refresh?: boolean; progressId?: string } = {},
+  ): Observable<SalesIntel> {
+    const body: { domain?: string; refresh?: boolean } = {};
+    if (opts.domain) body.domain = opts.domain;
+    if (opts.refresh) body.refresh = true;
+    return this.http.post<SalesIntel>(
+      `${this.base}/ec-companies/${ruc}/sales-intel`,
+      body,
+      this.tracked(opts.progressId),
+    );
+  }
+
+  // --- proceso comercial / seguimiento / proyectos ---
+  private query(filters: Record<string, string | number | undefined | null>): HttpParams {
+    let params = new HttpParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    });
+    return params;
+  }
+  salesBoard(search = ''): Observable<SalesBoard> {
+    return this.http.get<SalesBoard>(`${this.base}/sales/board`, { params: this.query({ search }) });
+  }
+  salesSummary(): Observable<SalesSummary> {
+    return this.http.get<SalesSummary>(`${this.base}/sales/summary`);
+  }
+  companySales(id: string): Observable<AccountSales> {
+    return this.http.get<AccountSales>(`${this.base}/companies/${id}/sales`);
+  }
+  setCompanyStage(
+    id: string,
+    body: { stage: string; note?: string; lost_reason?: string },
+  ): Observable<AccountCard> {
+    return this.http.put<AccountCard>(`${this.base}/companies/${id}/stage`, body);
+  }
+  createActivity(id: string, body: ActivityInput): Observable<ActivityCreated> {
+    return this.http.post<ActivityCreated>(`${this.base}/companies/${id}/activities`, body);
+  }
+  deleteActivity(activityId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/sales/activities/${activityId}`);
+  }
+  listActivities(limit = 50): Observable<SalesActivity[]> {
+    return this.http.get<SalesActivity[]>(`${this.base}/sales/activities`, {
+      params: this.query({ limit }),
+    });
+  }
+  interpretActivity(id: string, text: string): Observable<ActivityDraft> {
+    return this.http.post<ActivityDraft>(`${this.base}/companies/${id}/sales/interpret`, { text });
+  }
+  createTask(id: string, body: TaskInput): Observable<SalesTask> {
+    return this.http.post<SalesTask>(`${this.base}/companies/${id}/tasks`, body);
+  }
+  /** Parcial: `due_at: null` explícito borra la fecha; omitirlo la deja igual. */
+  updateTask(
+    taskId: string,
+    body: { title?: string; due_at?: string | null; status?: string; assigned_to?: string },
+  ): Observable<SalesTask> {
+    return this.http.patch<SalesTask>(`${this.base}/sales/tasks/${taskId}`, body);
+  }
+  deleteTask(taskId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/sales/tasks/${taskId}`);
+  }
+  listTasks(
+    filters: { status?: string; scope?: string; company_id?: string } = {},
+  ): Observable<SalesTask[]> {
+    return this.http.get<SalesTask[]>(`${this.base}/sales/tasks`, { params: this.query(filters) });
+  }
+  listProjects(
+    filters: { status?: string; company_id?: string; search?: string } = {},
+  ): Observable<SalesProject[]> {
+    return this.http.get<SalesProject[]>(`${this.base}/sales/projects`, {
+      params: this.query(filters),
+    });
+  }
+  createProject(id: string, body: ProjectInput): Observable<SalesProject> {
+    return this.http.post<SalesProject>(`${this.base}/companies/${id}/projects`, body);
+  }
+  updateProject(projectId: string, body: Partial<ProjectInput>): Observable<SalesProject> {
+    return this.http.patch<SalesProject>(`${this.base}/sales/projects/${projectId}`, body);
+  }
+  deleteProject(projectId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/sales/projects/${projectId}`);
   }
 
   // --- whatsapp (experimental) ---

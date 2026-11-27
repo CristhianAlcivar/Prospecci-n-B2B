@@ -4,14 +4,17 @@ view's Empleados/Finanzas/Contactos tabs."""
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Callable
 
 from ...domain.clock import utcnow
-from ...domain.entities.company_person import CompanyPerson
+from ...domain.entities.company_person import CompanyPerson, source_quality
 from ...domain.entities.target_company import TargetCompany
 from ...domain.repositories.company_person_repository import CompanyPersonRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
-from ...domain.services.person_name_completion import derive_full_name
+from ...domain.services.person_name_completion import derive_full_name, match_person
+from .. import progress
 from ..errors import NotFoundError
 from ..ports.company_enrichment import CompanyEnrichmentPort
 
@@ -23,12 +26,10 @@ logger = logging.getLogger("prospeccion.company_profile")
 # roster too) and ``mock`` rows are disposable demo filler — never an
 # independent finding, so a real refresh is free to sweep them away.
 _ALWAYS_OWNED = frozenset({"pipeline", "mock"})
-
-
-def _name_key(name: str | None) -> str:
-    """Roster identity across channels: the same human scraped off a public
-    page and returned by the provider must collapse into a single row."""
-    return (name or "").strip().lower()
+# Additive channels: the roster refresh may ADD rows from them (the composite
+# provider scrapes public pages too), but a web person found earlier and not
+# re-found this time is still real evidence — never swept.
+_NEVER_SWEPT = frozenset({"web", "supercias"})
 
 
 @dataclass
@@ -57,6 +58,19 @@ class EnrichCompanyProfile:
         self._finder = domain_finder
 
     def execute(self, workspace_id: str, company_id: str) -> CompanyEnrichOutcome:
+        return self.begin(workspace_id, company_id)()
+
+    def begin(
+        self, workspace_id: str, company_id: str
+    ) -> Callable[[], CompanyEnrichOutcome]:
+        """Start asking the provider and return the step that finishes the job.
+
+        Firmographics and roster are two independent lookups, each mostly
+        waiting on the network, so they are asked side by side. Nothing is
+        written until the returned callable runs — in the caller's thread, over
+        the company as stored at THAT moment — so a caller may do other work on
+        the same company meanwhile (the investigation) without either pass
+        overwriting the other."""
         company = self._companies.get(company_id)
         if company is None or company.workspace_id != workspace_id:
             raise NotFoundError(f"Company {company_id} not found")
@@ -74,23 +88,39 @@ class EnrichCompanyProfile:
                 company.touch()
                 self._companies.update(company)
 
-        profile_updated = self._apply_org_profile(company)
-        people_count, provider, error = self._refresh_roster(company)
-        if people_count == 0 and not error:
-            people_count = self._people.count_by_company(company.id)
-        return CompanyEnrichOutcome(
-            company=company,
-            people_count=people_count,
-            provider=provider or company.enrichment_source or "none",
-            profile_updated=profile_updated,
-            error=error,
+        pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="enrich")
+        org_job = pool.submit(
+            progress.bound(self._enrichment.enrich_organization),
+            domain=company.domain,
+            name=company.name,
         )
+        roster_job = pool.submit(
+            progress.bound(self._enrichment.list_employees),
+            domain=company.domain,
+            name=company.name,
+            limit=self._max,
+        )
+        pool.shutdown(wait=False)
+
+        def finish() -> CompanyEnrichOutcome:
+            org, directory = org_job.result(), roster_job.result()
+            fresh = self._companies.get(company_id) or company
+            profile_updated = self._apply_org_profile(fresh, org)
+            people_count, provider, error = self._refresh_roster(fresh, directory)
+            if people_count == 0 and not error:
+                people_count = self._people.count_by_company(fresh.id)
+            return CompanyEnrichOutcome(
+                company=fresh,
+                people_count=people_count,
+                provider=provider or fresh.enrichment_source or "none",
+                profile_updated=profile_updated,
+                error=error,
+            )
+
+        return finish
 
     # --- firmographics -------------------------------------------------
-    def _apply_org_profile(self, company: TargetCompany) -> bool:
-        org = self._enrichment.enrich_organization(
-            domain=company.domain, name=company.name
-        )
+    def _apply_org_profile(self, company: TargetCompany, org) -> bool:
         if org is None:
             return False
 
@@ -160,11 +190,8 @@ class EnrichCompanyProfile:
 
     # --- employee roster -------------------------------------------------
     def _refresh_roster(
-        self, company: TargetCompany
+        self, company: TargetCompany, directory
     ) -> tuple[int, str | None, str | None]:
-        directory = self._enrichment.list_employees(
-            domain=company.domain, name=company.name, limit=self._max
-        )
         if directory.error:
             # Keep whatever roster we already had instead of wiping it.
             logger.warning(
@@ -173,34 +200,33 @@ class EnrichCompanyProfile:
             return 0, directory.provider, directory.error
 
         people: list[CompanyPerson] = []
-        by_name: dict[str, CompanyPerson] = {}
 
         def _collect(row: CompanyPerson) -> None:
-            """One row per human. A name we already hold is the SAME person, so
-            the newcomer is merged in rather than dropped: whichever channel
-            ranks better supplies each field and the other backfills the
-            blanks. Dropping the newcomer outright is how the pipeline's email
-            used to vanish behind a bare provider row of the same name."""
+            """One row per human. A name we already hold — under the same or
+            another spelling ("Jose Luis Muñoz A." / "José Luis Muñoz Alarcón")
+            — is the SAME person, so the newcomer is merged in rather than
+            dropped: whichever channel ranks better supplies each field and the
+            other backfills the blanks. Dropping the newcomer outright is how
+            the pipeline's email used to vanish behind a bare provider row of
+            the same name."""
             # Complete an Apollo-censored surname from the row's own free
-            # signals (LinkedIn slug, corporate email) BEFORE computing the
-            # dedupe key, so "Alfredo" from the provider and "Alfredo Montoya"
-            # from another channel collapse into one row instead of two. Mock
-            # rows are excluded: their emails are invented, and deriving a
-            # "surname" from them would launder the invention into a name.
+            # signals (LinkedIn slug, corporate email) BEFORE looking for its
+            # twin, so "Alfredo" from the provider and "Alfredo Montoya" from
+            # another channel collapse into one row instead of two. Mock rows
+            # are excluded: their emails are invented, and deriving a "surname"
+            # from them would launder the invention into a name.
             if row.source != "mock":
                 derived = derive_full_name(
                     row.name, linkedin_url=row.linkedin_url, email=row.email
                 )
                 if derived:
                     row.name = derived
-            key = _name_key(row.name)
-            if not key:
+            if not (row.name or "").strip():
                 return
-            twin = by_name.get(key)
-            if twin is not None:
-                twin.absorb(row)
+            idx = match_person(row.name, [p.name for p in people])
+            if idx is not None:
+                people[idx].merge_duplicate(row)
                 return
-            by_name[key] = row
             people.append(row)
 
         # The pipeline's decision-makers are real findings and go in first, so
@@ -240,23 +266,44 @@ class EnrichCompanyProfile:
                         "github": e.github_url,
                         "email_status": e.email_status,
                         "apollo_id": (e.raw or {}).get("id"),
+                        **(
+                            {"source_url": e.raw["source_url"]}
+                            if (e.raw or {}).get("source_url")
+                            else {}
+                        ),
                     },
                     source=e.source,
                 )
             )
 
-        kept = self._rows_owned_by_other_channels(company.id, people, directory.provider)
+        kept = self._one_row_per_person(
+            self._rows_owned_by_other_channels(company.id, people, directory.provider)
+        )
         # A row another channel found keeps its identity: it carries evidence
         # this pass cannot reproduce (the scraper's source_url) and an id the
         # UI already links to, so it is the row that survives — but it absorbs
         # what this pass learned about that person instead of shadowing it.
-        for row in kept:
-            fresh = by_name.pop(_name_key(row.name), None)
-            if fresh is not None:
-                row.absorb(fresh)
-        people = [p for p in people if _name_key(p.name) in by_name]
+        for fresh in list(people):
+            idx = match_person(fresh.name, [k.name for k in kept])
+            if idx is not None:
+                kept[idx].merge_duplicate(fresh)
+                people.remove(fresh)
         stored = self._people.replace_for_company(company.id, [*people, *kept])
         return stored, directory.provider, None
+
+    @staticmethod
+    def _one_row_per_person(rows: list[CompanyPerson]) -> list[CompanyPerson]:
+        """Collapse the same human held twice by independent channels (the
+        registry's representative and that person scraped off the company
+        site). The better-ranked channel's row is the one that survives."""
+        merged: list[CompanyPerson] = []
+        for row in sorted(rows, key=lambda p: source_quality(p.source)):
+            idx = match_person(row.name, [m.name for m in merged])
+            if idx is None:
+                merged.append(row)
+            else:
+                merged[idx].merge_duplicate(row)
+        return merged
 
     def _rows_owned_by_other_channels(
         self, company_id: str, people: list[CompanyPerson], provider: str
@@ -286,7 +333,9 @@ class EnrichCompanyProfile:
         unrecognised channel defaults to "not mine", which is the direction
         that loses nothing (at worst a stale row lingers, clearly badged).
         """
-        owned = _ALWAYS_OWNED | {p.discovered_by for p in people} | {provider}
+        owned = (
+            _ALWAYS_OWNED | {p.discovered_by for p in people} | set(provider.split("+"))
+        ) - _NEVER_SWEPT
         return [
             p
             for p in self._people.list_by_company(company_id)

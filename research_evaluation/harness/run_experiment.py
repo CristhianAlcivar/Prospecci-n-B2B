@@ -3,6 +3,7 @@
     python -m harness.run_experiment                 # 45 x 3 configs x 3 reps
     python -m harness.run_experiment --repeticiones 1
     python -m harness.run_experiment --solo E01,D01,M01
+    python -m harness.run_experiment --estudio ablacion   # C0..C5, en 10_ablation/
 
 Cada ejecución se registra individualmente en 02_raw_results/experiments_raw.csv
 (y en un JSONL con el contexto íntegro enviado al modelo). Nada se agrega ni se
@@ -16,9 +17,9 @@ import json
 import sys
 from dataclasses import asdict, fields
 
-from .config import CONFIG, DIR_RAW
+from .config import CONFIG, DIR_ABL_RAW, DIR_RAW
 from .queries import all_queries
-from .runner import ExperimentRunner, RunResult
+from .runner import ABLATION_CONFIGS, ExperimentRunner, RunResult
 
 CSV_PATH = DIR_RAW / "experiments_raw.csv"
 JSONL_PATH = DIR_RAW / "experiments_raw.jsonl"
@@ -31,8 +32,20 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeticiones", type=int, default=CONFIG.repetitions)
     ap.add_argument("--solo", type=str, default="")
-    ap.add_argument("--configs", type=str, default=",".join(CONFIG.configurations))
+    ap.add_argument("--configs", type=str, default="")
+    ap.add_argument("--estudio", choices=["v1", "ablacion"], default="v1",
+                    help="v1 = LLM/RAG/RAG-CAG del artículo; ablacion = C0..C5")
     args = ap.parse_args()
+
+    global CSV_PATH, JSONL_PATH
+    if args.estudio == "ablacion":
+        CSV_PATH = DIR_ABL_RAW / "experiments_raw.csv"
+        JSONL_PATH = DIR_ABL_RAW / "experiments_raw.jsonl"
+        default_configs = ABLATION_CONFIGS
+    else:
+        default_configs = CONFIG.configurations
+    if not args.configs:
+        args.configs = ",".join(default_configs)
 
     queries = all_queries()
     if args.solo:
@@ -78,9 +91,9 @@ def main() -> int:
                     cost += r.costo_usd
                     if r.error:
                         errors += 1
-                        print(f"  [{done}/{total}] {config:8s} {q.query_id} ERROR: {r.error[:90]}")
+                        print(f"  [{done}/{total}] {config:13s} {q.query_id} ERROR: {r.error[:90]}")
                     elif done % 15 == 0 or done == total:
-                        print(f"  [{done}/{total}] rep {rep} · {config:8s} · "
+                        print(f"  [{done}/{total}] rep {rep} · {config:13s} · "
                               f"último {q.query_id} · coste acumulado ${cost:.4f}")
     except KeyboardInterrupt:
         print("\nInterrumpido por el usuario; lo ejecutado queda guardado.")

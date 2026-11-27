@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sqlalchemy import case, delete, func, select
+import re
+
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ...domain.entities.ec_company import EcCompany
@@ -25,6 +27,10 @@ _ORDER_COLUMNS = {
 }
 
 
+# Accented vowels in a search token (see _apply).
+_ACCENTED = re.compile("[áéíóúüÁÉÍÓÚÜ]")
+
+
 class SqlEcCompanyRepository(EcCompanyRepository):
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sf = session_factory
@@ -46,7 +52,11 @@ class SqlEcCompanyRepository(EcCompanyRepository):
                 # multi-word Spanish queries tolerate plural/word-order
                 # ("centros de llamadas" matches "CENTROS DE LLAMADAS").
                 for tok in (t for t in q.lower().split() if len(t) >= 3):
-                    like = f"%{tok}%"
+                    # Accented letters become the single-char wildcard: the
+                    # registry writes "CAMARÓN" but also "CAMARONES" (the
+                    # plural drops the accent), and SQLite's lower() does
+                    # not fold "Ó" at all — "camar_n" matches all three.
+                    like = f"%{_ACCENTED.sub('_', tok)}%"
                     stmt = stmt.where(
                         func.lower(EcCompanyModel.name).like(like)
                         | func.lower(func.coalesce(EcCompanyModel.activity, "")).like(like)
@@ -57,6 +67,10 @@ class SqlEcCompanyRepository(EcCompanyRepository):
             )
         if flt.ciiu:
             stmt = stmt.where(EcCompanyModel.ciiu_code.like(f"{flt.ciiu.strip()}%"))
+        if flt.ciiu_prefixes:
+            stmt = stmt.where(
+                or_(*(EcCompanyModel.ciiu_code.like(f"{p}%") for p in flt.ciiu_prefixes))
+            )
         if flt.activity:
             stmt = stmt.where(
                 func.lower(func.coalesce(EcCompanyModel.activity, "")).like(

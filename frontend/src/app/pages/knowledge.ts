@@ -4,18 +4,22 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 
 import { ApiService } from '../core/api.service';
 import { KnowledgeDoc, KnowledgeDocDetail, KnowledgeHit } from '../core/models';
+import { docTypeClass, docTypeIcon, similarityClass } from '../core/tones';
+import { ToastService } from '../core/toast.service';
 import { apiError, fmtDate } from '../core/util';
+import { Icon } from '../shared/icon';
+import { KpiCard } from '../shared/kpi-card';
 import { StateBlock } from '../shared/state-block';
 
-/** Etiqueta y color de cada valor de KnowledgeType (el backend manda la clave cruda). */
-const TYPE_META: Record<string, { label: string; badge: string }> = {
-  playbook: { label: 'Playbook', badge: 'blue' },
-  offer: { label: 'Oferta', badge: 'green' },
-  company: { label: 'Ficha de empresa', badge: 'amber' },
-  conversation: { label: 'Conversación', badge: 'gray' },
-  profile: { label: 'Perfil', badge: 'gray' },
-  lead: { label: 'Lead', badge: 'gray' },
-  other: { label: 'Evidencia y notas', badge: 'gray' },
+/** Etiqueta de cada valor de KnowledgeType (el backend manda la clave cruda); el color sale de core/tones.ts. */
+const TYPE_LABEL: Record<string, string> = {
+  playbook: 'Playbook',
+  offer: 'Oferta',
+  company: 'Ficha de empresa',
+  conversation: 'Conversación',
+  profile: 'Perfil',
+  lead: 'Lead',
+  other: 'Evidencia y notas',
 };
 
 /** Orden en que aparecen los chips: primero el criterio comercial, que es lo
@@ -30,46 +34,25 @@ interface TypeChip {
 
 @Component({
   selector: 'app-knowledge',
-  imports: [ReactiveFormsModule, FormsModule, StateBlock, DecimalPipe],
+  imports: [ReactiveFormsModule, FormsModule, KpiCard, StateBlock, DecimalPipe, Icon],
   styles: [
     `
-      .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-      .chip {
-        cursor: pointer; border: 1px solid var(--border); background: var(--surface);
-        border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--muted);
-      }
-      .chip.on { background: var(--primary); color: #fff; border-color: var(--primary); }
-      .chip b { font-variant-numeric: tabular-nums; opacity: 0.75; margin-left: 3px; }
-
       /* Resultados de la búsqueda: cada uno es el fragmento exacto que recibiría
          un agente, así que se muestra tal cual y se puede abrir su documento. */
-      .hits { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      .hits { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
       .hit {
-        display: flex; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit;
-        padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px;
-        background: var(--surface); cursor: pointer;
+        display: flex; gap: var(--sp-3); width: 100%; text-align: left; font: inherit; color: inherit;
+        padding: var(--sp-3) 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+        background: var(--surface); cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast);
       }
-      .hit:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
+      .hit:hover:not(:disabled) { background: var(--surface-2); border-color: var(--primary-border); }
       .hit:disabled { cursor: default; }
       .rank {
-        width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; font-size: 11.5px;
-        font-weight: 700; background: var(--primary-soft); color: var(--primary);
-        display: flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px; flex-shrink: 0; border-radius: var(--radius-sm); font-size: var(--fs-xs);
+        font-weight: 700; background: var(--tone-bg, var(--primary-soft)); color: var(--tone, var(--primary));
+        display: grid; place-items: center; font-variant-numeric: tabular-nums;
       }
-      .snippet {
-        margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-        overflow: hidden; white-space: pre-wrap;
-      }
-      .hint { margin-top: 12px; color: var(--muted); font-size: 12.5px; }
-
-      .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      /* Un documento largo necesita más de los 460px del cajón por defecto. */
-      .drawer.wide { width: 660px; }
-      .doc-body {
-        white-space: pre-wrap; word-break: break-word; margin: 0; padding: 13px;
-        font: 12.5px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-        background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-      }
+      .hit-title { flex: 0 1 auto; min-width: 0; }
     `,
   ],
   template: `
@@ -78,99 +61,78 @@ interface TypeChip {
         <h1>Base de conocimiento</h1>
         <div class="sub">Lo que los agentes leen antes de calificar, investigar o escribir: playbooks, oferta, ICP y fichas de cuenta.</div>
       </div>
-      <div class="spacer"></div>
-      <button class="btn" (click)="reindex()" [disabled]="reindexing"
-        title="Vuelve a generar los vectores de todos los documentos. Hace falta tras cambiar el modelo o la dimensión de embeddings.">
-        @if (reindexing) {
-          <span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Reindexando…
-        } @else { ↻ Reindexar }
-      </button>
-      <button class="btn primary" (click)="openUpload()" style="margin-left:8px">+ Subir documento</button>
+      <div class="actions">
+        <button class="btn" (click)="reindex()" [disabled]="reindexing"
+          title="Vuelve a generar los vectores de todos los documentos. Hace falta tras cambiar el modelo o la dimensión de embeddings.">
+          @if (reindexing) {
+            <span class="spinner"></span> Reindexando…
+          } @else { <app-icon name="refresh" /> Reindexar }
+        </button>
+        <button class="btn primary" (click)="openUpload()"><app-icon name="upload" /> Subir documento</button>
+      </div>
     </div>
 
     <div class="page">
-      @if (error) {
-        <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--neg); background:var(--neg-bg); border:1px solid #fecaca">⚠️ {{ error }}</div>
-      }
-      @if (notice) {
-        <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--pos); background:var(--pos-bg); border:1px solid #bbf7d0">✓ {{ notice }}</div>
-      }
-
-      <div class="grid cols-4" style="margin-bottom:16px">
-        <div class="kpi">
-          <div class="label">Documentos</div>
-          <div class="value">{{ docs.length }}</div>
-          <div class="delta muted">en este workspace</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Fragmentos indexados</div>
-          <div class="value">{{ totalChunks }}</div>
-          <div class="delta muted">vectores buscables</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Criterio comercial</div>
-          <div class="value">{{ criterionCount }}</div>
-          <div class="delta muted">playbooks, ICP y oferta</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Contexto de cuentas</div>
-          <div class="value">{{ contextCount }}</div>
-          <div class="delta muted">fichas y evidencia</div>
-        </div>
+      <div class="kpi-grid">
+        <app-kpi-card label="Documentos" [value]="docs.length" tone="primary" icon="book" hint="en este workspace" />
+        <app-kpi-card label="Fragmentos indexados" [value]="totalChunks" tone="info" icon="search" hint="vectores buscables" />
+        <app-kpi-card label="Criterio comercial" [value]="criterionCount" tone="pos" icon="target" hint="playbooks, ICP y oferta" />
+        <app-kpi-card label="Contexto de cuentas" [value]="contextCount" tone="neutral" icon="building" hint="fichas y evidencia" />
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card">
         <div class="hd">
+          <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="search" /></span>
           <h3>Probar la recuperación</h3>
           <div class="spacer"></div>
-          <span class="muted small">Devuelve los mismos fragmentos que recibe un agente</span>
+          <span class="sub">Devuelve los mismos fragmentos que recibe un agente</span>
         </div>
         <div class="bd">
-          <div class="toolbar" style="margin-bottom:0">
-            <input class="input" style="flex:1; min-width:240px" placeholder="Ej.: ¿cuándo descarto una cuenta?"
+          <div class="toolbar flush">
+            <input class="input grow" placeholder="Ej.: ¿cuándo descarto una cuenta?"
               [(ngModel)]="query" (keyup.enter)="search()" />
             <select class="select" [(ngModel)]="topK">
               <option [ngValue]="5">5 fragmentos</option>
               <option [ngValue]="10">10 fragmentos</option>
               <option [ngValue]="20">20 fragmentos</option>
             </select>
-            <button class="btn primary" (click)="search()" [disabled]="searching || !query.trim()">Buscar</button>
+            <button class="btn primary" (click)="search()" [disabled]="searching || !query.trim()"><app-icon name="search" /> Buscar</button>
             @if (searched) { <button class="btn ghost" (click)="clearSearch()">Limpiar</button> }
           </div>
 
-          @if (searchError) { <div class="err-text" style="margin-top:10px">{{ searchError }}</div> }
+          @if (searchError) { <div class="alert error sm mt-3">{{ searchError }}</div> }
 
           @if (searching) {
-            <div class="state"><span class="spinner"></span></div>
+            <div class="skel-rows mt-3" role="status" aria-label="Buscando…"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
           } @else if (hits.length) {
             <div class="hits">
               @for (h of hits; track $index) {
-                <button class="hit" (click)="openDoc(h.document_id)" [disabled]="!h.document_id"
+                <button class="hit {{ simCls(h.score) }}" (click)="openDoc(h.document_id)" [disabled]="!h.document_id"
                   [title]="h.document_id ? 'Abrir el documento completo' : 'Este fragmento no tiene documento asociado'">
                   <div class="rank">{{ $index + 1 }}</div>
-                  <div style="flex:1; min-width:0">
-                    <div class="flex" style="gap:8px">
-                      <b class="truncate">{{ h.title || 'Fragmento' }}</b>
-                      <span class="badge {{ badgeOf(h.doc_type) }}">{{ labelOf(h.doc_type) }}</span>
+                  <div class="grow">
+                    <div class="row sm nowrap">
+                      <b class="truncate hit-title">{{ h.title || 'Fragmento' }}</b>
+                      <span class="badge {{ typeCls(h.doc_type) }}"><app-icon [name]="typeIcon(h.doc_type)" [size]="12" />{{ labelOf(h.doc_type) }}</span>
                       <div class="spacer"></div>
-                      <span class="score">
-                        <span class="bar"><i [style.width.%]="pct(h.score)" [style.background]="scoreColor(h.score)"></i></span>
+                      <span class="score shrink-0 {{ simCls(h.score) }}">
+                        <span class="bar"><i [style.width.%]="pct(h.score)"></i></span>
                         <span class="num small">{{ h.score | number: '1.2-2' }}</span>
                       </span>
                     </div>
-                    <div class="muted small snippet">{{ h.content }}</div>
+                    <div class="muted small mt-1 clamp-3 pre-wrap">{{ h.content }}</div>
                   </div>
                 </button>
               }
             </div>
           } @else if (searched) {
-            <div class="state">
-              <div class="ico">🔍</div>
+            <div class="state sm">
+              <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="search" [size]="20" /></span>
               <h4>Sin resultados</h4>
               <div>Ningún fragmento se parece a «{{ lastQuery }}». Prueba con otras palabras o sube el documento que falta.</div>
             </div>
           } @else {
-            <div class="hint">
+            <div class="help mt-3">
               Escribe la pregunta como se la haría un agente («cómo puntúo una cuenta», «qué digo en la apertura»).
               El orden y la puntuación que veas aquí son exactamente los que se usan al calificar, investigar y redactar.
             </div>
@@ -179,20 +141,27 @@ interface TypeChip {
       </div>
 
       <div class="card">
+        <div class="hd">
+          <span class="tone-chip tone-info" aria-hidden="true"><app-icon name="folder" /></span>
+          <h3>Documentos</h3>
+          <div class="spacer"></div>
+          <span class="sub">Haz clic en una fila para leer el documento completo</span>
+        </div>
         <div class="bd">
           <div class="toolbar">
-            <input class="input" style="max-width:320px" placeholder="Filtrar por título, fuente o contenido…" [(ngModel)]="docFilter" />
+            <input class="input search" placeholder="Filtrar por título, fuente o contenido…" [(ngModel)]="docFilter" />
             <div class="chips">
               @for (c of typeChips; track c.value) {
                 <span class="chip" [class.on]="typeFilter === c.value" (click)="typeFilter = c.value">{{ c.label }} <b>{{ c.count }}</b></span>
               }
             </div>
-            <div class="spacer"></div>
-            <span class="muted small">{{ filtered.length }} de {{ docs.length }}</span>
+            <span class="count">{{ filtered.length }} de {{ docs.length }}</span>
           </div>
 
-          <app-state-block [loading]="loading" [error]="listError" [empty]="!loading && !docs.length"
-            emptyTitle="Sin documentos" emptyText="Sube el primer playbook u oferta para que los agentes tengan criterio.">
+          <app-state-block [loading]="loading" [error]="listError" [empty]="!loading && !docs.length" [skeleton]="5"
+            emptyArt="folder" emptyTitle="Aún no hay documentos"
+            emptyText="Sube el primer playbook u oferta para que los agentes tengan criterio al calificar y escribir."
+            ctaLabel="Subir documento" (cta)="openUpload()">
             @if (filtered.length) {
               <div class="table-wrap">
                 <table class="tbl">
@@ -206,10 +175,10 @@ interface TypeChip {
                       <tr (click)="openDoc(d.id)">
                         <td>
                           <div class="cell-name">{{ d.title }}</div>
-                          <div class="cell-sub truncate" style="max-width:520px">{{ snippet(d.content_preview) }}</div>
+                          <div class="cell-sub truncate maxw-md">{{ snippet(d.content_preview) }}</div>
                         </td>
-                        <td><span class="badge {{ badgeOf(d.doc_type) }}">{{ labelOf(d.doc_type) }}</span></td>
-                        <td class="muted small mono truncate" style="max-width:220px">{{ d.source || '—' }}</td>
+                        <td><span class="badge {{ typeCls(d.doc_type) }}"><app-icon [name]="typeIcon(d.doc_type)" [size]="12" />{{ labelOf(d.doc_type) }}</span></td>
+                        <td class="muted small mono truncate maxw-xs">{{ d.source || '—' }}</td>
                         <td class="num">{{ d.chunk_count }}</td>
                         <td class="num muted small">{{ date(d.created_at) }}</td>
                       </tr>
@@ -218,8 +187,8 @@ interface TypeChip {
                 </table>
               </div>
             } @else {
-              <div class="state">
-                <div class="ico">🗂️</div>
+              <div class="state sm">
+                <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="book" [size]="20" /></span>
                 <h4>Ningún documento coincide</h4>
                 <div>Cambia el filtro de texto o el tipo seleccionado.</div>
               </div>
@@ -233,33 +202,35 @@ interface TypeChip {
       <div class="drawer-scrim" (click)="closeDoc()"></div>
       <div class="drawer wide">
         @if (docLoading) {
-          <div class="state"><span class="spinner"></span></div>
+          <div class="p-5" role="status" aria-label="Cargando documento…">
+            <div class="skeleton title"></div><div class="skeleton block mt-4"></div><div class="skeleton block mt-4"></div>
+          </div>
         } @else if (detail) {
           <div class="dhd">
-            <div style="min-width:0">
-              <h2 style="font-size:17px">{{ detail.title }}</h2>
-              <div class="chips" style="margin-top:8px">
-                <span class="badge {{ badgeOf(detail.doc_type) }}">{{ labelOf(detail.doc_type) }}</span>
+            <div class="min-0">
+              <h2 class="break">{{ detail.title }}</h2>
+              <div class="chips mt-2">
+                <span class="badge {{ typeCls(detail.doc_type) }}"><app-icon [name]="typeIcon(detail.doc_type)" [size]="12" />{{ labelOf(detail.doc_type) }}</span>
                 <span class="badge gray">{{ detail.chunk_count }} fragmento(s)</span>
                 <span class="badge gray">{{ date(detail.created_at) }}</span>
               </div>
             </div>
-            <button class="close" (click)="closeDoc()">✕</button>
+            <button class="close" (click)="closeDoc()" aria-label="Cerrar"><app-icon name="x" /></button>
           </div>
           <div class="dbd">
             @if (detail.source) {
-              <div class="section-title" style="margin-top:0">Fuente</div>
-              <div class="small mono muted" style="word-break:break-word">{{ detail.source }}</div>
+              <div class="section-title">Fuente</div>
+              <div class="small mono muted break">{{ detail.source }}</div>
             }
             <div class="section-title">Contenido ({{ detail.content.length | number }} caracteres)</div>
-            <pre class="doc-body">{{ detail.content }}</pre>
+            <pre class="pre">{{ detail.content }}</pre>
           </div>
         } @else if (docError) {
           <div class="dhd">
-            <h2 style="font-size:17px">No se pudo abrir</h2>
-            <button class="close" (click)="closeDoc()">✕</button>
+            <h2>No se pudo abrir</h2>
+            <button class="close" (click)="closeDoc()" aria-label="Cerrar"><app-icon name="x" /></button>
           </div>
-          <div class="dbd"><div class="err-text">{{ docError }}</div></div>
+          <div class="dbd"><div class="alert error">{{ docError }}</div></div>
         }
       </div>
     }
@@ -269,16 +240,16 @@ interface TypeChip {
       <div class="drawer">
         <div class="dhd">
           <div>
-            <h2 style="font-size:17px">Subir documento</h2>
-            <div class="muted small">Se trocea e indexa al guardar; queda disponible para todos los agentes.</div>
+            <h2>Subir documento</h2>
+            <div class="muted small mt-1">Se trocea e indexa al guardar; queda disponible para todos los agentes.</div>
           </div>
-          <button class="close" (click)="closeUpload()">✕</button>
+          <button class="close" (click)="closeUpload()" aria-label="Cerrar"><app-icon name="x" /></button>
         </div>
         <div class="dbd">
           <form [formGroup]="form" (ngSubmit)="upload()">
             <div class="field">
-              <label>Título *</label>
-              <input class="input" formControlName="title" placeholder="Ej.: Objeciones frecuentes y respuestas" />
+              <label for="k-title">Título <span class="req">*</span></label>
+              <input id="k-title" class="input" formControlName="title" placeholder="Ej.: Objeciones frecuentes y respuestas" />
             </div>
             <div class="field">
               <label>Tipo</label>
@@ -290,15 +261,15 @@ interface TypeChip {
               </select>
             </div>
             <div class="field">
-              <label>Contenido *</label>
-              <textarea class="input" rows="14" formControlName="content" placeholder="Pega aquí el texto completo…"></textarea>
+              <label for="k-content">Contenido <span class="req">*</span></label>
+              <textarea id="k-content" class="input tall" rows="14" formControlName="content" placeholder="Pega aquí el texto completo…"></textarea>
             </div>
-            @if (uploadError) { <div class="err-text" style="margin-bottom:8px">{{ uploadError }}</div> }
-            <div class="flex">
+            @if (uploadError) { <div class="alert error sm">{{ uploadError }}</div> }
+            <div class="form-actions">
               <button class="btn primary" type="submit" [disabled]="form.invalid || saving">
-                {{ saving ? 'Indexando…' : 'Subir e indexar' }}
+                @if (saving) { <span class="spinner"></span> Indexando… } @else { <app-icon name="upload" /> Subir e indexar }
               </button>
-              <button class="btn" type="button" (click)="closeUpload()">Cancelar</button>
+              <button class="btn ghost" type="button" (click)="closeUpload()">Cancelar</button>
             </div>
           </form>
         </div>
@@ -309,12 +280,15 @@ interface TypeChip {
 export class KnowledgePage implements OnInit {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
+
+  typeCls = docTypeClass;
+  typeIcon = docTypeIcon;
+  simCls = similarityClass;
 
   docs: KnowledgeDoc[] = [];
   loading = true;
   listError: string | null = null;
-  error: string | null = null;
-  notice: string | null = null;
   date = fmtDate;
 
   docFilter = '';
@@ -361,6 +335,7 @@ export class KnowledgePage implements OnInit {
       error: (e) => {
         this.listError = apiError(e);
         this.loading = false;
+        this.toast.error(this.listError);
       },
     });
   }
@@ -409,11 +384,7 @@ export class KnowledgePage implements OnInit {
   }
 
   labelOf(t: string | null): string {
-    return (t && TYPE_META[t]?.label) || t || '—';
-  }
-
-  badgeOf(t: string | null): string {
-    return (t && TYPE_META[t]?.badge) || 'gray';
+    return (t && TYPE_LABEL[t]) || t || '—';
   }
 
   /** Todo documento abre con una cabecera en mayúsculas que repite el título y
@@ -447,6 +418,7 @@ export class KnowledgePage implements OnInit {
       error: (e) => {
         this.searchError = apiError(e);
         this.searching = false;
+        this.toast.error(this.searchError);
       },
     });
   }
@@ -460,12 +432,6 @@ export class KnowledgePage implements OnInit {
 
   pct(score: number): number {
     return Math.max(4, Math.min(100, Math.round((score || 0) * 100)));
-  }
-
-  scoreColor(score: number): string {
-    if (score >= 0.55) return 'var(--pos)';
-    if (score >= 0.4) return 'var(--warm)';
-    return 'var(--muted-2)';
   }
 
   // --- detalle -----------------------------------------------------------
@@ -484,6 +450,7 @@ export class KnowledgePage implements OnInit {
       error: (e) => {
         this.docError = apiError(e);
         this.docLoading = false;
+        this.toast.error(this.docError);
       },
     });
   }
@@ -514,13 +481,14 @@ export class KnowledgePage implements OnInit {
       next: (d) => {
         this.saving = false;
         this.uploadOpen = false;
-        this.notice = `«${d.title}» indexado en ${d.chunk_count} fragmento(s).`;
+        this.toast.success(`«${d.title}» indexado en ${d.chunk_count} fragmento${d.chunk_count === 1 ? '' : 's'}.`);
         this.form.reset({ doc_type: 'playbook' });
         this.load();
       },
       error: (e) => {
         this.saving = false;
         this.uploadError = apiError(e);
+        this.toast.error(this.uploadError);
       },
     });
   }
@@ -530,17 +498,17 @@ export class KnowledgePage implements OnInit {
   reindex(): void {
     if (!confirm(`Se regenerarán los vectores de los ${this.docs.length} documentos. ¿Continuar?`)) return;
     this.reindexing = true;
-    this.error = null;
-    this.notice = null;
     this.api.reindexKnowledge().subscribe({
       next: (r) => {
         this.reindexing = false;
-        this.notice = `Reindexado: ${r.documents} documentos, ${r.chunks} fragmentos${r.failed ? `, ${r.failed} con error` : ''}.`;
+        const msg = `Reindexado: ${r.documents} documentos, ${r.chunks} fragmentos${r.failed ? `, ${r.failed} con error` : ''}.`;
+        if (r.failed) this.toast.error(msg);
+        else this.toast.success(msg);
         this.load();
       },
       error: (e) => {
         this.reindexing = false;
-        this.error = apiError(e);
+        this.toast.error(apiError(e));
       },
     });
   }

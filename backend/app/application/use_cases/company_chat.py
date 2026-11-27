@@ -24,6 +24,7 @@ from ..llm_json import extract_json_object
 from ..ports.llm import LLMPort
 from ...domain.entities.ec_company import EcCompany
 from ...domain.repositories.ec_company_repository import EcCompanyFilter
+from ...domain.services.sectors import get_sector, match_sector
 
 logger = logging.getLogger("prospeccion.company_chat")
 
@@ -284,9 +285,29 @@ def interpret_task(
         # so keep revenue-desc: among same-named entities the flagship —
         # almost always the one the user means — files the most revenue.
         order = "revenue"
+    q = (str(data.get("q")).strip()[:200] or None) if data.get("q") else None
+    # Sector searches filter by CIIU CODE, not by guessing the registry's
+    # wording: "aseguradoras" matches no activity text, K651/K652 match them
+    # all. The planner names the sector; if it forgot and sent the words as
+    # q, recognise them here. Never for a named-company lookup — "Seguros
+    # Sucre" is a company, not the insurance sector.
+    sector = None
+    if not lookup:
+        sector = get_sector(data.get("sector")) or match_sector(q)
+    ciiu_prefixes: tuple[str, ...] = ()
+    if sector is not None:
+        if sector.ciiu:
+            ciiu_prefixes = sector.ciiu
+            q = None  # the codes ARE the sector; leftover words only narrow to 0
+        else:
+            # No code identifies it in this catalogue (cooperativas): keep a
+            # text search and let the coverage note explain the thin result.
+            q = q or sector.synonyms[0]
     return (
         EcCompanyFilter(
-            q=(str(data.get("q")).strip()[:200] or None) if data.get("q") else None,
+            q=q,
+            ciiu_prefixes=ciiu_prefixes,
+            sector=sector.key if sector is not None else None,
             province=(str(data.get("province")).strip()[:120] or None)
             if data.get("province")
             else None,
@@ -307,10 +328,20 @@ def interpret_task(
         lookup,
     )
 
+def coverage_note(flt: EcCompanyFilter) -> str:
+    """Why this sector is thin or absent in the SuperCías catalogue ("" when
+    the catalogue covers it)."""
+    sector = get_sector(flt.sector) if flt.sector else None
+    return sector.coverage_note if sector is not None else ""
+
+
 def describe_criteria(flt: EcCompanyFilter) -> str:
     """Human-readable rendering of a filter ("“informática”, en Quito, con
     teléfono") — used in answers and in the history shown to the planner."""
     parts: list[str] = []
+    sector = get_sector(flt.sector) if flt.sector else None
+    if sector is not None and flt.ciiu_prefixes:
+        parts.append(f"actividad de {sector.label}")
     if flt.q:
         parts.append(f"“{flt.q}”")
     if flt.legal_status:
@@ -348,6 +379,21 @@ def summarize_results(
 ) -> str:
     """Deterministic answer for one executed search — the offline fallback of
     the orchestrator's synthesis and the single-shot chat's whole answer."""
+    text = _summarize(intent, flt, results, total, lookup=lookup)
+    # What the catalogue cannot contain matters more than the count: a seller
+    # reading "0 bancos" must not conclude there are none to call.
+    note = coverage_note(flt)
+    return f"{text} Ojo: {note}" if note else text
+
+
+def _summarize(
+    intent: str,
+    flt: EcCompanyFilter,
+    results: list[EcCompany],
+    total: int,
+    *,
+    lookup: bool = False,
+) -> str:
     criteria = describe_criteria(flt)
     # The default exclusion reads as its own clause appended AFTER the
     # criteria ("…, sin las empresas en liquidación"): folding it into

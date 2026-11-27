@@ -20,6 +20,7 @@ from ..schemas.ec_companies import (
     ChatTaskResult,
     EcCompaniesResult,
     EcCompanyOut,
+    SalesIntelOut,
 )
 
 
@@ -129,4 +130,27 @@ class EcChatController:
             total=outcome.total,
             results=[EcCompanyOut.from_entity(c) for c in outcome.results],
             insight=ChatInsight(**insight) if insight is not None else None,
+            kind=outcome.kind,
+            sales_intel=(
+                SalesIntelOut(**outcome.sales_intel.as_dict())
+                if outcome.sales_intel is not None
+                else None
+            ),
         )
+
+
+class EcSalesIntelController:
+    """Ficha de venta by RUC. Workspace-scoped: it creates/reads the account
+    (TargetCompany) the registry company is promoted into."""
+
+    def __init__(self, container: Container, workspace_id: str) -> None:
+        self._c = container
+        self._workspace_id = workspace_id
+
+    def sales_intel(
+        self, ruc: str, *, domain: str | None = None, refresh: bool = False
+    ) -> SalesIntelOut:
+        intel = self._c.ec_sales_intel_uc.execute(
+            self._workspace_id, ruc, domain=domain, refresh=refresh
+        )
+        return SalesIntelOut(**intel.as_dict())

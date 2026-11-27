@@ -6,7 +6,7 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./pages/login').then((m) => m.LoginPage),
   },
-  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+  { path: '', redirectTo: 'buscar', pathMatch: 'full' },
   {
     path: 'dashboard',
     canActivate: [authGuard],
@@ -26,6 +26,11 @@ export const routes: Routes = [
     path: 'investigacion',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/research').then((m) => m.ResearchPage),
+  },
+  {
+    path: 'validacion',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/validation').then((m) => m.ValidationPage),
   },
   {
     path: 'buscar',
@@ -51,11 +56,6 @@ export const routes: Routes = [
     path: 'leads',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/leads').then((m) => m.LeadsPage),
-  },
-  {
-    path: 'analyze',
-    canActivate: [authGuard],
-    loadComponent: () => import('./pages/analyze').then((m) => m.AnalyzePage),
   },
   {
     path: 'import',
@@ -87,5 +87,20 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),
   },
-  { path: '**', redirectTo: 'dashboard' },
+  {
+    path: 'proceso',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/process').then((m) => m.ProcessPage),
+  },
+  {
+    path: 'seguimiento',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/followup').then((m) => m.FollowupPage),
+  },
+  {
+    path: 'proyectos',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
+  },
+  { path: '**', redirectTo: 'buscar' },
 ];

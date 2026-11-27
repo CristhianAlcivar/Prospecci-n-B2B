@@ -40,9 +40,16 @@ DIR_VAL_RECIBIDOS = DIR_VALIDATION / "B_recibidos"
 DIR_VAL_REALES = DIR_VALIDATION / "C_resultados_reales"
 DIR_VAL_DEMO = DIR_VALIDATION / "D_demostracion"
 
+# Estudio de ablación (respuesta al editor de IJDSA). Vive aparte para que sus
+# corridas nunca se mezclen con las 405 de la v1 que reporta el artículo.
+DIR_ABLATION = EVAL_DIR / "10_ablation"
+DIR_ABL_RAW = DIR_ABLATION / "02_raw_results"
+DIR_ABL_METRICS = DIR_ABLATION / "03_metrics"
+DIR_ABL_STATS = DIR_ABLATION / "04_statistics"
+
 for _d in (DIR_QUERIES, DIR_RAW, DIR_METRICS, DIR_STATS, DIR_FIGURES, DIR_TABLES,
            DIR_VALIDATION, DIR_VAL_ENVIAR, DIR_VAL_RECIBIDOS, DIR_VAL_REALES,
-           DIR_VAL_DEMO):
+           DIR_VAL_DEMO, DIR_ABLATION, DIR_ABL_RAW, DIR_ABL_METRICS, DIR_ABL_STATS):
     _d.mkdir(parents=True, exist_ok=True)
 
 # El harness importa el CÓDIGO REAL del backend (ContextAssembler,
@@ -99,6 +106,10 @@ class ExperimentConfig:
 
     # --- juez RAGAS ---
     judge_model: str = "gpt-4o-mini"
+    # En la v1 tres Faithfulness fallaron con IncompleteOutputException: con el
+    # bloque CAG el juez enumera muchas afirmaciones y el límite por defecto se
+    # quedaba corto. Se fija explícitamente para que no vuelva a pasar.
+    judge_max_tokens: int = 4096
 
     # --- ejecución ---
     repetitions: int = 3
