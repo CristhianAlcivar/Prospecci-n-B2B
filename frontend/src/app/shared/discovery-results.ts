@@ -52,7 +52,7 @@ interface Fit {
       th.sortable:hover { color: var(--primary); }
       th .sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
       th .sort.on { color: var(--primary); }
-      tr.row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+      tr.co-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
       .name { min-width: 200px; max-width: 280px; }
       .name .cell-name { overflow-wrap: anywhere; }
       .unknown { color: var(--muted-2); cursor: help; }
@@ -130,7 +130,7 @@ interface Fit {
         </thead>
         <tbody>
           @for (c of rows; track c.id) {
-            <tr class="row" tabindex="0" [class.selected]="isSelected(c)" [attr.aria-label]="'Ver detalle de ' + name(c)"
+            <tr class="co-row" tabindex="0" [class.selected]="isSelected(c)" [attr.aria-label]="'Ver detalle de ' + name(c)"
               (click)="open.emit(c)" (keydown.enter)="open.emit(c)" (keydown.space)="$event.preventDefault(); open.emit(c)"
               [title]="c.activity || ''">
               <td class="sel" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">

@@ -108,6 +108,8 @@ import { Icon } from '../shared/icon';
         border-bottom-left-radius: var(--sp-1); box-shadow: var(--shadow-xs);
       }
       /* La secuencia del hilo, discreta: confirma el orden 1,2,3… persistido. */
+      /* Sugerencias largas (nombre de empresa) no deben ensanchar la página en móvil. */
+      .chips .chip { white-space: normal; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
       .seqno { font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
       /* Paso a paso gráfico de los agentes, bajo la respuesta. */
       .trace-done { font-size: 12.5px; color: var(--text-2); }
