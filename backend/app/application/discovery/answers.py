@@ -140,12 +140,12 @@ def unsupported_answer(
         text = (
             f"Todavía no puedo buscar empresas similares{who}: en esta versión no hay un modelo de "
             "similitud entre empresas, y prefiero no inventar un parecido. Lo que sí puedo hacer es "
-            + (f"buscar {u.target} en el registro, " if u.target else "buscarla por nombre o RUC en el registro, ")
+            + (f"buscar la empresa {u.target} en el registro, " if u.target else "buscarla por nombre o RUC en el registro, ")
             + "filtrar por su sector, su provincia o su tamaño, o priorizar por afinidad con una solución."
         )
         chips = []
         if u.target:
-            chips.append(f"Busca {u.target}")
+            chips.append(f"Busca la empresa {u.target}")
         chips.append(
             f"¿A qué empresas puedo vender {spec.name}?" if spec else "¿A qué empresas de Ecuador puedo vender agentes de IA?"
         )

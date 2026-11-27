@@ -204,6 +204,10 @@ def apply_patch(
     base = state or ConversationState()
     values = dict(base.values())
     origins = {f.field: ("default" if f.origin == "default" else "inherited") for f in base.filters}
+    if state is None:
+        # Hilo nuevo: parte de lo que toda búsqueda del chat aplica por defecto.
+        values["exclude_defunct"] = True
+        origins["exclude_defunct"] = "default"
     product = base.product
     use_case = base.use_case
     ctx = dict(context or {})

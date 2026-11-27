@@ -173,6 +173,31 @@ Respuesta (campos añadidos):
 - `insight.with_people`: `null` en la iteración 1 (aún no disponible); la UI no lo
   muestra como 0.
 
+### Notas de implementación del chat (backend)
+
+Adiciones **compatibles** al contrato, ya implementadas:
+
+- Petición: `limit` (1–100, por defecto 20). `message` puede ir vacío solo con
+  `patch`; `message` + `patch` juntos, o ninguno de los dos, es 422.
+  `context` solo admite `countries` (`EC`/`PE`) y `product` (clave del catálogo);
+  cualquier otro valor o clave es 422.
+- `patch.set`/`patch.remove` admiten además `exclude_defunct` (la etiqueta
+  «Sin empresas en liquidación» que el propio `state` publica como eliminable).
+  Un campo desconocido o un valor inválido (provincia fuera de las 24, `min_tier`
+  distinto de alta/media, importe negativo…) responde 422.
+- Respuesta: `intent_type`, `notes` (restricciones del plan que el validador
+  descartó) y, por tarea, `offset`, `limit`, `has_more`, `notes` y
+  `score_explanation` (solo en «explicar puntuación»).
+- `insight` se calcula en **cada** búsqueda (no solo en las de análisis) para que
+  los indicadores de la tabla salgan de él.
+- `applied_filter` añade `countries`, `product` y `min_tier`; `coverage_note`
+  también lleva el aviso de país sin catálogo (Perú).
+- El payload guardado de cada turno del asistente añade `state` (forma del
+  contrato) y `memory` (`previous_queries`, `preferences`); el estado de la
+  siguiente petición se reconstruye desde el último turno del hilo.
+- Empresas similares y responsables/contactos de nivel 2 no están disponibles:
+  la respuesta lo dice y ofrece acciones reales, sin `tasks`.
+
 ## Trazabilidad
 
 Los pasos de progreso conservan su clave `agent` (`planificador`, `catalogo`, `sri`,

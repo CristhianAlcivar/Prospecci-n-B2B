@@ -66,7 +66,6 @@ from ..ports.tax_registry import TaxRegistryPort
 from ..untrusted import with_untrusted_notice, wrap_untrusted
 from ..discovery import answers, intents
 from ..discovery.conversation_state import (
-    PREVIOUS_QUERIES_KEPT,
     ConversationState,
     filters_from_filter,
     result_set_id,
@@ -74,14 +73,12 @@ from ..discovery.conversation_state import (
 )
 from ..discovery.patch import StatePatch, apply_patch, describe_patch, parse_patch
 from ..discovery.plan_validation import (
-    INTENT_TYPES,
     PlanBudget,
-    PlanNote,
     check_filter,
     parse_plan,
     task_notes,
 )
-from ..discovery.resolver import ResolvedTask, TurnContext, resolve_task
+from ..discovery.resolver import TurnContext, resolve_task
 from ..discovery.scoring import CompanyScorer, RowScore, score_to_dict
 from ..use_cases.company_chat import (
     coverage_note,
@@ -667,6 +664,21 @@ class SearchOrchestrator:
             return self._investigation_turn(
                 direct, message, history, workspace_id=workspace_id, prior=prior
             )
+        # Deterministic: "Busca la empresa X" (the chip offered instead of
+        # "empresas similares a X"): a lookup by name, not a free-text search.
+        named = _LOOKUP_COMMAND.match(message)
+        if named is not None and _clean_target(named.group("t")):
+            task = self._make_investigation(ruc=None, q=_clean_target(named.group("t")))
+            task = replace(task, kind=KIND_EMPRESA, label=f"Empresa {_clean_target(named.group('t'))}"[:80])
+            outcomes = self._execute([task])
+            search = OrchestratedSearch(
+                answer=self._deterministic_answer(outcomes),
+                intent=f"Buscar la empresa {task.filter.q}",
+                title=task.label,
+                tasks=outcomes,
+                intent_type="busqueda_empresa",
+            )
+            return self._finish(search, prior, message, history)
         # Deterministic: "Explica por qué X tiene afinidad alta" (the chip this
         # chat offers, and its natural phrasings) — the score is computed, not
         # written by a model.
@@ -2088,6 +2100,7 @@ _LOOSE_COMMANDS: list[tuple[re.Pattern, bool]] = [
         False,
     ),
 ]
+_LOOKUP_COMMAND = re.compile(r"(?i)^\s*busca\s+la\s+empresa\s+(?P<t>.+?)" + _END)
 # "Explica por qué X tiene afinidad alta" (the chip) and its natural phrasings.
 _EXPLAIN_SUBJECT = (
     r"(?:una\s+|la\s+|su\s+)?(?:alta\s+|media\s+|baja\s+|buena\s+|mayor\s+)?"
@@ -2604,11 +2617,16 @@ def _candidate_followups(
             out.append(f"Prepárame la llamada con {top.name}")
         return out
     active = flt.product_key
+    # With an active product the commercial moves (phone, affinity, who first,
+    # why) come before the geographic one; without it the legacy order stays.
+    where: list[str] = []
     if ins is None:
-        out.append("¿Cómo se reparten por provincia?")
+        where.append("¿Cómo se reparten por provincia?")
     elif ins.by_province and not flt.province and not flt.city:
         name, n = ins.by_province[0]
-        out.append(f"De esas, solo las de {name} ({n})")
+        where.append(f"De esas, solo las de {name} ({n})")
+    if not active:
+        out.extend(where)
     if flt.has_phone is not True:
         out.append("Solo las que tengan teléfono")
     if active:
@@ -2628,6 +2646,8 @@ def _candidate_followups(
         if tier in ("alta", "media"):
             out.append(f"Explica por qué {top.name} tiene afinidad {tier}")
         out.append(f"Investiga a {top.name} para venta")
+    if active:
+        out.extend(where)
     if compare_countries and len(flt.countries) != 2:
         out.append("Compara las oportunidades comerciales de Ecuador y Perú")
     return out

@@ -10,10 +10,7 @@ from ...application.errors import NotFoundError
 from ...container import Container
 from ...domain.clock import utcnow
 from ...domain.entities.ec_company import EcCompany
-from ...domain.repositories.ec_company_repository import (
-    EcCompanyFilter,
-    StoredProductScore,
-)
+from ...domain.repositories.ec_company_repository import EcCompanyFilter
 from ...domain.services.company_facts import facts_from_company
 from ...domain.services.product_scoring import score_company
 from ..schemas.ec_companies import (
@@ -108,12 +105,6 @@ class EcCompaniesController:
     def _live_scores(self, c: EcCompany):
         cat = self._c.product_catalog.get()
         return score_company(facts_from_company(c), cat, reference_year=utcnow().year)
-
-    def _row(
-        self, c: EcCompany, stored: list[StoredProductScore] | None, active: str | None
-    ) -> EcCompanyOut:
-        """Fila de tabla con la puntuación por producto (ver ``CompanyScorer``)."""
-        return self.rows([c], active)[0]
 
     def rows(self, companies: list[EcCompany], active: str | None) -> list[EcCompanyOut]:
         scorer = self._c.company_scorer

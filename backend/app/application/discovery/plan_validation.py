@@ -26,7 +26,7 @@ from dataclasses import dataclass, field, replace
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
 from ...domain.repositories.ec_company_repository import EcCompanyFilter
-from ...domain.services.geography import COUNTRIES, normalize_country, normalize_province
+from ...domain.services.geography import normalize_country, normalize_province
 from ...domain.services.product_catalog import ProductCatalog
 from ...domain.services.product_detection import resolve_product
 
@@ -284,6 +284,14 @@ class PlanTask(BaseModel):
                 PlanNote("product", f"«{_clean_text(v, limit=40)}» no es un producto del catálogo: lo ignoré.")
             )
         return key
+
+    @model_validator(mode="before")
+    @classmethod
+    def _singular_country(cls, data: object) -> object:
+        # "country": "EC" (o "EC,PE") es otra forma de decir "countries".
+        if isinstance(data, dict) and data.get("country") and not data.get("countries"):
+            return {**data, "countries": data["country"]}
+        return data
 
     @model_validator(mode="after")
     def _ranges(self, info: ValidationInfo) -> "PlanTask":
