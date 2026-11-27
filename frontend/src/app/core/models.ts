@@ -681,8 +681,6 @@ export interface EcChatInsight {
   revenue_total?: number | null;
   employees_total?: number | null;
   with_employees: number;
-  // Representante legal que es persona (no otra empresa). Backends anteriores no lo envían.
-  with_legal_rep?: number;
   by_province: EcInsightBucket[];
   by_activity: EcInsightBucket[];
   // Iteración 1 (opcionales): por país, afinidad alta del producto activo y
