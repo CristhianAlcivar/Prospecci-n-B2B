@@ -745,6 +745,11 @@ def ec_company_to_model(c: EcCompany) -> m.EcCompanyModel:
         last_balance_year=c.last_balance_year,
         directory_updated_at=c.directory_updated_at,
         genesys_score=c.genesys_score,
+        country=c.country or "EC",
+        currency=c.currency,
+        tax_status=c.tax_status,
+        website=c.website,
+        data_sources=c.data_sources,
         updated_at=c.updated_at,
     )
 
@@ -781,6 +786,11 @@ def ec_company_to_entity(row: m.EcCompanyModel) -> EcCompany:
         last_balance_year=row.last_balance_year,
         directory_updated_at=row.directory_updated_at,
         genesys_score=row.genesys_score,
+        country=row.country or "EC",
+        currency=row.currency,
+        tax_status=row.tax_status,
+        website=row.website,
+        data_sources=row.data_sources,
         updated_at=row.updated_at,
     )
 

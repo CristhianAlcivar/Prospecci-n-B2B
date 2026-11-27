@@ -51,6 +51,12 @@ class EcCompany:
     directory_updated_at: datetime | None = None  # file's FECHA DE ACTUALIZACION
     # Precomputed Genesys-fit (0-100); None = pending, serializer recomputes.
     genesys_score: int | None = None
+    # --- multipaís (aditivo): país + moneda original de los importes ---
+    country: str = "EC"
+    currency: str | None = "USD"
+    tax_status: str | None = None  # situación TRIBUTARIA (SRI/SUNAT)
+    website: str | None = None
+    data_sources: dict | None = None
     id: str = field(default_factory=new_id)
     updated_at: datetime = field(default_factory=utcnow)
 
