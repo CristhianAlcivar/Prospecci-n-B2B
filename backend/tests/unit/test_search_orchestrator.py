@@ -943,3 +943,36 @@ def test_lookup_missing_from_the_catalogue_falls_back_to_the_tax_registry():
     assert [c.ruc for c in out.primary.results] == ["1790010937001"]
     assert out.primary.total == 1
     assert saved == [bank]
+
+
+# --- respuestas simuladas: nunca se muestran al usuario ---------------------
+def test_simulated_llm_text_never_replaces_the_deterministic_investigation():
+    repo = _RucRepo({"ACME S.A.": [_company(**_ACME)]})
+    sim = FakeLLM().complete("hola")  # the fake's placeholder
+    llm = _StubLLM(_investigar_plan(), sim)
+    orch = SearchOrchestrator(llm, repo, sales_intel=_FakeSalesIntel())
+
+    res = orch.run("investiga a ACME S.A.", workspace_id="ws1")
+
+    assert "simulada" not in res.answer
+    assert "Encaje con contact center: 78/100" in res.answer
+
+
+def test_simulated_llm_text_never_replaces_the_deterministic_synthesis():
+    repo = _RoutingRepo(
+        {"TRANSFERUNION S.A.": [_company(name="TRANSFERUNION S.A.")], "call_center": [_company()]}
+    )
+    llm = _StubLLM(_TWO_TASK_PLAN, FakeLLM().complete("hola"))
+    res = SearchOrchestrator(llm, repo).run("compara TRANSFERUNION S.A. con los call centers de Guayas")
+    assert "simulada" not in res.answer
+    assert "• Call centers en Guayas:" in res.answer
+
+
+def test_fake_llm_declares_itself_simulated():
+    from app.application.ports.llm import is_simulated_text, llm_is_simulated
+
+    fake = FakeLLM()
+    assert llm_is_simulated(fake) is True
+    assert llm_is_simulated(_StubLLM("x")) is False
+    assert is_simulated_text(fake.complete("hola")) is True
+    assert is_simulated_text("Respuesta real") is False

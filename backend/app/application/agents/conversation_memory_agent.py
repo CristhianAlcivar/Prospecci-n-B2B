@@ -6,7 +6,7 @@ from __future__ import annotations
 from ...domain.entities.conversation import Conversation
 from ...domain.repositories.conversation_repository import ConversationRepository
 from ...domain.value_objects.enums import MessageDirection
-from ..ports.llm import LLMPort
+from ..ports.llm import LLMPort, is_simulated_text
 
 
 class ConversationMemoryAgent:
@@ -38,11 +38,13 @@ class ConversationMemoryAgent:
         joined = " | ".join(bullets)
         if self._llm is not None and joined:
             try:
-                return self._llm.complete(
+                summary = self._llm.complete(
                     f"Resume en una frase el estado de esta conversación:\n{joined}",
                     system="Eres un asistente que resume hilos de ventas.",
                     max_tokens=80,
                 ).strip()
+                if summary and not is_simulated_text(summary):
+                    return summary
             except Exception:  # pragma: no cover - summary is best-effort
                 pass
         return joined
