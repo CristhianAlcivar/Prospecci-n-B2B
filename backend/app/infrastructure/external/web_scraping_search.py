@@ -39,6 +39,7 @@ import httpx
 from ...application.dto.external import ProspectFilters, ProspectHit, ProspectSearchResult
 from ...application.ports.prospect_search import ProspectSearchPort
 from ..tech_detection.signatures import extract_emails, extract_linkedin
+from .safe_http import safe_get
 
 logger = logging.getLogger("prospeccion.scraping")
 
@@ -444,12 +445,7 @@ class WebScrapingProspectSearch(ProspectSearchPort):
         """The company's own published contact (email/LinkedIn), or None."""
         for url in (f"https://{dom}", f"http://{dom}"):
             try:
-                resp = httpx.get(
-                    url,
-                    headers={"User-Agent": _UA},
-                    timeout=self._timeout,
-                    follow_redirects=True,
-                )
+                resp = safe_get(url, headers={"User-Agent": _UA}, timeout=self._timeout)
             except Exception:  # unreachable via this scheme; try the next
                 continue
             emails = extract_emails(resp.text)
