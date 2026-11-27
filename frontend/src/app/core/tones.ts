@@ -83,8 +83,8 @@ export function scoreClass(score: number | null | undefined): string {
  */
 export function tierTone(tier: string | null | undefined): Tone {
   const t = (tier ?? '').trim().toLowerCase();
-  if (t === 'alto' || t === 'high' || t === 'hot') return 'pos';
-  if (t === 'medio' || t === 'mid' || t === 'medium' || t === 'warm') return 'warn';
+  if (t === 'alto' || t === 'alta' || t === 'high' || t === 'hot') return 'pos';
+  if (t === 'medio' || t === 'media' || t === 'mid' || t === 'medium' || t === 'warm') return 'warn';
   return 'neutral';
 }
 export const tierClass = (tier: string | null | undefined): string => `tone-${tierTone(tier)}`;

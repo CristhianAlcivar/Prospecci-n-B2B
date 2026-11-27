@@ -1,24 +1,41 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-
 import { ApiService } from '../core/api.service';
+import {
+  CountryChoice,
+  COUNTRY_CHOICES,
+  Indicator,
+  buildIndicators,
+  countriesFor,
+  intEs,
+  money as fmtMoney,
+  quickActions,
+  sortPatch,
+  sourceUnavailable,
+  useCasesLine,
+} from '../core/discovery';
 import { StepsWatch } from '../core/steps-watch';
 import {
   EcAppliedFilter,
   EcChatConversationSummary,
   EcChatInsight,
+  EcChatPatch,
   EcChatResponse,
+  EcChatState,
   EcChatTaskResult,
   EcCompany,
+  ProductInfo,
   ProgressStep,
   SalesIntel,
 } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { tierClass } from '../core/tones';
 import { apiError } from '../core/util';
+import { ActiveFilters } from '../shared/active-filters';
 import { AgentTrace } from '../shared/agent-trace';
+import { CompanyDrawer } from '../shared/company-drawer';
+import { DiscoveryResults } from '../shared/discovery-results';
 import { SalesIntelCard } from '../shared/sales-intel-card';
 
 interface Turn {
@@ -30,6 +47,8 @@ interface Turn {
   tasks?: EcChatTaskResult[];
   // Preguntas de seguimiento que el backend calculó para este turno.
   suggestions?: string[];
+  // Estado de la búsqueda (filtros, producto, orden). Ausente con un backend anterior.
+  state?: EcChatState | null;
   // Paso a paso de lo que hicieron los agentes para contestar este turno.
   steps?: ProgressStep[];
 }
@@ -57,7 +76,7 @@ interface Turn {
 import { Icon } from '../shared/icon';
 @Component({
   selector: 'app-company-search',
-  imports: [FormsModule, DecimalPipe, DatePipe, RouterLink, AgentTrace, SalesIntelCard, Icon],
+  imports: [FormsModule, DecimalPipe, DatePipe, AgentTrace, SalesIntelCard, Icon, ActiveFilters, DiscoveryResults, CompanyDrawer],
   styles: [
     `
       /* Dos columnas: hilos guardados + conversación. */
@@ -106,17 +125,34 @@ import { Icon } from '../shared/icon';
       .bar-num { flex: none; min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
       @media (max-width: 560px) { .bar-label { width: 92px; } }
 
-      /* Tabla de resultados */
-      .co-name { min-width: 220px; }
-      .tel:hover { color: var(--primary); text-decoration: underline; }
-      /* Registry names are long ("GONZALEZ RODRIGUEZ JUAN CARLOS…"): clamp the
-         cell and let the tooltip carry the full name. */
-      .rep { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      /* Grey = the "representative" is another company, not a person to call. */
-      .rep-company { color: var(--muted-2); }
-      /* Discreet chevron: the whole row opens the registry record (/buscar/:ruc),
-         and this is the only visual hint besides cursor/hover. */
-      .chev { color: var(--muted-2); font-size: 16px; text-align: right; width: 24px; }
+      /* Cabecera de búsqueda */
+      .search-head { padding: var(--sp-3) var(--sp-4); }
+      .search-head .controls { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; }
+      .search-head .ctl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+      .search-head .ctl .select { min-width: 220px; }
+      .use-cases { font-size: 12.5px; color: var(--muted); margin-top: var(--sp-2); }
+      .quick { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+      .quick .btn { font-weight: 600; }
+      .quick-hint { font-size: 12px; color: var(--muted); margin-top: var(--sp-1); }
+
+      /* Indicadores */
+      .indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-2); }
+      .indic {
+        text-align: left; font: inherit; color: inherit; padding: 10px 14px; border-radius: var(--radius-md);
+        border: 1px solid var(--border); background: var(--surface); display: block; width: 100%;
+      }
+      button.indic { cursor: pointer; transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
+      button.indic:hover:not(:disabled) { border-color: var(--primary-border); box-shadow: var(--shadow-md); }
+      button.indic:disabled { cursor: default; }
+      .indic.on { border-color: var(--primary-border); background: var(--primary-soft); }
+      .indic .n { font: 650 22px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+      .indic .l { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+      .indic .s { font-size: 11.5px; color: var(--muted); }
+
+      /* Estados de la tabla */
+      .refreshing { display: flex; align-items: center; gap: var(--sp-2); font-size: 12.5px; color: var(--muted); }
+      .unavailable, .empty-res { text-align: center; padding: var(--sp-5) var(--sp-4); }
+      .unavailable h4, .empty-res h4 { margin: var(--sp-2) 0 var(--sp-1); }
 
       /* El redactor queda pegado abajo mientras se recorre el hilo. */
       .composer {
@@ -132,9 +168,9 @@ import { Icon } from '../shared/icon';
   template: `
     <div class="topbar">
       <div>
-        <h1>Asistente de prospección · Ecuador</h1>
+        <h1>Descubrimiento de empresas</h1>
         <div class="sub">
-          Pídeme empresas, el panorama de un sector, criterio para priorizar o que investigue una empresa para venta: trabajo sobre el registro oficial (SuperCías) y la web.
+          Pide empresas, el panorama de un mercado, criterio para priorizar o que investiguemos una empresa para venta: trabajamos sobre los registros oficiales y la web.
         </div>
       </div>
       @if (catalogTotal) {
@@ -165,6 +201,8 @@ import { Icon } from '../shared/icon';
                     }
                   </div>
                 </div>
+              } @else if (threadsLoading) {
+                <div class="stack sm" role="status" aria-label="Cargando conversaciones…"><div class="skeleton line"></div><div class="skeleton line short"></div></div>
               } @else {
                 <div class="muted small text-center">Aún no hay conversaciones guardadas.</div>
               }
@@ -173,6 +211,34 @@ import { Icon } from '../shared/icon';
         </aside>
 
         <div class="chat stack">
+          <section class="card search-head" aria-label="Cabecera de búsqueda">
+            <div class="controls">
+              <div class="ctl">
+                <span id="lbl-country">País</span>
+                <div class="segmented" role="group" aria-labelledby="lbl-country">
+                  @for (c of countryChoices; track c.key) {
+                    <button type="button" [class.on]="country === c.key" [attr.aria-pressed]="country === c.key" (click)="country = c.key">{{ c.label }}</button>
+                  }
+                </div>
+              </div>
+              @if (products.length) {
+                <label class="ctl">Solución SETEINFO
+                  <select class="select sm" [(ngModel)]="product" aria-label="Solución SETEINFO">
+                    <option value="">Cualquier solución</option>
+                    @for (p of products; track p.key) { <option [value]="p.key">{{ p.name }}</option> }
+                  </select>
+                </label>
+              }
+            </div>
+            @if (useCases) { <div class="use-cases">Casos de uso: {{ useCases }}</div> }
+            <div class="quick" role="group" aria-label="Accesos rápidos">
+              @for (q of quick(); track q.key) {
+                <button type="button" class="btn sm" [title]="q.hint" [disabled]="busy" (click)="ask(q.phrase)">{{ q.label }}</button>
+              }
+            </div>
+            <div class="quick-hint">Encontrar contactos: por ahora devuelve empresas con teléfono corporativo; aún no identificamos personas.</div>
+          </section>
+
           @if (!turns.length && !loadingThread) {
             <div class="state">
               <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="message" [size]="20" /></span>
@@ -217,20 +283,12 @@ import { Icon } from '../shared/icon';
                 @if (task.error) {
                   <div class="alert error sm">No se pudo ejecutar esta búsqueda.</div>
                 }
-                @if (hasFilter(task.applied_filter)) {
-                  <div class="chips">
-                    @if (task.applied_filter.sector_label) { <span class="badge blue" title="Filtrado por el código oficial de actividad (CIIU)">🏷 {{ task.applied_filter.sector_label }}</span> }
-                    @if (task.applied_filter.q) { <span class="badge blue">🔎 {{ task.applied_filter.q }}</span> }
-                    @if (task.applied_filter.province) { <span class="badge gray">📍 {{ task.applied_filter.province }}</span> }
-                    @if (task.applied_filter.min_revenue) { <span class="badge gray">ventas ≥ {{ money(task.applied_filter.min_revenue) }}</span> }
-                    @if (task.applied_filter.max_revenue) { <span class="badge gray">ventas ≤ {{ money(task.applied_filter.max_revenue) }}</span> }
-                    @if (task.applied_filter.min_employees) { <span class="badge gray">≥ {{ task.applied_filter.min_employees }} empleados</span> }
-                    @if (task.applied_filter.max_employees) { <span class="badge gray">≤ {{ task.applied_filter.max_employees }} empleados</span> }
-                    @if (task.applied_filter.exclude_defunct) { <span class="badge gray">sin empresas en liquidación</span> }
-                    @if (task.applied_filter.legal_status) { <span class="badge gray">{{ statusChip(task.applied_filter.legal_status!) }}</span> }
-                    @if (task.applied_filter.city) { <span class="badge gray">📍 {{ task.applied_filter.city }}</span> }
-                    @if (task.applied_filter.has_phone) { <span class="badge gray">con teléfono ☎</span> }
-                  </div>
+                @if (t.state?.filters || hasFilter(task.applied_filter)) {
+                  <app-active-filters [filters]="t.state?.filters ?? null" [legacy]="task.applied_filter" [products]="products"
+                    [editable]="canPatch(t, isLast) && (t.tasks ?? []).length === 1" [disabled]="busy" (patch)="applyPatch($event)" />
+                }
+                @if (coverageNote(task) && !unavailable(task)) {
+                  <div class="alert info">{{ coverageNote(task) }}</div>
                 }
                 <!-- Ficha de venta (turnos "investigar" o el botón de la fila). El
                      reintento con dominio reemplaza ESTA ficha, no añade otra. -->
@@ -243,12 +301,27 @@ import { Icon } from '../shared/icon';
                 <!-- Informe: agregados de TODAS las coincidencias (solo en los
                      turnos de consulta). Responde "¿cuántas y dónde?", que la
                      tabla de 20 filas no puede responder. -->
+                @if (t.state && task.insight && task.kind !== 'investigar') {
+                  <div class="indicators" role="group" aria-label="Indicadores de la búsqueda">
+                    @for (i of indicators(t, task); track i.key) {
+                      @if (i.patch) {
+                        <button type="button" class="indic" [class.on]="i.active" [disabled]="busy || i.active" (click)="applyPatch(i.patch)"
+                          [attr.aria-label]="i.label + ': ' + fmt(i.value) + ' ' + i.scope + (i.key === 'found' ? '. Quitar filtros de afinidad y teléfono' : '. Aplicar este filtro')">
+                          <div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div>
+                        </button>
+                      } @else {
+                        <div class="indic" [class.on]="i.active"><div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div></div>
+                      }
+                    }
+                  </div>
+                }
                 @if (task.insight; as ins) {
                   @if (ins.total) {
                     <div class="card">
                       <div class="hd"><h3>Panorama de las {{ ins.total | number }} coincidencias</h3></div>
                       <div class="bd stack">
                         <div class="insight-grid">
+                          @if (!t.state) {
                           <div class="stat">
                             <div class="n">{{ ins.with_phone | number }}</div>
                             <div class="l">con teléfono marcable ({{ pct(ins.with_phone, ins.total) }}%)</div>
@@ -261,6 +334,7 @@ import { Icon } from '../shared/icon';
                             <div class="n">{{ ins.with_financials | number }}</div>
                             <div class="l">con estados financieros</div>
                           </div>
+                          }
                           @if (ins.revenue_total) {
                             <div class="stat"><div class="n">{{ money(ins.revenue_total) }}</div><div class="l">facturación sumada</div></div>
                           }
@@ -299,60 +373,28 @@ import { Icon } from '../shared/icon';
                 }
                 @if (task.results.length) {
                   <div class="card">
-                    <div class="table-wrap">
-                      <table class="tbl">
-                        <thead><tr><th>Empresa</th><th class="num" title="Probabilidad de que necesite un contact center tipo Genesys (sector + tamaño + ventas)">Genesys</th><th>Teléfono</th><th>Representante</th><th>Ciudad</th><th class="num">Facturación</th><th class="num">Empleados</th><th class="actions"></th><th></th></tr></thead>
-                        <tbody>
-                          @for (c of ranked(task); track c.id) {
-                            <!-- Activity lives in the row tooltip: it is context, not
-                                 something a seller scans column-by-column. The whole
-                                 row opens the registry record (cursor/hover come from
-                                 the global .tbl styles). -->
-                            <tr [routerLink]="['/buscar', c.ruc]" [title]="c.activity || ''">
-                              <td class="co-name">
-                                <div class="cell-name">
-                                  {{ c.name }}
-                                  @if (inactive(c)) { <span class="badge red ml-1" title="Situación legal en el registro — no está activa">{{ c.legal_status }}</span> }
-                                </div>
-                                <div class="cell-sub mono">{{ c.ruc }}</div>
-                              </td>
-                              <td class="num">
-                                <span class="badge {{ tierCls(c.genesys_tier) }}" [title]="c.genesys_reason">
-                                  {{ c.genesys_score }} · {{ c.genesys_tier }}
-                                </span>
-                              </td>
-                              <td class="small nowrap">
-                                <!-- stopPropagation: tapping the phone must dial, not
-                                     also navigate the row to the detail page. -->
-                                @if (c.phone) { <a class="tel mono" [href]="'tel:' + c.phone" (click)="$event.stopPropagation()">{{ c.phone }}</a> }
-                                @else { <span class="muted">—</span> }
-                              </td>
-                              <td class="small">
-                                @if (c.legal_rep_name) {
-                                  <div class="rep" [class.rep-company]="c.legal_rep_is_company" [title]="repTitle(c)">{{ c.legal_rep_name }}</div>
-                                  @if (c.legal_rep_title) { <div class="rep muted small">{{ c.legal_rep_title }}</div> }
-                                } @else { <span class="muted">—</span> }
-                              </td>
-                              <td class="small">{{ c.city || c.province || '—' }}</td>
-                              <td class="num">{{ c.revenue !== null && c.revenue !== undefined ? money(c.revenue) : '—' }}</td>
-                              <td class="num">{{ c.employees !== null && c.employees !== undefined ? (c.employees | number) : '—' }}</td>
-                              <td class="actions">
-                                <!-- stopPropagation: la acción no debe abrir además la ficha del registro. -->
-                                <button class="btn sm" (click)="$event.stopPropagation(); investigate(c.ruc, c.name)" [disabled]="!!investigating || loading"
-                                  title="Investiga la web de la empresa y arma el enfoque de llamada (tarda entre 1 y 3 minutos)">Investigar para venta</button>
-                              </td>
-                              <td class="chev">›</td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                    </div>
-                    @if (task.total > task.results.length) {
-                      <div class="ft muted small">
-                        Mostrando {{ task.results.length }} de {{ task.total | number }} coincidencias — afina con más criterios (provincia, tamaño, sector).
-                      </div>
-                    }
+                    @if (refining && isLast) { <div class="refreshing bd tight" role="status"><span class="spinner sm"></span> Actualizando resultados…</div> }
+                    <app-discovery-results [rows]="ranked(task, !!t.state)" [total]="task.total" [offset]="task.offset ?? 0"
+                      [limit]="task.limit ?? 0" [orderBy]="orderOf(t, task)"
+                      [interactive]="canPatch(t, isLast) && (t.tasks ?? []).length === 1" [busy]="busy"
+                      (open)="openCompany($event)" (investigate)="investigate($event.ruc, $event.name)"
+                      (sort)="applyPatch(sortPatchFor($event))" (paginate)="applyPatch({ offset: $event })" />
                   </div>
+                } @else if (!task.error && task.kind !== 'investigar' && !task.sales_intel && !task.insight?.total) {
+                  @if (unavailable(task)) {
+                    <div class="card unavailable" role="status">
+                      <span class="tone-chip tone-neutral round" aria-hidden="true"><app-icon name="folder" [size]="18" /></span>
+                      <h4>Fuente no disponible</h4>
+                      <div class="muted">{{ coverageNote(task) }}</div>
+                      <div class="muted small mt-2">Prueba con Ecuador mientras se carga ese catálogo.</div>
+                    </div>
+                  } @else {
+                    <div class="card empty-res" role="status">
+                      <span class="tone-chip tone-primary round" aria-hidden="true"><app-icon name="search" [size]="18" /></span>
+                      <h4>No encontramos empresas con estos criterios</h4>
+                      <div class="muted">Amplía la búsqueda: quita algún filtro, prueba otra provincia o baja la afinidad mínima.</div>
+                    </div>
+                  }
                 }
               }
               <!-- Sugerencias del turno: solo bajo la ÚLTIMA respuesta, que es
@@ -381,19 +423,26 @@ import { Icon } from '../shared/icon';
             <app-agent-trace class="trace-live" [steps]="steps" [live]="true" />
           }
           @if (error) {
-            <div class="alert error">{{ error }}</div>
+            <div class="alert error" role="alert">
+              <div class="grow">{{ error }}</div>
+              @if (retryAction) { <button type="button" class="btn sm" (click)="retry()">Reintentar</button> }
+            </div>
           }
 
           <div class="composer">
             <div class="composer-box input-row">
-              <input class="input" placeholder="Ej: BPOs en Pichincha con ventas sobre 1 millón y más de 50 empleados"
-                [(ngModel)]="draft" (keyup.enter)="send()" [disabled]="loading || !!investigating" />
-              <button class="btn primary" (click)="send()" [disabled]="loading || !!investigating || draft.trim().length < 3">Enviar</button>
+              <input class="input" placeholder="¿Qué empresas quieres descubrir hoy?" aria-label="¿Qué empresas quieres descubrir hoy?"
+                [(ngModel)]="draft" (keyup.enter)="send()" [disabled]="busy" />
+              <button class="btn primary" (click)="send()" [disabled]="busy || draft.trim().length < 3">Enviar</button>
             </div>
           </div>
         </div>
       </div>
     </div>
+
+    @if (drawer; as d) {
+      <app-company-drawer [ruc]="d.ruc" [country]="d.country" [fallbackName]="d.name" (close)="drawer = null" />
+    }
   `,
 })
 export class CompanySearchPage implements OnInit, OnDestroy {
@@ -403,6 +452,19 @@ export class CompanySearchPage implements OnInit, OnDestroy {
   turns: Turn[] = [];
   draft = '';
   loading = false;
+  // Cambiando filtros, orden o página de la última búsqueda (sin pasar por el planificador).
+  refining = false;
+  threadsLoading = true;
+  // Cabecera de búsqueda
+  countryChoices = COUNTRY_CHOICES;
+  country: CountryChoice = 'EC';
+  products: ProductInfo[] = [];
+  product = '';
+  // Empresa abierta en el panel lateral (no sustituye a los resultados).
+  drawer: { ruc: string; country: string | null; name: string } | null = null;
+  // Qué repetir si el usuario pulsa "Reintentar" tras un error.
+  retryAction: (() => void) | null = null;
+  readonly fmt = intEs;
   loadingThread = false;
   // Nombre de la empresa en investigación (null = ninguna). Una a la vez: cada
   // investigación es larga y cara en búsquedas web.
@@ -442,24 +504,131 @@ export class CompanySearchPage implements OnInit, OnDestroy {
       error: () => {},
     });
     this.refreshThreads();
+    // Sin catálogo de soluciones el selector simplemente no aparece.
+    this.api.products().subscribe({
+      next: (r) => (this.products = r.products ?? []),
+      error: () => {},
+    });
   }
 
   refreshThreads(): void {
     this.api.ecChatConversations().subscribe({
-      next: (r) => (this.threads = r.items),
-      error: () => {},
+      next: (r) => {
+        this.threads = r.items;
+        this.threadsLoading = false;
+      },
+      error: () => (this.threadsLoading = false),
     });
+  }
+
+  /** Hay algo en curso: bloquea el cuadro, los accesos rápidos y los controles. */
+  get busy(): boolean {
+    return this.loading || this.refining || !!this.investigating;
+  }
+
+  get selectedProduct(): ProductInfo | null {
+    return this.products.find((p) => p.key === this.product) ?? null;
+  }
+
+  get useCases(): string {
+    return useCasesLine(this.selectedProduct);
+  }
+
+  quick() {
+    return quickActions(this.selectedProduct?.name);
+  }
+
+  /** Los controles de la tabla solo actúan sobre la última búsqueda y si el backend envía su estado. */
+  canPatch(t: Turn, isLast: boolean): boolean {
+    return isLast && !!t.state && !!this.activeId && !this.busy;
+  }
+
+  indicators(t: Turn, task: EcChatTaskResult): Indicator[] {
+    const active = (t.state?.filters ?? []).map((f) => f.field);
+    const last = this.turns[this.turns.length - 1] === t;
+    return buildIndicators(task.total, task.insight, { canPatch: this.canPatch(t, last) && (t.tasks ?? []).length === 1, activeFields: active });
+  }
+
+  orderOf(t: Turn, task: EcChatTaskResult): string | null {
+    const f: EcAppliedFilter | undefined = task.applied_filter;
+    return t.state?.order_by ?? f?.order_by ?? null;
+  }
+
+  coverageNote(task: EcChatTaskResult): string | null {
+    const f: EcAppliedFilter | undefined = task.applied_filter;
+    return f?.coverage_note ?? null;
+  }
+
+  unavailable(task: EcChatTaskResult): boolean {
+    return task.total === 0 && sourceUnavailable(this.coverageNote(task));
+  }
+
+  sortPatchFor = sortPatch;
+
+  openCompany(c: EcCompany): void {
+    this.drawer = { ruc: c.ruc, country: c.country ?? null, name: c.commercial_name || c.name };
+  }
+
+  /** Aplica un cambio visual (filtro, orden, página) a la última búsqueda del hilo. */
+  applyPatch(patch: EcChatPatch): void {
+    if (!this.activeId || this.busy) return;
+    this.refining = true;
+    this.error = null;
+    this.retryAction = () => this.applyPatch(patch);
+    const progressId = this.watch.start();
+    this.api.ecChat('', this.activeId, progressId, { patch }).subscribe({
+      next: (res) => {
+        this.refining = false;
+        this.retryAction = null;
+        const turn = this.assistantTurn(res);
+        // La tabla se actualiza en su sitio en vez de apilar una tabla por cada clic.
+        const last = this.turns[this.turns.length - 1];
+        if (last?.role === 'assistant') {
+          turn.suggestions = turn.suggestions?.length ? turn.suggestions : last.suggestions;
+          this.turns[this.turns.length - 1] = turn;
+        } else {
+          this.turns.push(turn);
+        }
+        this.watch.stop();
+        this.refreshThreads();
+      },
+      error: (e) => {
+        this.refining = false;
+        this.watch.stop();
+        this.error = apiError(e);
+      },
+    });
+  }
+
+  retry(): void {
+    const action = this.retryAction;
+    this.error = null;
+    action?.();
+  }
+
+  private assistantTurn(res: EcChatResponse): Turn {
+    this.activeId = res.conversation_id ?? this.activeId;
+    return {
+      role: 'assistant',
+      text: res.answer,
+      seq: res.seq,
+      tasks: this.toTasks(res),
+      suggestions: res.suggestions ?? [],
+      state: res.state ?? null,
+    };
   }
 
   newConversation(): void {
     this.activeId = null;
     this.turns = [];
     this.error = null;
+    this.retryAction = null;
+    this.drawer = null;
     this.draft = '';
   }
 
   openConversation(id: string): void {
-    if (this.loading || this.investigating || id === this.activeId) return;
+    if (this.busy || id === this.activeId) return;
     this.loadingThread = true;
     this.error = null;
     this.turns = [];
@@ -477,6 +646,7 @@ export class CompanySearchPage implements OnInit, OnDestroy {
           // los mismos chips con los que se respondió.
           suggestions: m.role === 'assistant' ? (m.payload?.suggestions ?? []) : undefined,
           steps: m.role === 'assistant' ? (m.payload?.trace ?? []) : undefined,
+          state: m.role === 'assistant' ? (m.payload?.state ?? null) : undefined,
         }));
       },
       error: (e) => {
@@ -491,31 +661,40 @@ export class CompanySearchPage implements OnInit, OnDestroy {
     this.send();
   }
 
+  /** Acceso rápido o frase de ejemplo: llena el cuadro y envía. */
+  ask(phrase: string): void {
+    this.useSuggestion(phrase);
+  }
+
   send(): void {
     const message = this.draft.trim();
-    if (message.length < 3 || this.loading || this.investigating) return;
-    this.turns.push({ role: 'user', text: message, seq: null });
+    if (message.length < 3 || this.busy) return;
     this.draft = '';
+    this.sendText(message, false);
+  }
+
+  private sendText(message: string, retrying: boolean): void {
+    const last = this.turns[this.turns.length - 1];
+    if (!(retrying && last?.role === 'user' && last.text === message)) {
+      this.turns.push({ role: 'user', text: message, seq: null });
+    }
     this.loading = true;
     this.error = null;
+    this.retryAction = () => this.sendText(message, true);
     this.researching = /investiga|ficha de venta|llamada con|^(es|s[ií])\b/i.test(message);
     const research = this.researching;
     const progressId = this.watch.start();
-    this.api.ecChat(message, this.activeId, progressId).subscribe({
+    // País y solución elegidos en la cabecera viajan con cada búsqueda.
+    const context = { countries: countriesFor(this.country), product: this.product || null };
+    this.api.ecChat(message, this.activeId, progressId, { context }).subscribe({
       next: (res) => {
         this.loading = false;
-        // El backend confirma el hilo y la posición de cada turno.
-        this.activeId = res.conversation_id ?? this.activeId;
+        this.retryAction = null;
         const userTurn = this.turns[this.turns.length - 1];
+        const answered = this.assistantTurn(res);
+        // El backend confirma el hilo y la posición de cada turno.
         if (userTurn?.role === 'user' && res.seq) userTurn.seq = res.seq - 1;
-        this.turns.push({
-          role: 'assistant',
-          text: res.answer,
-          seq: res.seq,
-          tasks: this.toTasks(res),
-          suggestions: res.suggestions ?? [],
-        });
-        const answered = this.turns[this.turns.length - 1];
+        this.turns.push(answered);
         this.watch.stop((steps) => (answered.steps = steps));
         this.refreshThreads();
         // Una investigación tarda minutos: el aviso llega aunque se esté mirando otra cosa.
@@ -638,7 +817,9 @@ export class CompanySearchPage implements OnInit, OnDestroy {
    * here by genesys_score would contradict both that order and the answer
    * text, so we only sort client-side when genesys_score IS the requested
    * key, or when an older backend sent no order_by at all. */
-  ranked(task: EcChatTaskResult): EcCompany[] {
+  ranked(task: EcChatTaskResult, hasState = false): EcCompany[] {
+    // Con estado de búsqueda el orden lo decide el backend (y el usuario con las cabeceras).
+    if (hasState) return task.results;
     const orderBy = task.applied_filter?.order_by;
     if (orderBy && orderBy !== 'genesys_score') return task.results;
     return [...task.results].sort((a, b) => b.genesys_score - a.genesys_score);
@@ -690,9 +871,6 @@ export class CompanySearchPage implements OnInit, OnDestroy {
   }
 
   money(value: number): string {
-    const abs = Math.abs(value);
-    if (abs >= 1_000_000) return `US$ ${(value / 1_000_000).toFixed(1)}M`;
-    if (abs >= 1_000) return `US$ ${(value / 1_000).toFixed(0)}K`;
-    return `US$ ${value.toFixed(0)}`;
+    return fmtMoney(value);
   }
 }

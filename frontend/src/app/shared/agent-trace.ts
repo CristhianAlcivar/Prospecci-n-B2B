@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
 
+import { agentPhrase } from '../core/discovery';
 import { ProgressStep } from '../core/models';
 import { Icon } from './icon';
 
@@ -17,6 +18,7 @@ const AGENTS: Record<string, { label: string; icon: string; role: string }> = {
   contactos: { label: 'Agente de contactos', icon: 'user', role: 'Encuentra directivos y empleados con nombre y cargo' },
   senales: { label: 'Agente de señales de compra', icon: 'trend-up', role: 'Detecta motivos para llamar ahora' },
   enfoque: { label: 'Agente de enfoque', icon: 'target', role: 'Arma la ficha de venta' },
+  puntuacion: { label: 'Agente de puntuación', icon: 'target', role: 'Evalúa la afinidad de cada empresa con las soluciones' },
   redactor: { label: 'Redactor', icon: 'edit', role: 'Escribe la respuesta final' },
 };
 
@@ -210,7 +212,7 @@ export class AgentTrace implements OnChanges, OnDestroy {
       let lane = byKey.get(key);
       if (!lane) {
         const meta = AGENTS[key] ?? { label: key, icon: 'sparkles', role: 'Agente' };
-        lane = { key, ...meta, start: s.at, end: s.at, running: this.live, result: '', steps: [] };
+        lane = { key, ...meta, label: agentPhrase(key) ?? meta.label, start: s.at, end: s.at, running: this.live, result: '', steps: [] };
         byKey.set(key, lane);
       }
       lane.steps.push(s);

@@ -539,11 +539,110 @@ export interface EcCompany {
   genesys_tier: string; // alto | medio | bajo
   genesys_sector: string;
   genesys_reason: string;
+  // --- Iteración 1 del descubrimiento (todos opcionales: un backend anterior no los envía) ---
+  commercial_name?: string | null; // nombre comercial, si el registro lo tiene
+  country?: string | null; // EC | PE
+  currency?: string | null;
+  tax_status?: string | null; // situación tributaria (SRI/SUNAT), distinta de legal_status
+  website?: string | null;
+  best_product?: ProductScoreBrief | null;
+  product_score?: ProductScoreBrief | null; // solo si hay un producto activo
+  // Solo en el detalle: oportunidades por producto, de mayor a menor prioridad.
+  opportunities?: ProductScore[] | null;
 }
 
 export interface EcCompaniesResult {
   items: EcCompany[];
   total: number;
+  offset?: number;
+  limit?: number;
+}
+
+// --- Catálogo de productos SETEINFO (GET /products) ---
+export interface ProductUseCase {
+  key: string;
+  name: string;
+  description?: string;
+}
+
+export interface ProductInfo {
+  key: string;
+  name: string;
+  description?: string;
+  use_cases?: ProductUseCase[];
+  departments?: string[];
+  titles?: string[];
+}
+
+export interface ProductCatalog {
+  version?: string;
+  products: ProductInfo[];
+}
+
+export type Tier = 'alta' | 'media' | 'baja';
+
+export interface ProductScoreBrief {
+  product_key: string;
+  product_name: string;
+  affinity: number;
+  priority: number;
+  tier: Tier;
+  confidence: Tier;
+}
+
+export interface ScoreFactor {
+  label: string;
+  detail: string;
+  points: number;
+}
+
+export interface ProductScore extends ProductScoreBrief {
+  economic_capacity?: number | null;
+  contactability?: number | null;
+  data_quality?: number | null;
+  factors?: ScoreFactor[];
+  available?: string[];
+  missing?: string[];
+  needs_validation?: string[];
+  suggested_titles?: string[];
+  model_version?: string;
+  disclaimer?: string;
+}
+
+// --- Estado de la búsqueda y parche (POST /ec-companies/chat) ---
+export type FilterOrigin = 'user' | 'inherited' | 'default';
+
+export interface EcStateFilter {
+  field: string;
+  label: string;
+  value: string | number | boolean | null;
+  origin: FilterOrigin;
+  removable: boolean;
+}
+
+export interface EcChatState {
+  objective?: string | null;
+  product?: string | null;
+  use_case?: string | null;
+  countries?: string[];
+  filters?: EcStateFilter[];
+  order_by?: string | null;
+  result_set_id?: string | null;
+  selected?: string[];
+  excluded?: string[];
+}
+
+export interface EcChatContext {
+  countries?: string[];
+  product?: string | null;
+}
+
+export interface EcChatPatch {
+  set?: Record<string, string | number | boolean>;
+  remove?: string[];
+  select?: string[];
+  deselect?: string[];
+  offset?: number;
 }
 
 export interface EcAppliedFilter {
@@ -582,8 +681,15 @@ export interface EcChatInsight {
   revenue_total?: number | null;
   employees_total?: number | null;
   with_employees: number;
+  // Representante legal que es persona (no otra empresa). Backends anteriores no lo envían.
+  with_legal_rep?: number;
   by_province: EcInsightBucket[];
   by_activity: EcInsightBucket[];
+  // Iteración 1 (opcionales): por país, afinidad alta del producto activo y
+  // responsables identificados (null = aún no disponible; nunca se muestra como 0).
+  by_country?: [string, number][];
+  high_affinity?: number | null;
+  with_people?: number | null;
 }
 
 /** Ficha de venta de una empresa del registro (POST /ec-companies/{ruc}/sales-intel). */
@@ -680,6 +786,10 @@ export interface EcChatTaskResult {
   kind?: 'sector' | 'empresa' | 'analisis' | 'investigar';
   // Turnos "investigar": la ficha de venta (y puede no haber `results`).
   sales_intel?: SalesIntel | null;
+  // Paginación (iteración 1).
+  offset?: number;
+  limit?: number;
+  has_more?: boolean;
 }
 
 export interface EcChatResponse {
@@ -700,6 +810,8 @@ export interface EcChatResponse {
   seq?: number | null;
   // Todas las tareas del turno (1..N, la principal primero).
   tasks?: EcChatTaskResult[];
+  // Iteración 1: estado de la búsqueda (filtros editables, producto, selección).
+  state?: EcChatState | null;
 }
 
 export interface EcChatConversationSummary {
@@ -727,6 +839,7 @@ export interface EcChatMessage {
     tasks?: EcChatTaskResult[];
     /** Paso a paso de los agentes, guardado con el turno. */
     trace?: ProgressStep[];
+    state?: EcChatState | null;
   } | null;
 }
 

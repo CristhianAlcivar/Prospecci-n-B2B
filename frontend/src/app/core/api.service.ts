@@ -20,11 +20,15 @@ import {
   DiscoverSummary,
   Draft,
   EcCatalogStats,
+  EcChatContext,
   EcChatConversationDetail,
+  EcChatInsight,
   EcChatConversationsResult,
+  EcChatPatch,
   EcChatResponse,
   EcCompaniesResult,
   EcCompany,
+  ProductCatalog,
   Health,
   InterestFilter,
   KnowledgeDoc,
@@ -293,12 +297,17 @@ export class ApiService {
     message: string,
     conversationId?: string | null,
     progressId?: string,
+    extra: { context?: EcChatContext; patch?: EcChatPatch } = {},
   ): Observable<EcChatResponse> {
-    return this.http.post<EcChatResponse>(
-      `${this.base}/ec-companies/chat`,
-      { message, conversation_id: conversationId ?? null },
-      this.tracked(progressId),
-    );
+    const body: Record<string, unknown> = { message, conversation_id: conversationId ?? null };
+    if (extra.context) body['context'] = extra.context;
+    if (extra.patch) body['patch'] = extra.patch;
+    return this.http.post<EcChatResponse>(`${this.base}/ec-companies/chat`, body, this.tracked(progressId));
+  }
+
+  // Catálogo de soluciones SETEINFO (productos, casos de uso, cargos).
+  products(): Observable<ProductCatalog> {
+    return this.http.get<ProductCatalog>(`${this.base}/products`);
   }
 
   // Paso a paso de una petición larga: el cliente la nombra con
@@ -328,6 +337,11 @@ export class ApiService {
       min_employees?: number;
       order_by?: string;
       limit?: number;
+      offset?: number;
+      country?: string;
+      product?: string;
+      min_tier?: string;
+      has_phone?: boolean;
     } = {},
   ): Observable<EcCompaniesResult> {
     let params = new HttpParams();
@@ -338,8 +352,9 @@ export class ApiService {
     });
     return this.http.get<EcCompaniesResult>(`${this.base}/ec-companies`, { params });
   }
-  ecCompany(ruc: string): Observable<EcCompany> {
-    return this.http.get<EcCompany>(`${this.base}/ec-companies/${ruc}`);
+  ecCompany(ruc: string, country?: string | null): Observable<EcCompany> {
+    const params = country ? new HttpParams().set('country', country) : undefined;
+    return this.http.get<EcCompany>(`${this.base}/ec-companies/${ruc}`, params ? { params } : {});
   }
   ecCatalogStats(): Observable<EcCatalogStats> {
     return this.http.get<EcCatalogStats>(`${this.base}/ec-companies/stats`);
