@@ -33,10 +33,23 @@ services:
       WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Endpoints propios (proxy / gateway / Azure) y modelo por agente.
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      LLM_ROUTES: ${LLM_ROUTES:-}
+      LLM_FALLBACK: ${LLM_FALLBACK:-}
       APOLLO_API_KEY: ${APOLLO_API_KEY:-}
+      APOLLO_BASE_URL: ${APOLLO_BASE_URL:-https://api.apollo.io/api/v1}
+      APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
+      APIFY_LINKEDIN_ACTOR: ${APIFY_LINKEDIN_ACTOR:-harvestapi~linkedin-company-employees}
+      APIFY_MAX_PROFILES: ${APIFY_MAX_PROFILES:-10}
       SEARCH_API_PROVIDER: ${SEARCH_API_PROVIDER:-serper}
       SEARCH_API_KEY: ${SEARCH_API_KEY:-}
       SEARCH_API_MODEL: ${SEARCH_API_MODEL:-}
+      # Metabuscador propio (servicio "searxng" de abajo): primera fuente de
+      # búsqueda web, gratis. Vacío = sin SearXNG (API de búsqueda / scraping).
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+      LINKEDIN_WEB_SEARCH_ENABLED: ${LINKEDIN_WEB_SEARCH_ENABLED:-true}
       COMPANY_RESEARCH_ENABLED: ${COMPANY_RESEARCH_ENABLED:-true}
       COMPANY_RESEARCH_MAX: ${COMPANY_RESEARCH_MAX:-20}
       COMPANY_RESEARCH_DEEP: ${COMPANY_RESEARCH_DEEP:-true}
@@ -49,8 +62,25 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      searxng:
+        condition: service_started
     ports:
       - "8000:8000"
+
+  # SearXNG: metabuscador self-hosted (AGPL-3.0, servicio aparte por HTTP).
+  # Solo lo usa el backend; el puerto del host es para probarlo a mano
+  # (http://localhost:8888/search?q=test&format=json). No lo publiques en
+  # Internet: el limiter está apagado porque el único cliente somos nosotros.
+  searxng:
+    image: searxng/searxng:2026.11.15-2d500cb6b
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8888/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-dev-insecure-searxng-secret-change-me}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    ports:
+      - "127.0.0.1:8888:8080"
+    restart: unless-stopped
 
   frontend:
     build: ./frontend

@@ -74,6 +74,25 @@ WON_PROJECT_STATUSES: tuple[str, ...] = ("ganado", "en_ejecucion", "entregado")
 # Reaching one of these stamps ``closed_at``.
 CLOSING_PROJECT_STATUSES: tuple[str, ...] = ("ganado", "perdido", "entregado")
 
+# Default win probability (%) of an open project, by status. A project may
+# override it (``SalesProject.probability``); won ones count 100, lost 0.
+DEFAULT_PROJECT_PROBABILITY: dict[str, int] = {
+    "oportunidad": 10,
+    "propuesta": 40,
+    "negociacion": 70,
+}
+
+
+def win_probability(status: str, override: int | None = None) -> int:
+    """Effective win probability (0-100) used to weight the forecast."""
+    if status in WON_PROJECT_STATUSES:
+        return 100
+    if status not in OPEN_PROJECT_STATUSES:
+        return 0
+    if override is not None:
+        return max(0, min(100, int(override)))
+    return DEFAULT_PROJECT_PROBABILITY.get(status, 0)
+
 # The sellers work in Ecuador (UTC-5, no DST). "Hoy" / "esta semana" and the
 # default hour of a relative due date are computed on this clock — a fixed
 # offset on purpose: no tzdata dependency in slim containers.

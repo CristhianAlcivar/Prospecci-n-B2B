@@ -16,6 +16,11 @@ firmographic estimate never ran. This adapter chains them instead:
   ``EnrichCompanyProfile`` (it merges field-by-field), so both lists are
   passed through. Mock filler only appears when no real source found anyone
   and no Apollo key exists — never mixed with real people.
+* **Targeted title search** (filling the buying committee's empty roles) —
+  Apollo AND LinkedIn read from search results (free), merged; then LinkedIn
+  via Apify (pay per profile) ONLY for the titles nobody covered yet. Dedup by
+  name happens in ``FillCommitteeGaps``. The web roster channel cannot search
+  by title and the mock roster must never fill a real role.
 * **Per-person match** — Apollo only: the web has no per-person deep profile,
   and the mock one is invented.
 
@@ -34,6 +39,8 @@ from ...application.dto.external import (
 )
 from ...application.ports.company_enrichment import CompanyEnrichmentPort
 from ...domain.entities.target_company import TargetCompany
+from .apify_linkedin import ApifyLinkedInPeople
+from .search_linkedin import SearchLinkedInPeople, matches_title
 from .fallback_company_enrichment import FallbackCompanyEnrichment
 
 logger = logging.getLogger("prospeccion.enrichment")
@@ -48,10 +55,14 @@ class CompositeCompanyEnrichment(CompanyEnrichmentPort):
         primary: CompanyEnrichmentPort | None,
         fallback: FallbackCompanyEnrichment,
         people_agent: PeopleScrapeAgent | None = None,
+        linkedin: ApifyLinkedInPeople | None = None,
+        linkedin_web: SearchLinkedInPeople | None = None,
     ) -> None:
         self._primary = primary
         self._fallback = fallback
         self._people_agent = people_agent
+        self._linkedin = linkedin
+        self._linkedin_web = linkedin_web
 
     # --- firmographics ------------------------------------------------
     def enrich_organization(
@@ -112,6 +123,75 @@ class CompositeCompanyEnrichment(CompanyEnrichmentPort):
             )
         # No licensed source at all: the demo roster (flagged mock in the UI).
         return self._fallback.list_employees(domain=domain, name=name, limit=limit)
+
+    def find_people(
+        self,
+        *,
+        domain: str,
+        name: str,
+        titles: list[str],
+        limit: int = 10,
+        linkedin_url: str | None = None,
+    ) -> EmployeeDirectory:
+        """Targeted search goes to sources that search BY TITLE: Apollo,
+        LinkedIn read from search results (free) and LinkedIn via Apify (pay
+        per profile). The web roster channel cannot search by title and the
+        demo roster must never fill a real committee role. Apify runs last and
+        only for the titles the others left uncovered; one source failing
+        never sinks the others."""
+        if self._primary is None and self._linkedin is None and self._linkedin_web is None:
+            return super().find_people(domain=domain, name=name, titles=titles, limit=limit)
+        results: list[EmployeeDirectory] = []
+        if self._primary is not None:
+            try:
+                results.append(
+                    self._primary.find_people(domain=domain, name=name, titles=titles, limit=limit)
+                )
+            except Exception as exc:  # never sink the request
+                logger.warning("primary title search crashed for %s: %s", domain, exc)
+                results.append(EmployeeDirectory(provider="apollo", error=str(exc)))
+        if self._linkedin_web is not None:
+            try:
+                results.append(
+                    self._linkedin_web.find_people(
+                        linkedin_url=linkedin_url,
+                        name=name,
+                        titles=titles,
+                        limit=limit,
+                        domain=domain,
+                    )
+                )
+            except Exception as exc:  # never sink the request
+                logger.warning("linkedin web title search crashed for %s: %s", name, exc)
+                results.append(EmployeeDirectory(provider="linkedin_web", error=str(exc)))
+        if self._linkedin is not None:
+            found = [e for r in results for e in r.employees]
+            # Pay only for what the free sources could not find.
+            missing = [t for t in titles if not any(matches_title(e.title, t) for e in found)]
+            if missing:
+                try:
+                    results.append(
+                        self._linkedin.find_people(
+                            linkedin_url=linkedin_url, name=name, titles=missing, limit=limit
+                        )
+                    )
+                except Exception as exc:  # never sink the request
+                    logger.warning("linkedin title search crashed for %s: %s", name, exc)
+                    results.append(EmployeeDirectory(provider="linkedin", error=str(exc)))
+        employees = [e for r in results for e in r.employees]
+        errors = [f"{r.provider}: {r.error}" for r in results if r.error]
+        if employees:
+            return EmployeeDirectory(
+                employees=employees,
+                total=len(employees),
+                provider="+".join(dict.fromkeys(r.provider for r in results if r.employees)),
+                # Partial failure is still worth telling the user.
+                error=" | ".join(errors) or None,
+            )
+        return EmployeeDirectory(
+            provider="+".join(r.provider for r in results),
+            error=" | ".join(errors) or None,
+        )
 
     def _web_people(self, domain: str, name: str) -> list[EmployeeRecord]:
         if self._people_agent is None or not (domain or "").strip():

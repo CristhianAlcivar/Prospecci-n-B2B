@@ -1,19 +1,19 @@
-/* Pie de la sidebar: usuario en sesión + cerrar sesión.
-   El resto del shell (sidebar, nav, barra móvil) vive en styles.scss. */
+/* Shell de la app: pie de la sidebar (usuario), buscador global, contadores y modo contraído.
+   La base de la sidebar, la nav y la barra móvil viven en styles.scss (sección 3). Todo consume tokens. */
+
+/* ---------- Perfil ---------- */
 .me-avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #262a34;
-  box-shadow: inset 0 0 0 1px #343946;
-  color: var(--signal);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 13px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font: 700 14px/1 var(--font-display);
   text-transform: uppercase;
+  box-shadow: inset 0 0 0 1px rgba(26, 38, 0, 0.08);
 }
 .me {
   display: flex;
@@ -29,13 +29,13 @@
   white-space: nowrap;
 }
 .me-name {
-  color: #f1f5f9;
+  color: var(--text);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .me-email {
-  color: var(--sidebar-muted);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 .logout {
   flex-shrink: 0;
@@ -43,77 +43,14 @@
   height: 32px;
   display: grid;
   place-items: center;
-  background: transparent;
-  border: 1px solid #2a2f3a;
-  color: var(--sidebar-text);
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
-.logout svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.logout:hover {
-  background: var(--sidebar-active);
-  border-color: #3a404d;
-  color: #fff;
-}
-.logout:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--signal);
-}
-
-/* ---------- Menú compacto: cabe en 900 px de alto y la lista se desplaza por dentro ---------- */
-.sidebar .brand {
-  padding: 14px 16px 10px;
-}
-.nav {
-  padding-top: 0;
-  padding-bottom: 8px;
-  overscroll-behavior: contain;
-  scroll-padding-block: 36px 12px;
-}
-.nav .section {
-  padding: 11px 10px 5px;
-}
-.nav a {
-  padding: 6px 10px;
-}
-.sidebar .foot {
-  flex-shrink: 0; /* el pie con el usuario queda siempre fijo */
-}
-
-/* Botón del buscador global */
-.search-btn {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 10px 8px;
-  padding: 7px 10px;
-  background: var(--sidebar-active);
-  border: 1px solid var(--sidebar-border);
-  border-radius: var(--radius-md);
-  color: var(--sidebar-muted);
-  font-size: 13px;
-  cursor: pointer;
-  text-align: left;
-  transition: color 0.12s, border-color 0.12s;
-}
-.search-btn:hover {
-  color: var(--sidebar-text);
-  border-color: var(--sidebar-muted);
-}
-.search-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--signal);
-}
+.logout svg,
 .search-btn svg,
 .mobile-search svg {
   width: 16px;
@@ -123,32 +60,86 @@
   stroke: currentColor;
   stroke-width: 1.9;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logout:hover {
+  background: var(--neg-bg);
+  border-color: var(--neg-border);
+  color: var(--neg);
+}
+.logout:focus-visible,
+.search-btn:focus-visible,
+.mobile-search:focus-visible,
+.collapse-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* ---------- Menú compacto: cabe en 900 px de alto y la lista se desplaza por dentro ---------- */
+.nav {
+  padding-top: 0;
+  padding-bottom: 8px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 36px 12px;
+}
+.nav .section {
+  padding: 14px 10px 6px;
+}
+.nav a {
+  padding: 7px 10px;
+}
+.sidebar .foot {
+  flex-shrink: 0;
+}
+
+/* ---------- Buscador global (⌘K / Ctrl+K) ---------- */
+.search-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 12px 8px;
+  padding: 8px 10px 8px 12px;
+  min-height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  text-align: left;
+  box-shadow: var(--shadow-xs);
+  transition: color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.search-btn:hover {
+  color: var(--text-2);
+  border-color: var(--border-hover);
 }
 .search-btn span {
   flex: 1;
 }
 .search-btn kbd {
-  font: 600 10.5px/1.5 var(--font-mono);
+  font: 500 10.5px/1.6 var(--font-mono);
   padding: 0 6px;
-  border: 1px solid var(--sidebar-border);
-  border-radius: var(--radius-sm);
-  color: var(--sidebar-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--muted);
 }
 .mobile-search {
   margin-left: auto;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   background: transparent;
   border: 0;
   border-radius: var(--radius-md);
-  color: var(--sidebar-text);
+  color: var(--text-2);
   cursor: pointer;
 }
-.mobile-search:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--signal);
+.mobile-search:hover {
+  background: var(--surface-3);
 }
 .sr-only {
   position: absolute;
@@ -159,25 +150,29 @@
   white-space: nowrap;
 }
 
-/* Píldoras de contadores */
+/* ---------- Contadores ---------- */
 .nav-badge {
   margin-left: auto;
   flex-shrink: 0;
-  min-width: 20px;
-  padding: 0 6px;
+  min-width: 22px;
+  padding: 0 7px;
   border-radius: var(--radius-pill);
-  font: 600 11px/18px var(--font-mono);
+  font: 500 11px/19px var(--font-mono);
   text-align: center;
-  background: var(--sidebar-border);
-  color: var(--sidebar-text);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 .nav-badge[data-tone='accent'] {
-  background: color-mix(in srgb, var(--signal) 22%, transparent);
-  color: var(--signal);
+  background: var(--ai-soft);
+  color: var(--ai-ink);
 }
 .nav-badge[data-tone='danger'] {
-  background: var(--neg, #dc2626);
-  color: var(--surface);
+  background: var(--neg-bg);
+  color: var(--neg);
+}
+.nav a.active .nav-badge {
+  background: var(--surface);
 }
 .nav-dot {
   margin-left: auto;
@@ -186,28 +181,28 @@
   height: 8px;
   margin-right: 4px;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--ai);
   animation: dot-pulse 1.6s ease-out infinite;
 }
 /* Dos clases con keyframes gemelos: alternar entre ellas reinicia el pulso sin recrear el DOM. */
 .nav-badge.pulse-a {
-  animation: badge-pulse-a 0.7s var(--ease) 1;
+  animation: badge-pulse-a 0.6s var(--ease) 1;
 }
 .nav-badge.pulse-b {
-  animation: badge-pulse-b 0.7s var(--ease) 1;
+  animation: badge-pulse-b 0.6s var(--ease) 1;
 }
 @keyframes badge-pulse-a {
   0% { transform: scale(1); }
-  35% { transform: scale(1.22); }
+  35% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 @keyframes badge-pulse-b {
   0% { transform: scale(1); }
-  35% { transform: scale(1.22); }
+  35% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 @keyframes dot-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 60%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ai) 50%, transparent); }
   100% { box-shadow: 0 0 0 7px transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -216,4 +211,138 @@
   .nav-dot {
     animation: none !important;
   }
+}
+
+/* ---------- Contraer el menú (solo escritorio; en móvil el menú ya es un panel deslizante) ---------- */
+.collapse-btn {
+  display: none;
+}
+@media (min-width: 901px) {
+  .sidebar {
+    transition: width var(--dur-in) var(--ease);
+  }
+  .collapse-btn {
+    position: absolute;
+    top: 26px;
+    right: -13px;
+    z-index: 2;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+  }
+  .collapse-btn svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--dur-in) var(--ease);
+  }
+  .collapse-btn:hover {
+    border-color: var(--border-hover);
+    color: var(--text);
+  }
+
+  .nav-collapsed .sidebar {
+    width: var(--sidebar-w-collapsed);
+  }
+  .nav-collapsed .collapse-btn svg {
+    transform: rotate(180deg);
+  }
+  .nav-collapsed .sidebar .brand {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .nav-collapsed .brand > div:not(.logo),
+  .nav-collapsed .search-btn > span,
+  .nav-collapsed .search-btn kbd,
+  .nav-collapsed .nav a .truncate,
+  .nav-collapsed .me {
+    display: none;
+  }
+  .nav-collapsed .search-btn {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .nav-collapsed .nav {
+    padding-inline: 12px;
+    scrollbar-width: none;
+  }
+  .nav-collapsed .nav .section {
+    font-size: 0;
+    padding: 8px 4px 4px;
+  }
+  .nav-collapsed .nav .section::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .nav-collapsed .nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .nav-collapsed .nav a.active::before {
+    left: -12px;
+  }
+  /* Tooltip del elemento cuando el menú está contraído (data-tip lo pone app.html). */
+  .nav-collapsed .nav a[data-tip]:hover::after,
+  .nav-collapsed .nav a[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: fixed;
+    left: calc(var(--sidebar-w-collapsed) + 6px);
+    margin-top: 0;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: #fff;
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: var(--shadow-md);
+    pointer-events: none;
+    z-index: 60;
+    animation: tip-in var(--dur-fast) var(--ease) both;
+  }
+  /* contadores: pasan a un punto sobre el icono */
+  .nav-collapsed .nav-badge,
+  .nav-collapsed .nav-dot {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    margin: 0;
+    min-width: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
+    border-radius: 50%;
+  }
+  .nav-collapsed .nav-badge[data-tone='accent'] {
+    background: var(--ai);
+  }
+  .nav-collapsed .nav-badge[data-tone='danger'] {
+    background: var(--neg-solid);
+  }
+  .nav-collapsed .sidebar .foot {
+    flex-direction: column;
+    margin-inline: 10px;
+    padding-inline: 0;
+    gap: 8px;
+  }
+}
+@keyframes tip-in {
+  from { opacity: 0; transform: translateX(-4px); }
+  to { opacity: 1; transform: none; }
 }

@@ -59,6 +59,14 @@ def _clean_currency(currency: str | None) -> str:
     return value
 
 
+def _clean_probability(probability: int | float | None) -> int | None:
+    if probability is None:
+        return None
+    if not 0 <= probability <= 100:
+        raise ValidationError("La probabilidad debe estar entre 0 y 100.")
+    return int(round(probability))
+
+
 def _check_dates(start: date | None, end: date | None) -> None:
     if start and end and end < start:
         raise ValidationError("La fecha de fin no puede ser anterior a la de inicio.")
@@ -91,6 +99,7 @@ class SalesProjects:
         start_date: date | None = None,
         end_date: date | None = None,
         owner: str | None = None,
+        probability: int | None = None,
         actor: str = "",
     ) -> SalesProject:
         company = require_company(self._companies, workspace_id, company_id)
@@ -106,6 +115,7 @@ class SalesProjects:
             start_date=start_date,
             end_date=end_date,
             owner=(owner or "").strip()[:200] or actor,
+            probability=_clean_probability(probability),
         )
         # Through set_status so a project born "ganado" gets its closed_at.
         project.set_status(_clean_status(status or ProjectStatus.OPORTUNIDAD.value))
@@ -128,6 +138,8 @@ class SalesProjects:
                 setattr(project, key, changes[key])
         if "owner" in changes:
             project.owner = (changes["owner"] or "").strip()[:200]
+        if "probability" in changes:
+            project.probability = _clean_probability(changes["probability"])
         _check_dates(project.start_date, project.end_date)
         if "status" in changes:
             project.set_status(_clean_status(changes["status"]))

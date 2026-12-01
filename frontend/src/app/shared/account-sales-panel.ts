@@ -101,7 +101,7 @@ import { StateBlock } from './state-block';
                   [(ngModel)]="quickText"></textarea>
               </div>
               <div class="row sm">
-                <button class="btn primary sm" (click)="interpret()" [disabled]="interpreting || quickText.trim().length < 3">
+                <button class="btn ai sm" (click)="interpret()" [disabled]="interpreting || quickText.trim().length < 3">
                   @if (interpreting) { <span class="spinner"></span> Interpretando… }
                   @else { <app-icon name="sparkles" /> Interpretar }
                 </button>
@@ -111,7 +111,7 @@ import { StateBlock } from './state-block';
               </div>
 
               @if (formOpen) {
-                <div class="box tint mt-3">
+                <div class="box tint mt-3" [class.ai]="!!draftSource">
                   @if (draftSource) {
                     <div class="muted small mb-3">
                       Borrador {{ draftSource === 'llm' ? 'generado por IA' : 'sugerido' }}: revísalo y confirma. Nada se guarda hasta que pulses "Guardar".
@@ -185,7 +185,7 @@ import { StateBlock } from './state-block';
                 }
                 <div class="atl">
                   @for (a of d.activities; track a.id) {
-                    <div class="ai" [class.sys]="a.type === 'cambio_etapa'" [class.flash]="flash.has('a:' + a.id)">
+                    <div class="act-item" [class.sys]="a.type === 'cambio_etapa'" [class.flash]="flash.has('a:' + a.id)">
                       <span class="tone-chip round {{ actCls(a.type) }}" aria-hidden="true"><app-icon [name]="actIcon(a.type)" /></span>
                       <div class="grow">
                         <div class="row sm">
@@ -317,17 +317,17 @@ import { StateBlock } from './state-block';
         color: var(--muted); font: inherit; font-size: var(--fs-sm); transition: border-color var(--dur-fast), background var(--dur-fast); }
       .step:hover:not(:disabled) { border-color: var(--tone-solid); color: var(--text); }
       .step:disabled { cursor: wait; opacity: 0.7; }
-      .sdot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650;
+      .sdot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums;
         background: var(--surface); color: var(--tone); box-shadow: inset 0 0 0 1.5px var(--tone-solid); }
       .step.done { color: var(--text-2); }
       .step.done .sdot { background: var(--tone-bg); }
-      .step.cur { border-color: var(--tone-solid); background: var(--tone-bg); color: var(--tone); font-weight: 650;
+      .step.cur { border-color: var(--tone-solid); background: var(--tone-bg); color: var(--tone); font-weight: 600;
         box-shadow: inset 0 0 0 1px var(--tone-solid); }
-      .step.cur .sdot { background: var(--tone); color: #fff; box-shadow: none; }
+      .step.cur .sdot { background: var(--tone); color: var(--surface); box-shadow: none; }
       .atl { display: flex; flex-direction: column; }
-      .ai { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--border); }
-      .ai:last-child { border-bottom: 0; }
-      .ai.sys { color: var(--text-2); }
+      .act-item { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+      .act-item:last-child { border-bottom: 0; }
+      .act-item.sys { color: var(--text-2); }
       .tk { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border);
         border-radius: var(--radius-md); background: var(--surface); }
       .tk.late { border-color: var(--neg-border); box-shadow: inset 3px 0 0 var(--neg-solid); }

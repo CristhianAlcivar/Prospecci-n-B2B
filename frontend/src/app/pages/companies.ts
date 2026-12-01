@@ -36,7 +36,7 @@ function sentenceCase(v: string | null | undefined): string {
       table.tbl tbody tr.done td { opacity: 0.62; }
       table.tbl tbody tr.done td.sel { opacity: 1; box-shadow: inset 3px 0 0 var(--pos); }
       /* actividad económica: una sola línea; el texto completo va en el title */
-      .activity { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); }
+      .activity { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-2); }
       .co-link { display: inline-flex; align-items: center; gap: 6px; }
       .dm { display: inline-flex; align-items: center; gap: 4px; }
     `,
@@ -165,7 +165,7 @@ function sentenceCase(v: string | null | undefined): string {
                         @if (c.annual_revenue) { <div class="cell-sub" [title]="'Facturación: ' + c.annual_revenue">{{ c.annual_revenue }}</div> }
                       </td>
                       <td class="num">
-                        @if (c.signals_checked_at) { <b class="fg-tone {{ scoreCls(c.signal_score) }}">{{ c.signal_score }}</b> }
+                        @if (c.signals_checked_at) { <b class="fg-tone tabular {{ scoreCls(c.signal_score) }}">{{ c.signal_score }}</b> }
                         @else { <span class="muted small">—</span> }
                       </td>
                       <td>

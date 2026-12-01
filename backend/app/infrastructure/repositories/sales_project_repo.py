@@ -43,6 +43,7 @@ class SqlSalesProjectRepository(SalesProjectRepository):
                 row.start_date = fresh.start_date
                 row.end_date = fresh.end_date
                 row.owner = fresh.owner
+                row.probability = fresh.probability
                 row.updated_at = fresh.updated_at
                 row.closed_at = fresh.closed_at
             s.commit()

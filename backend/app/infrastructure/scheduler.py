@@ -64,13 +64,16 @@ def run_due_workspaces(container) -> int:
 
 
 async def run_pipeline_scheduler(container) -> None:
+    """``container`` is the Container or a zero-arg callable returning the
+    current one (the app swaps it when integrations change in the view)."""
+    current = container if callable(container) else (lambda: container)
     logger.info(
         "Company pipeline scheduler started (interval=%sd).",
-        container.settings.company_pipeline_interval_days,
+        current().settings.company_pipeline_interval_days,
     )
     while True:
         try:
-            await asyncio.to_thread(run_due_workspaces, container)
+            await asyncio.to_thread(run_due_workspaces, current())
         except asyncio.CancelledError:
             raise
         except Exception:  # pragma: no cover - keep the loop alive on any error

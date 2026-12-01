@@ -20,6 +20,8 @@ from ...domain.services.company_qualification import (
 from ..schemas.companies import (
     BandUpgradeOut,
     BringContactsOut,
+    BuyingCommitteeOut,
+    FillGapsOut,
     CompanyContactOut,
     DiscoverSummaryOut,
     CompanyEnrichOut,
@@ -105,6 +107,21 @@ class CompaniesController:
             total=len(items),
             enriched_at=company.enriched_at,
             enrichment_source=company.enrichment_source,
+        )
+
+    def buying_committee(self, company_id: str, product: str | None = None) -> BuyingCommitteeOut:
+        committee = self._c.buying_committee_uc.execute(self._ws, company_id, product)
+        return BuyingCommitteeOut.from_domain(company_id, committee)
+
+    def fill_committee_gaps(self, company_id: str, product: str | None = None) -> FillGapsOut:
+        out = self._c.fill_committee_gaps_uc.execute(self._ws, company_id, product)
+        return FillGapsOut(
+            committee=BuyingCommitteeOut.from_domain(company_id, out.committee),
+            searched_titles=out.searched_titles,
+            found=out.found,
+            added=out.added,
+            merged=out.merged,
+            message=out.message,
         )
 
     def enrich_person(self, company_id: str, person_id: str) -> CompanyPersonOut:
@@ -226,9 +243,14 @@ class CompaniesController:
         company = self._c.generate_account_brief_uc.execute(self._ws, company_id)
         return self._out(company)
 
-    def outreach(self, company_id: str) -> TargetCompanyOut:
-        """Generate first-contact outreach (email + LinkedIn + call script)."""
-        company = self._c.generate_account_outreach_uc.execute(self._ws, company_id)
+    def outreach(
+        self, company_id: str, person_id: str | None = None, product: str | None = None
+    ) -> TargetCompanyOut:
+        """Generate first-contact outreach (email + LinkedIn + call script),
+        addressed to ``person_id`` or to the suggested first contact."""
+        company = self._c.generate_account_outreach_uc.execute(
+            self._ws, company_id, person_id=person_id, product_key=product
+        )
         return self._out(company)
 
     def signals(self, company_id: str) -> TargetCompanyOut:

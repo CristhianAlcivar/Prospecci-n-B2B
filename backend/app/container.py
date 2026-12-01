@@ -61,11 +61,13 @@ from .application.use_cases.company_pipeline import (
 from .application.agents.buy_signal_agent import BuySignalAgent
 from .application.agents.consultive_agent import ConsultiveHypothesisAgent
 from .application.agents.outreach_account_agent import ConsultiveOutreachAgent
+from .application.agents.quality_validator import OutreachQualityValidator
 from .application.agents.people_scrape_agent import PeopleScrapeAgent
 from .application.agents.search_orchestrator import SearchOrchestrator
 from .application.discovery.scoring import CompanyScorer
 from .application.use_cases.account_brief import GenerateAccountBrief
 from .application.use_cases.account_outreach import GenerateAccountOutreach
+from .application.use_cases.buying_committee import FillCommitteeGaps, GetBuyingCommittee
 from .application.use_cases.bring_contacts import BringCompanyContacts
 from .application.use_cases.buy_signals import DetectBuySignals
 from .application.use_cases.company_contact import MarkCompaniesContacted
@@ -73,6 +75,7 @@ from .application.use_cases.sales_board import SalesBoard
 from .application.use_cases.sales_followup import SalesActivities, SalesTasks
 from .application.use_cases.sales_note import InterpretSalesNote
 from .application.use_cases.sales_projects import SalesProjects
+from .application.use_cases.sales_forecast import SalesForecast
 from .application.use_cases.sales_stage import ChangeSalesStage
 from .application.use_cases.discover_registry import DiscoverFromRegistry
 from .application.use_cases.prepare_accounts import PrepareAccounts
@@ -134,6 +137,7 @@ from .infrastructure.repositories.interest_filter_repo import SqlInterestFilterR
 from .infrastructure.repositories.target_company_repo import SqlTargetCompanyRepository
 from .infrastructure.repositories.sales_activity_repo import SqlSalesActivityRepository
 from .infrastructure.repositories.sales_project_repo import SqlSalesProjectRepository
+from .infrastructure.repositories.sales_target_repo import SqlSalesTargetRepository
 from .infrastructure.repositories.sales_task_repo import SqlSalesTaskRepository
 from .infrastructure.repositories.knowledge_repo import SqlKnowledgeRepository
 from .infrastructure.repositories.lead_repo import SqlLeadRepository
@@ -195,6 +199,12 @@ class LLMSelection:
         }
 
 
+def _base_url_kw(url: str | None) -> dict:
+    """Pass ``base_url`` only when configured: the official endpoint stays the
+    SDK default and adapters built without one keep their old signature."""
+    return {"base_url": url.strip()} if (url or "").strip() else {}
+
+
 def _select_llm(settings: Settings) -> LLMSelection:
     """Pure provider choice: no logging, no policy. See `resolve_llm`."""
     s = settings
@@ -214,12 +224,18 @@ def _select_llm(settings: Settings) -> LLMSelection:
             from .infrastructure.llm.openai_llm import OpenAILLM
 
             return LLMSelection(
-                OpenAILLM(api_key, s.llm_model), provider, False, LLM_REASON_REAL
+                OpenAILLM(api_key, s.llm_model, **_base_url_kw(s.openai_base_url)),
+                provider,
+                False,
+                LLM_REASON_REAL,
             )
         from .infrastructure.llm.anthropic_llm import AnthropicLLM
 
         return LLMSelection(
-            AnthropicLLM(api_key, s.llm_model), provider, False, LLM_REASON_REAL
+            AnthropicLLM(api_key, s.llm_model, **_base_url_kw(s.anthropic_base_url)),
+            provider,
+            False,
+            LLM_REASON_REAL,
         )
     except Exception as exc:
         # Deliberately NOT falling through to the other provider: silently
@@ -281,13 +297,32 @@ def resolve_llm(settings: Settings, *, log: logging.Logger = logger) -> LLMSelec
 
 
 class Container:
-    def __init__(self, settings: Settings | None = None) -> None:
-        self.settings = settings or get_settings()
+    def __init__(self, settings: Settings | None = None, *, reuse: dict | None = None) -> None:
+        # ``base_settings`` = .env + entorno; ``settings`` = eso + lo guardado
+        # desde la vista de Configuración (que manda). Rebuilding the container
+        # from ``base_settings`` is how a change made in the view goes live.
+        self.base_settings = settings or get_settings()
+        self.settings = self.base_settings
+        # Stateful pieces a rebuild may carry over (the in-memory vector index).
+        self._reuse = reuse or {}
 
         # --- database & repositories ---
         self.engine = create_db_engine(self.settings)
         init_db(self.engine)
         self.session_factory = create_session_factory(self.engine)
+
+        # --- integraciones configuradas desde la vista (claves cifradas) ---
+        from .application.integrations import apply_overrides
+        from .infrastructure.repositories.integration_settings_repo import (
+            SqlIntegrationSettingsStore,
+        )
+        from .infrastructure.security.secret_box import SecretBox
+
+        self.integration_store = SqlIntegrationSettingsStore(
+            self.session_factory,
+            SecretBox(self.base_settings.secrets_encryption_key or self.base_settings.jwt_secret),
+        )
+        self.settings = apply_overrides(self.base_settings, self.integration_store)
 
         self.workspace_repo = SqlWorkspaceRepository(self.session_factory)
         self.user_repo = SqlUserRepository(self.session_factory)
@@ -309,6 +344,7 @@ class Container:
         self.sales_activities_repo = SqlSalesActivityRepository(self.session_factory)
         self.sales_tasks_repo = SqlSalesTaskRepository(self.session_factory)
         self.sales_projects_repo = SqlSalesProjectRepository(self.session_factory)
+        self.sales_targets_repo = SqlSalesTargetRepository(self.session_factory)
 
         self.workspace = self.workspace_repo.ensure_default(self.settings.seed_workspace_name)
         self.default_workspace_id = self.workspace.id
@@ -332,6 +368,12 @@ class Container:
 
         # --- swappable adapters (env-selected, with fallbacks) ---
         self.llm = self._build_llm()
+        # Orquestación multimodelo: cada agente pide su LLM al router
+        # (LLM_ROUTES); sin rutas, todos reciben el modelo por defecto.
+        from .infrastructure.llm.router import LLMRouter
+
+        self.llm_router = LLMRouter(self.settings, self.llm)
+        self.llm = self.llm_router.default
         self.embeddings = self._build_embeddings()
         self.vector_store = self._build_vector_store()
         self.crawler = self._build_crawler()
@@ -367,8 +409,8 @@ class Container:
             max_per_document=self.settings.rag_max_per_document,
             allow_simulated=self.settings.rag_allow_simulated_embeddings,
         )
-        self.outreach_agent = OutreachAgent(self.llm, self.context_assembler)
-        self.memory_agent = ConversationMemoryAgent(self.conversations_repo, self.llm)
+        self.outreach_agent = OutreachAgent(self.llm_router.for_agent("outreach"), self.context_assembler)
+        self.memory_agent = ConversationMemoryAgent(self.conversations_repo, self.llm_router.for_agent("memory"))
 
         # --- use cases ---
         self.analyze_sentiment_uc = AnalyzeCommentSentiment(self.sentiment)
@@ -444,7 +486,7 @@ class Container:
             self.search_ladder if self.settings.company_research_deep else None
         )
         self.company_research_agent = CompanyResearchAgent(
-            self.llm,
+            self.llm_router.for_agent("research"),
             self.context,
             web_intel=self.web_intel,
             max_pages=self.settings.company_research_max_pages,
@@ -467,7 +509,7 @@ class Container:
             self.company_pipeline_graph, self.interest_filters_repo
         )
         self.build_interest_filter_uc = BuildInterestFilterFromPrompt(
-            self.llm, self.interest_filters_repo
+            self.llm_router.for_agent("filters"), self.interest_filters_repo
         )
 
         # --- Apollo-style company profile (firmographics + employee roster) ---
@@ -506,7 +548,7 @@ class Container:
         # Resolve the real commercial name + official website of a registry
         # company (its legal razón social alone leads Apollo to a foreign
         # namesake) before pulling employees.
-        self.ec_identity_resolver = EcIdentityResolver(self.llm, self.domain_finder)
+        self.ec_identity_resolver = EcIdentityResolver(self.llm_router.for_agent("identity"), self.domain_finder)
         self.prospect_ec_company_uc = ProspectEcCompany(
             self.ec_companies_repo,
             self.target_companies_repo,
@@ -519,25 +561,41 @@ class Container:
 
         # --- account brief: A+/A/B/C scoring + consultative hypothesis ---
         self.account_scoring_policy = AccountScoringPolicy()
-        self.consultive_agent = ConsultiveHypothesisAgent(self.llm, self.context_assembler)
+        self.consultive_agent = ConsultiveHypothesisAgent(self.llm_router.for_agent("brief"), self.context_assembler)
         self.generate_account_brief_uc = GenerateAccountBrief(
             self.target_companies_repo, self.account_scoring_policy, self.consultive_agent
         )
-        self.consultive_outreach_agent = ConsultiveOutreachAgent(
-            self.llm, self.context_assembler
+        # --- mapa de decisores (comité de compra por producto) ---
+        self.buying_committee_uc = GetBuyingCommittee(
+            self.target_companies_repo, self.company_people_repo, self.product_catalog.get
         )
+        self.fill_committee_gaps_uc = FillCommitteeGaps(
+            self.buying_committee_uc,
+            self.target_companies_repo,
+            self.company_people_repo,
+            self.company_enrichment,
+        )
+        self.consultive_outreach_agent = ConsultiveOutreachAgent(
+            self.llm_router.for_agent("outreach"), self.context_assembler
+        )
+        # Revisor de calidad: con LLM_ROUTES puede ser OTRO modelo que el redactor.
+        self.outreach_validator = OutreachQualityValidator(self.llm_router.for_agent("validator"))
         self.generate_account_outreach_uc = GenerateAccountOutreach(
-            self.target_companies_repo, self.consultive_agent, self.consultive_outreach_agent
+            self.target_companies_repo,
+            self.consultive_agent,
+            self.consultive_outreach_agent,
+            committee=self.buying_committee_uc,
+            validator=self.outreach_validator,
         )
         # --- buy signals (Fase 4): real signals replace the scoring proxy ---
         self.buy_signal_agent = BuySignalAgent(
-            self.llm, self.context_assembler, web_intel=self.web_intel
+            self.llm_router.for_agent("signals"), self.context_assembler, web_intel=self.web_intel
         )
         self.detect_buy_signals_uc = DetectBuySignals(
             self.target_companies_repo, self.buy_signal_agent
         )
         # --- one-click "investigate": research + signals + evidence + people ---
-        self.people_scrape_agent = PeopleScrapeAgent(self.llm, web_intel=self.web_intel)
+        self.people_scrape_agent = PeopleScrapeAgent(self.llm_router.for_agent("people"), web_intel=self.web_intel)
         self.investigate_company_uc = InvestigateCompany(
             self.target_companies_repo,
             self.company_research_agent,
@@ -572,12 +630,14 @@ class Container:
         # per-conversation sequence.
         self.company_scorer = CompanyScorer(self.ec_companies_repo, self.product_catalog.get)
         self.search_orchestrator = SearchOrchestrator(
-            self.llm,
+            self.llm_router.for_agent("orchestrator"),
             self.ec_companies_repo,
             max_tasks=self.settings.chat_max_tasks,
             max_investigations=self.settings.chat_max_investigations,
             catalog=self.product_catalog.get,
             scorer=self.company_scorer,
+            # Respaldo cuando el registro no tiene coincidencias: Apollo + web.
+            external_search=self.prospect_search,
             sales_intel=self.ec_sales_intel_uc,
             tax_registry=self._build_tax_registry(),
         )
@@ -626,8 +686,11 @@ class Container:
             self.sales_tasks_repo,
             self.sales_projects_repo,
         )
+        self.sales_forecast_uc = SalesForecast(
+            self.sales_projects_repo, self.sales_targets_repo, self.user_repo
+        )
         self.interpret_sales_note_uc = InterpretSalesNote(
-            self.target_companies_repo, self.llm, llm_is_simulated=self.llm_is_simulated
+            self.target_companies_repo, self.llm_router.for_agent("notes"), llm_is_simulated=self.llm_is_simulated
         )
 
     # --- adapter builders -------------------------------------------
@@ -654,7 +717,7 @@ class Container:
         Secret-free by construction (see LLMSelection.error_type), so it is
         safe to hand to a controller as-is.
         """
-        return self._llm_selection.status
+        return {**self._llm_selection.status, "routes": self.llm_router.status()}
 
     def _build_embeddings(self):
         s = self.settings
@@ -668,6 +731,11 @@ class Container:
         return FakeEmbedding(s.embedding_dim)
 
     def _build_vector_store(self):
+        reused = self._reuse.get("vector_store")
+        if isinstance(reused, InMemoryVectorStore):
+            # A rebuild after saving an integration must not wipe the knowledge
+            # index (in memory with SQLite): no reindex, no embedding calls.
+            return reused
         if self.settings.resolved_vector_store == "pgvector":
             from .infrastructure.vector_store.pgvector_store import (
                 PgVectorStore,
@@ -777,7 +845,22 @@ class Container:
             search_api = OpenAIWebSearch(
                 s.openai_api_key, s.search_api_model or s.llm_model
             )
+        # A self-hosted SearXNG goes FIRST: free, no key, many engines at once.
+        # The paid API above only answers what SearXNG could not, and the
+        # scraped engines stay behind both.
+        search_api = self._with_searxng(search_api)
         return HttpWebIntel(search_api=search_api)
+
+    def _with_searxng(self, search_api):
+        """``search_api`` with the configured SearXNG in front of it (or
+        SearXNG alone, or ``search_api`` unchanged without SEARXNG_URL)."""
+        url = (self.settings.searxng_url or "").strip()
+        if not url:
+            return search_api
+        from .infrastructure.external.searxng_search import ChainedSearch, SearxngSearch
+
+        searx = SearxngSearch(url)
+        return ChainedSearch(searx, search_api) if search_api is not None else searx
 
     def _build_tax_registry(self):
         from .infrastructure.external.sri_registry import SriRegistry
@@ -794,14 +877,16 @@ class Container:
         # Startpage (today the only engine that answers from this network).
         scraper = WebScrapingProspectSearch(web_intel=self.search_ladder)
         s = self.settings
+        api = None
         if s.search_api_key and (s.search_api_provider or "serper").lower() == "serper":
-            from .infrastructure.external.http_search import (
-                CompositeDomainFinder,
-                SerperSearch,
-            )
+            from .infrastructure.external.http_search import SerperSearch
 
-            serper = SerperSearch(s.search_api_key, s.search_api_base_url)
-            return CompositeDomainFinder(serper, scraper)
+            api = SerperSearch(s.search_api_key, s.search_api_base_url)
+        api = self._with_searxng(api)
+        if api is not None:
+            from .infrastructure.external.http_search import CompositeDomainFinder
+
+            return CompositeDomainFinder(api, scraper)
         return scraper
 
     def _build_company_enrichment(self):
@@ -825,16 +910,37 @@ class Container:
         # research, so the roster's web channel rides the UNGATED ladder (like
         # SiteEmailScraper) and keeps working with COMPANY_RESEARCH_DEEP off.
         people_agent = (
-            PeopleScrapeAgent(self.llm, web_intel=self.search_ladder)
+            PeopleScrapeAgent(self.llm_router.for_agent("people"), web_intel=self.search_ladder)
             if s.prospect_scraping_enabled
             else None
         )
         # web_intel is already built for the research agent; reuse it so the
         # AI estimate reads the same site/search evidence.
+        # LinkedIn via Apify: only fills the decision map's empty roles
+        # (pay-per-profile), never the bulk roster.
+        linkedin = None
+        if s.apify_api_token:
+            from .infrastructure.external.apify_linkedin import ApifyLinkedInPeople
+
+            linkedin = ApifyLinkedInPeople(
+                s.apify_api_token,
+                s.apify_base_url,
+                s.apify_linkedin_actor,
+                max_profiles=s.apify_max_profiles,
+            )
+        # LinkedIn from search results (free) runs BEFORE Apify: Apify is
+        # then asked only for the roles the free search left empty.
+        linkedin_web = None
+        if s.linkedin_web_search_enabled:
+            from .infrastructure.external.search_linkedin import SearchLinkedInPeople
+
+            linkedin_web = SearchLinkedInPeople(self.search_ladder)
         return CompositeCompanyEnrichment(
             primary=primary,
-            fallback=FallbackCompanyEnrichment(self.llm, self.web_intel),
+            fallback=FallbackCompanyEnrichment(self.llm_router.for_agent("research"), self.web_intel),
             people_agent=people_agent,
+            linkedin=linkedin,
+            linkedin_web=linkedin_web,
         )
 
     # --- auth seed (idempotent) -------------------------------------

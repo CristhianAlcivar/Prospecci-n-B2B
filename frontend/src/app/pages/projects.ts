@@ -22,6 +22,12 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
 @Component({
   selector: 'app-projects',
   imports: [FormsModule, RouterLink, StateBlock, KpiCard, Icon],
+  styles: [
+    `
+      td.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+      td b { font-weight: 600; }
+    `,
+  ],
   template: `
     <div class="topbar">
       <div>
@@ -80,6 +86,19 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
                 <label for="pj-close">Cierre estimado</label>
                 <input id="pj-close" class="input" type="date" [(ngModel)]="form.close" />
               </div>
+              <div class="field">
+                <label for="pj-prob">Probabilidad (%)</label>
+                <input id="pj-prob" class="input" type="number" min="0" max="100" step="5"
+                  [placeholder]="'Según estado: ' + defaultProb(form.status) + ' %'" [(ngModel)]="form.probability" />
+                <div class="muted small">Pondera el monto en el forecast. Vacío = la del estado.</div>
+              </div>
+              <div class="field">
+                <label for="pj-owner">Responsable</label>
+                <input id="pj-owner" class="input" list="pj-owners" placeholder="Tú, si lo dejas vacío" [(ngModel)]="form.owner" />
+                <datalist id="pj-owners">
+                  @for (o of owners; track o) { <option [value]="o"></option> }
+                </datalist>
+              </div>
             </div>
           </div>
           <div class="ft">
@@ -108,7 +127,7 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
         <div class="table-wrap">
           <table class="tbl static">
             <thead>
-              <tr><th>Proyecto</th><th>Cuenta</th><th>Estado</th><th class="num">Monto</th><th>Cierre estimado</th><th class="actions"></th></tr>
+              <tr><th>Proyecto</th><th>Cuenta</th><th>Responsable</th><th>Estado</th><th class="num">Monto</th><th class="num">Prob.</th><th>Cierre estimado</th><th class="actions"></th></tr>
             </thead>
             <tbody>
               @for (p of filtered; track p.id) {
@@ -117,6 +136,7 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
                   <td>
                     <a [routerLink]="['/companies', p.company_id]" [queryParams]="{ tab: 'seguimiento' }">{{ p.company_name }}</a>
                   </td>
+                  <td>{{ p.owner || '—' }}</td>
                   <td>
                     <select class="select sm toned {{ badge(p.status) }}" style="width: auto" aria-label="Estado de {{ p.name }}"
                       (change)="setStatus(p, $any($event.target))">
@@ -124,6 +144,7 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
                     </select>
                   </td>
                   <td class="num">{{ money(p.amount, p.currency) }}</td>
+                  <td class="num" [title]="p.probability === null ? 'Por defecto del estado' : 'Ajustada a mano'">{{ p.win_probability }}%{{ p.probability === null ? '' : '*' }}</td>
                   <td>{{ day(p.expected_close_date) }}</td>
                   <td class="actions">
                     <button type="button" class="btn ghost icon sm" title="Editar" aria-label="Editar proyecto" (click)="openForm(p)"><app-icon name="edit" [size]="15" /></button>
@@ -170,7 +191,15 @@ export class ProjectsPage implements OnInit, OnDestroy {
   statusLabel = projectStatusLabel;
 
   private emptyForm() {
-    return { companyId: '', name: '', status: 'oportunidad', amount: null as number | null, close: '' };
+    return {
+      companyId: '',
+      name: '',
+      status: 'oportunidad',
+      amount: null as number | null,
+      close: '',
+      probability: null as number | null,
+      owner: '',
+    };
   }
 
   ngOnInit(): void {
@@ -229,6 +258,13 @@ export class ProjectsPage implements OnInit, OnDestroy {
         (!q || `${p.name} ${p.company_name}`.toLowerCase().includes(q)),
     );
   }
+  /** Responsables ya usados, para sugerirlos en el formulario. */
+  get owners(): string[] {
+    return [...new Set(this.projects.map((p) => p.owner).filter((o) => !!o))].sort();
+  }
+  defaultProb(status: string): number {
+    return ({ oportunidad: 10, propuesta: 40, negociacion: 70 } as Record<string, number>)[status] ?? (WON.includes(status) ? 100 : 0);
+  }
   get pipeline(): number {
     return this.filtered.filter((p) => OPEN.includes(p.status)).reduce((n, p) => n + (p.amount ?? 0), 0);
   }
@@ -239,7 +275,15 @@ export class ProjectsPage implements OnInit, OnDestroy {
   openForm(p: SalesProject | null): void {
     this.editId = p?.id ?? null;
     this.form = p
-      ? { companyId: p.company_id, name: p.name, status: p.status, amount: p.amount, close: p.expected_close_date ?? '' }
+      ? {
+          companyId: p.company_id,
+          name: p.name,
+          status: p.status,
+          amount: p.amount,
+          close: p.expected_close_date ?? '',
+          probability: p.probability,
+          owner: p.owner,
+        }
       : this.emptyForm();
     this.formOpen = true;
     if (!p) this.searchCompanies('');
@@ -252,6 +296,10 @@ export class ProjectsPage implements OnInit, OnDestroy {
       status: f.status,
       amount: f.amount === null || (f.amount as unknown) === '' ? null : Number(f.amount),
       expected_close_date: f.close || null,
+      probability:
+        f.probability === null || (f.probability as unknown) === '' ? null : Math.round(Number(f.probability)),
+      // Al crear, vacío = el backend asigna al usuario actual.
+      ...(f.owner.trim() || this.editId ? { owner: f.owner.trim() || null } : {}),
     };
     this.saving = true;
     const editing = !!this.editId;

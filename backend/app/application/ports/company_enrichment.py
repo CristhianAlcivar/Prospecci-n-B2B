@@ -41,3 +41,26 @@ class CompanyEnrichmentPort(ABC):
         email/phone). None when not found. The roster's bulk search omits
         these; this resolves ONE person (costs a provider credit)."""
         ...
+
+    def find_people(
+        self,
+        *,
+        domain: str,
+        name: str,
+        titles: list[str],
+        limit: int = 10,
+        linkedin_url: str | None = None,
+    ) -> EmployeeDirectory:
+        """People at the company whose title matches ``titles`` (a targeted
+        search to fill holes in the buying committee). Reveals no contact
+        data. ``linkedin_url`` is the company's LinkedIn page, for providers
+        that search LinkedIn (Apify). Default: unsupported — only a real
+        provider can answer it, and inventing people for a named role would
+        be a lie."""
+        return EmployeeDirectory(
+            provider="none",
+            error=(
+                "La búsqueda dirigida por cargo necesita Apollo (APOLLO_API_KEY) "
+                "o Apify (APIFY_API_TOKEN)."
+            ),
+        )

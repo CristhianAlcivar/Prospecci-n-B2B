@@ -102,5 +102,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
   },
+  {
+    path: 'forecast',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/forecast').then((m) => m.ForecastPage),
+  },
   { path: '**', redirectTo: 'buscar' },
 ];

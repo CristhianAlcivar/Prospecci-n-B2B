@@ -71,8 +71,8 @@ import { CardAction } from './process-card';
                 </td>
                 <td class="num hide-sm">{{ c.pipeline_amount > 0 ? money(c.pipeline_amount) : '—' }}</td>
                 <td class="actions hide-sm" (click)="$event.stopPropagation()">
-                  <button type="button" class="btn sm" (click)="act.emit({ c, a: 'actividad' })" [attr.aria-label]="'Registrar actividad en ' + c.name">+ Actividad</button>
-                  <button type="button" class="btn sm" (click)="act.emit({ c, a: 'paso' })" [attr.aria-label]="'Añadir próximo paso a ' + c.name">+ Paso</button>
+                  <button type="button" class="btn sm ghost" (click)="act.emit({ c, a: 'actividad' })" [attr.aria-label]="'Registrar actividad en ' + c.name">+ Actividad</button>
+                  <button type="button" class="btn sm ghost" (click)="act.emit({ c, a: 'paso' })" [attr.aria-label]="'Añadir próximo paso a ' + c.name">+ Paso</button>
                 </td>
               </tr>
             } @empty {
@@ -90,13 +90,14 @@ import { CardAction } from './process-card';
       .last { max-width: 170px; }
       td.actions .btn { display: flex; width: 100%; padding: 2px 8px; min-height: 24px; }
       td.actions > * + * { margin-left: 0 !important; margin-top: 4px; }
-      .acc .linklike { color: var(--text); text-align: left; font-weight: 600; }
+      .acc .linklike { color: var(--text); text-align: left; font-weight: 500; }
       .acc .linklike:hover { color: var(--primary); }
       td .select { width: auto; min-width: 140px; }
       .show-md, .show-sm { display: none; }
+      .num, td.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
       .nxrow { display: flex; gap: 8px; align-items: flex-start; }
       .done-btn { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
-        border: 1.5px solid var(--border-strong); background: var(--surface); color: transparent; cursor: pointer; font-size: 11px; padding: 0; }
+        border: 1.5px solid var(--border-strong); background: var(--surface); color: transparent; cursor: pointer; font-size: var(--fs-xs); padding: 0; }
       .done-btn:hover:not(:disabled), .done-btn:focus-visible { border-color: var(--pos); color: var(--pos); background: var(--pos-bg); }
       @media (max-width: 1100px) {
         .hide-md { display: none; }

@@ -43,9 +43,9 @@ const STATUS_OPTIONS = [
   ],
   styles: [
     `
-      .drawer-skel { padding: 22px; }
+      .drawer-skel { padding: var(--sp-5); }
       /* Desglose del score: etiqueta + valor en dos columnas compactas. */
-      .breakdown { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: var(--sp-1) var(--sp-3); font-size: 12px; }
+      .breakdown { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
     `,
   ],
   template: `
@@ -55,7 +55,7 @@ const STATUS_OPTIONS = [
         <div class="sub">{{ leads.length }} leads · clic en uno para ver su detalle, puntuación y mensajes</div>
       </div>
       <div class="actions">
-        <a class="btn" routerLink="/import"><app-icon name="upload" /> Importar leads</a>
+        <a class="btn primary" routerLink="/import"><app-icon name="upload" /> Importar leads</a>
       </div>
     </div>
 
@@ -156,7 +156,7 @@ const STATUS_OPTIONS = [
             <div class="section-title">Scoring</div>
             @if (selected.score_detail; as sc) {
               <div class="bubble">
-                <div class="row sm"><b class="text-lg tabular">{{ sc.value }}</b><app-status-badge [value]="sc.band" /></div>
+                <div class="row sm"><b class="text-lg tabular display">{{ sc.value }}</b><app-status-badge [value]="sc.band" /></div>
                 <div class="muted small mt-2">{{ sc.rationale }}</div>
                 <div class="breakdown mt-3">
                   @for (b of breakdown(sc.breakdown); track b.k) {
@@ -167,7 +167,7 @@ const STATUS_OPTIONS = [
             } @else { <div class="muted small">Sin score.</div> }
 
             <div class="section-title">Mensajes sugeridos</div>
-            <div class="box tint stack sm">
+            <div class="box ai stack sm">
               <textarea class="input" rows="2" [(ngModel)]="instructions"
                 placeholder="Instrucciones opcionales para el mensaje…"></textarea>
               <div class="row sm">
@@ -176,7 +176,7 @@ const STATUS_OPTIONS = [
                   <option value="email">Email</option>
                   <option value="whatsapp">WhatsApp</option>
                 </select>
-                <button class="btn primary" (click)="generate()" [disabled]="generating">
+                <button class="btn ai" (click)="generate()" [disabled]="generating">
                   @if (generating) { <span class="spinner"></span> Generando… } @else { <app-icon name="sparkles" /> Generar mensaje }
                 </button>
               </div>
@@ -184,7 +184,7 @@ const STATUS_OPTIONS = [
             @if (selected.drafts.length) {
               <div class="stack sm mt-3">
                 @for (d of selected.drafts; track d.id) {
-                  <div class="bubble">
+                  <div class="bubble box ai">
                     <div class="row sm mb-2">
                       <span class="tone-chip sm {{ chanCls(d.channel) }}" aria-hidden="true"><app-icon [name]="chanIcon(d.channel)" /></span>
                       <app-status-badge [value]="d.status" />

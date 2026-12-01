@@ -102,11 +102,15 @@ import { Icon } from '../shared/icon';
   styles: [
     `
       .login-wrap {
+        position: relative;
         min-height: 100vh;
         min-height: 100dvh;
         display: grid;
         grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-        background: var(--bg);
+        background:
+          radial-gradient(45% 40% at 12% 8%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 70%),
+          radial-gradient(40% 45% at 92% 92%, color-mix(in srgb, var(--ai) 14%, transparent), transparent 70%),
+          var(--bg);
       }
       .login-aside {
         position: relative;
@@ -116,13 +120,14 @@ import { Icon } from '../shared/icon';
         justify-content: space-between;
         gap: var(--sp-6);
         padding: 40px 48px;
-        color: var(--sidebar-text);
+        color: var(--text-2);
+        border-right: 1px solid var(--border);
         background:
-          radial-gradient(70% 55% at 85% 10%, color-mix(in srgb, var(--primary) 45%, transparent), transparent 70%),
-          radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, var(--signal) 14%, transparent), transparent 70%),
-          linear-gradient(color-mix(in srgb, #fff 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
-          linear-gradient(90deg, color-mix(in srgb, #fff 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
-          var(--sidebar);
+          radial-gradient(60% 50% at 90% 8%, color-mix(in srgb, var(--ai) 16%, transparent), transparent 70%),
+          radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, var(--brand) 26%, transparent), transparent 70%),
+          linear-gradient(var(--chart-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+          linear-gradient(90deg, var(--chart-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+          var(--glass);
       }
       .aside-brand,
       .login-brand {
@@ -130,34 +135,40 @@ import { Icon } from '../shared/icon';
         align-items: center;
         gap: var(--sp-3);
       }
-      .aside-brand b {
-        font: 700 16px/1 var(--font-display);
+      .aside-brand b,
+      .login-brand b {
+        font: 700 var(--fs-md) / 1 var(--font-display);
         letter-spacing: 0.04em;
-        color: #fff;
+        color: var(--text);
       }
       .aside-copy {
         max-width: 30rem;
         animation: rise 0.6s var(--ease) both;
       }
       .eyebrow {
-        display: inline-block;
-        font: 600 10.5px/1.4 var(--font-mono);
+        display: inline-flex;
+        align-items: center;
+        font: 500 var(--fs-xs) / 1.4 var(--font-mono);
         text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--signal);
+        letter-spacing: 0.1em;
+        color: var(--ai-ink);
+        background: var(--ai-soft);
+        border: 1px solid var(--ai-border);
+        border-radius: var(--radius-pill);
+        padding: 4px 12px;
         margin-bottom: var(--sp-4);
       }
       .aside-copy h2 {
         font-size: clamp(30px, 3.6vw, 46px);
-        line-height: 1.04;
+        line-height: 1.05;
         letter-spacing: -0.035em;
-        color: #fff;
+        color: var(--text);
         font-weight: 700;
       }
       .aside-copy p {
         margin-top: var(--sp-4);
         font-size: var(--fs-md);
-        color: var(--sidebar-muted);
+        color: var(--text-2);
         max-width: 26rem;
       }
       .signals {
@@ -167,7 +178,8 @@ import { Icon } from '../shared/icon';
         display: flex;
         flex-direction: column;
         gap: 10px;
-        font-size: 13px;
+        font-size: var(--fs-sm);
+        color: var(--text-2);
       }
       .signals li {
         display: flex;
@@ -183,8 +195,8 @@ import { Icon } from '../shared/icon';
         justify-content: center;
         align-items: center;
         border-radius: 50%;
-        color: var(--signal-ink);
-        background: var(--signal);
+        color: var(--brand-ink);
+        background: var(--brand);
       }
       .preview {
         max-width: 25rem;
@@ -194,24 +206,24 @@ import { Icon } from '../shared/icon';
         padding: var(--sp-4);
         border-radius: var(--radius);
         background: var(--surface);
+        border: 1px solid var(--border);
         color: var(--text);
-        box-shadow: var(--shadow-lg);
-        transform: rotate(-1.5deg);
+        box-shadow: var(--shadow-md);
         animation: rise 0.7s var(--ease) both;
       }
       .pv-head { display: flex; align-items: center; gap: var(--sp-3); }
-      .pv-head .badge { margin-left: auto; font-size: 13px; padding: 3px 11px; }
-      .pv-name { font-weight: 650; font-size: 14px; }
-      .pv-sub { color: var(--muted); font-size: 12px; }
+      .pv-head .badge { margin-left: auto; font-size: var(--fs-sm); padding: 3px 11px; }
+      .pv-name { font-weight: 600; font-size: var(--fs-base); }
+      .pv-sub { color: var(--muted); font-size: var(--fs-xs); }
       .pv-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-      .pv-fit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3); font-size: 12px; color: var(--muted); }
-      .pv-fit b { color: var(--pos); font-variant-numeric: tabular-nums; }
+      .pv-fit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--muted); }
+      .pv-fit b { color: var(--pos); font: 600 var(--fs-sm) var(--font-display); font-variant-numeric: tabular-nums; }
       .accent-bar {
         width: 44px;
         height: 4px;
         border-radius: 2px;
-        background: var(--signal);
-        box-shadow: 0 0 0 1px var(--signal-line);
+        background: var(--brand);
+        box-shadow: 0 0 0 1px var(--brand-border);
       }
       .login-main {
         display: grid;
@@ -220,25 +232,29 @@ import { Icon } from '../shared/icon';
       }
       .login-card {
         width: 100%;
-        max-width: 380px;
+        max-width: 400px;
         display: flex;
         flex-direction: column;
         gap: var(--sp-4);
+        padding: 32px 28px;
+        background: var(--glass);
+        backdrop-filter: saturate(1.6) blur(16px);
+        -webkit-backdrop-filter: saturate(1.6) blur(16px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
         animation: rise 0.5s var(--ease) both;
       }
       .login-card h1 {
-        font-size: 30px;
+        font-size: var(--fs-2xl);
         letter-spacing: -0.03em;
       }
       .login-card h1 + p {
         margin-top: 6px;
+        margin-bottom: 0;
       }
       .login-brand {
         display: none;
-      }
-      .login-brand b {
-        font: 700 15px/1 var(--font-display);
-        letter-spacing: 0.04em;
       }
       .login-card .field {
         margin-bottom: 0;
@@ -246,12 +262,16 @@ import { Icon } from '../shared/icon';
       .login-card .input {
         min-height: 42px;
         background: var(--surface);
+        transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
       }
       .login-submit {
         margin-top: var(--sp-1);
         min-height: 44px;
+        transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
       }
-      .login-card .logo-mark { color: var(--sidebar); }
+      .login-submit:disabled {
+        cursor: progress;
+      }
       @media (max-width: 900px) {
         .login-wrap {
           grid-template-columns: minmax(0, 1fr);
@@ -261,6 +281,22 @@ import { Icon } from '../shared/icon';
         }
         .login-brand {
           display: flex;
+        }
+      }
+      @media (max-width: 480px) {
+        .login-main {
+          padding: var(--sp-4);
+        }
+        .login-card {
+          padding: 24px 20px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .aside-copy,
+        .signals li,
+        .preview,
+        .login-card {
+          animation: none;
         }
       }
     `,

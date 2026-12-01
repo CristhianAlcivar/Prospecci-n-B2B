@@ -18,23 +18,26 @@ export type CardAction = 'actividad' | 'paso';
   imports: [Icon],
   host: { class: 'pcard', '[class]': 'stageCls', '[class.mini]': 'mini', '(click)': 'open.emit()' },
   template: `
-    <button type="button" class="knm" (click)="$event.stopPropagation(); open.emit()"
-      [attr.aria-label]="'Abrir seguimiento de ' + c.name" [title]="c.name">{{ c.name }}</button>
+    <div class="top">
+      <button type="button" class="knm" (click)="$event.stopPropagation(); open.emit()"
+        [attr.aria-label]="'Abrir seguimiento de ' + c.name" [title]="c.name">{{ c.name }}</button>
+      @if (!mini && c.fit_score !== null && c.fit_score !== undefined) {
+        <span class="score {{ scoreCls(c.fit_score) }}" [title]="'Encaje con la oferta: ' + c.fit_score + ' de 100'">{{ c.fit_score }}</span>
+      }
+    </div>
     @if (!mini) {
-      <div class="muted small truncate" [title]="c.industry || c.domain">{{ c.industry || c.domain }}</div>
+      <div class="sub truncate" [title]="c.industry || c.domain">{{ c.industry || c.domain }}</div>
 
-      <div class="sig">
+      <div class="meta">
         @if (!closed) {
-          <span class="badge {{ staleCls(stale) }}" [title]="staleTitle">
-            @if (stale === 'late') { <app-icon name="clock" [size]="11" /> }{{ c.days_in_stage }} d</span>
-        }
-        @if (c.fit_score !== null && c.fit_score !== undefined) {
-          <span class="badge {{ scoreCls(c.fit_score) }}" title="Encaje con la oferta (0-100)">Encaje {{ c.fit_score }}</span>
+          <span class="chip {{ staleCls(stale) }}" [title]="staleTitle"><app-icon name="clock" [size]="12" />{{ c.days_in_stage }} d</span>
         }
         @if (c.open_projects > 0) {
-          <span class="badge gray" title="Proyectos abiertos"><app-icon name="folder" [size]="11" />{{ c.open_projects }} proy.</span>
+          <span class="chip" title="Proyectos abiertos"><app-icon name="folder" [size]="12" />{{ c.open_projects }}</span>
         }
-        @if (c.pipeline_amount > 0) { <span class="badge tone-info" title="Monto en pipeline">{{ money(c.pipeline_amount) }}</span> }
+        @if (c.pipeline_amount > 0) {
+          <span class="chip amt" title="Monto en pipeline">{{ money(c.pipeline_amount) }}</span>
+        }
       </div>
 
       @if (c.next_task; as t) {
@@ -50,21 +53,24 @@ export type CardAction = 'actividad' | 'paso';
           </div>
         </div>
       } @else if (!closed) {
-        <div class="warn-line"><app-icon name="alert" [size]="12" /> Sin próximo paso</div>
+        <button type="button" class="no-next" (click)="$event.stopPropagation(); act.emit('paso')"
+          [attr.aria-label]="'Sin próximo paso. Añadir uno a ' + c.name" title="Añadir próximo paso">
+          <app-icon name="alert" [size]="12" /><span class="truncate">Sin próximo paso</span><span class="add">Añadir</span>
+        </button>
       }
       @if (c.sales_stage === 'perdida' && c.lost_reason) {
-        <div class="muted small clamp-2 break mt-1" [title]="c.lost_reason">Motivo: {{ c.lost_reason }}</div>
+        <div class="sub clamp-2 break" [title]="c.lost_reason">Motivo: {{ c.lost_reason }}</div>
       }
-      <div class="muted small mt-1 truncate" [title]="c.last_activity_summary || ''">Última: {{ ago(c.last_activity_at) }}</div>
 
-      <div class="acts">
-        <button type="button" class="btn sm" (click)="$event.stopPropagation(); act.emit('actividad')"
-          [attr.aria-label]="'Registrar actividad en ' + c.name" title="Registrar actividad">+ Actividad</button>
-        <button type="button" class="btn sm" (click)="$event.stopPropagation(); act.emit('paso')"
-          [attr.aria-label]="'Añadir próximo paso a ' + c.name" title="Añadir próximo paso">+ Paso</button>
+      <div class="foot">
+        <span class="last truncate" [title]="c.last_activity_summary || ''">{{ ago(c.last_activity_at) }}</span>
+        <button type="button" class="ib" (click)="$event.stopPropagation(); act.emit('actividad')"
+          [attr.aria-label]="'Registrar actividad en ' + c.name" title="Registrar actividad"><app-icon name="activity" [size]="14" /></button>
+        <button type="button" class="ib" (click)="$event.stopPropagation(); act.emit('paso')"
+          [attr.aria-label]="'Añadir próximo paso a ' + c.name" title="Añadir próximo paso"><app-icon name="plus" [size]="14" /></button>
       </div>
     } @else {
-      <div class="muted small truncate">
+      <div class="sub truncate">
         @if (c.pipeline_amount > 0) { {{ money(c.pipeline_amount) }} · }{{ c.lost_reason || c.industry || c.domain }}
       </div>
     }
@@ -76,37 +82,66 @@ export type CardAction = 'actividad' | 'paso';
   styles: [
     `
       /* franja izquierda del color de la etapa (clase stage-* en el host, desde core/tones.ts) */
-      :host { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px 9px 12px; min-width: 0; position: relative;
-        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+      :host { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px 10px 13px; min-width: 0; position: relative;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
         box-shadow: inset 3px 0 0 var(--tone-solid, transparent), var(--shadow-xs); cursor: pointer;
-        transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
-      :host(:hover) { border-color: var(--primary-border); box-shadow: inset 3px 0 0 var(--tone-solid, transparent), var(--shadow-md); }
+        transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+      :host(:hover) { transform: translateY(-1px); border-color: var(--primary-border); box-shadow: inset 3px 0 0 var(--tone-solid, transparent), var(--shadow-md); }
       :host([draggable='true']) { cursor: grab; }
       :host(.dragging) { opacity: 0.45; }
-      :host(.active) { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus); }
-      :host(.mini) { padding: 7px 8px 7px 11px; gap: 3px; }
-      .knm { all: unset; cursor: pointer; font-weight: 650; font-size: 13px; line-height: 1.3; color: var(--text);
+      :host(.active) { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--tone-solid, transparent), 0 0 0 2px var(--focus); }
+      :host(.mini) { padding: 7px 8px 7px 11px; gap: 4px; }
+
+      .top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+      .knm { all: unset; flex: 1; min-width: 0; cursor: pointer; font-weight: 600; font-size: var(--fs-base); line-height: 1.3; color: var(--text);
         display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-      :host(.mini) .knm { font-size: 12.5px; -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+      :host(.mini) .knm { font-size: var(--fs-sm); -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
       .knm:hover { color: var(--primary); }
       .knm:focus-visible { box-shadow: 0 0 0 3px var(--focus); border-radius: 4px; }
-      .sig { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-      .sig .badge { padding: 0 7px; font-size: 11px; }
-      .nx { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; padding: 6px 7px; border-radius: var(--radius-sm);
-        background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
-      .nx.late { background: var(--surface); border-color: var(--neg-border); box-shadow: inset 2px 0 0 var(--neg-solid); }
-      .nx.late .nd { color: var(--neg); font-weight: 600; }
-      .nt { font-weight: 550; line-height: 1.3; }
-      .nd { color: var(--muted); font-size: 11.5px; }
-      .done-btn { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
-        border: 1.5px solid var(--border-strong); background: var(--surface); color: transparent; cursor: pointer; font-size: 11px; padding: 0; }
+      /* encaje: círculo pequeño con el número, tono según el valor */
+      .score { flex-shrink: 0; min-width: 26px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill); display: grid; place-items: center;
+        font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums;
+        background: var(--tone-bg, var(--surface-3)); color: var(--tone, var(--muted)); border: 1px solid var(--tone-border, var(--border)); }
+      .sub { font-size: var(--fs-xs); color: var(--muted); margin-top: -3px; }
+
+      .meta { display: flex; flex-wrap: wrap; gap: 4px; }
+      .meta:empty { display: none; }
+      .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill);
+        font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
+        background: var(--tone-bg, var(--surface-2)); color: var(--tone, var(--text-2)); border: 1px solid var(--tone-border, var(--border)); }
+      /* el host lleva el tono de la etapa: sin tono propio, los chips y el encaje van en neutro */
+      .chip:not([class*='tone-']), .score:not([class*='tone-']) { --tone: var(--text-2); --tone-bg: var(--surface-2); --tone-border: var(--border); }
+      .chip.amt { --tone: var(--text); --tone-bg: var(--surface-3); --tone-border: var(--border); font-family: var(--font-display); font-weight: 600; }
+
+      .nx { display: flex; gap: 7px; align-items: flex-start; padding: 7px 8px; border-radius: var(--radius-sm);
+        background: var(--surface-2); border: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-2); }
+      .nx.late { background: var(--neg-bg); border-color: var(--neg-border); }
+      .nx.late .nd { color: var(--neg); font-weight: 500; }
+      .nt { font-weight: 500; line-height: 1.3; }
+      .nd { color: var(--muted); font-size: var(--fs-xs); margin-top: 1px; }
+      .done-btn { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
+        border: 1.5px solid var(--border-strong); background: var(--surface); color: transparent; cursor: pointer; font-size: 10px; padding: 0; }
       .done-btn:hover:not(:disabled), .done-btn:focus-visible { border-color: var(--pos); color: var(--pos); background: var(--pos-bg); }
       .done-btn:disabled { cursor: wait; }
-      .warn-line { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg);
-        border: 1px dashed var(--warm-border); border-radius: var(--radius-sm); padding: 4px 7px; }
-      .acts { display: flex; gap: 4px; flex-wrap: nowrap; margin-top: 4px; }
-      .acts .btn { flex: 1 1 auto; min-width: 0; padding: 3px 4px; font-size: 11px; letter-spacing: -0.01em; min-height: 26px; gap: 2px; }
-      .stage-sel { margin-top: 2px; font-size: 12px; padding-left: 8px; padding-right: 22px; background-position: right 6px center;
+
+      /* sin próximo paso: una sola línea, y es el atajo para crearlo */
+      .no-next { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer;
+        padding: 5px 8px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--warn);
+        border: 1px solid var(--warn-border); font-size: var(--fs-xs); font-weight: 500; }
+      .no-next .truncate { flex: 1; min-width: 0; }
+      .no-next .add { flex-shrink: 0; font-weight: 600; opacity: 0; transition: opacity var(--dur-fast); }
+      .no-next:hover .add, .no-next:focus-visible .add, :host(:hover) .no-next .add { opacity: 1; }
+      .no-next:hover { border-color: var(--warn-solid); }
+      .no-next:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+
+      .foot { display: flex; align-items: center; gap: 2px; padding-top: 6px; border-top: 1px solid var(--border); }
+      .last { flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--muted); }
+      .ib { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: var(--radius-sm); display: grid; place-items: center;
+        color: var(--muted); cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast); }
+      .ib:hover { background: var(--primary-soft); color: var(--primary); }
+      .ib:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+
+      .stage-sel { font-size: var(--fs-xs); min-height: 28px; padding-left: 8px; padding-right: 22px; background-position: right 6px center;
         text-overflow: ellipsis; }
     `,
   ],

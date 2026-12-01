@@ -61,7 +61,9 @@ from typing import TYPE_CHECKING, Protocol
 from .. import progress
 from ..errors import NotFoundError, ValidationError
 from ..llm_json import extract_json_object
+from ..dto.external import ProspectFilters
 from ..ports.llm import LLMPort, is_simulated_text
+from ..ports.prospect_search import ProspectSearchPort
 from ..ports.tax_registry import TaxRegistryPort
 from ..untrusted import with_untrusted_notice, wrap_untrusted
 from ..discovery import answers, intents
@@ -99,7 +101,7 @@ from ...domain.services.genesys_fit import score_genesys_fit
 from ...domain.services.geography import detect_countries
 from ...domain.services.product_catalog import ProductCatalog
 from ...domain.services.product_detection import detect_product, product_prompt_catalogue
-from ...domain.services.sectors import get_sector, planner_catalogue
+from ...domain.services.sectors import get_sector, match_sector, planner_catalogue
 
 if TYPE_CHECKING:  # typing only: the use case is injected, never imported here
     from ..use_cases.ec_sales_intel import SalesIntel
@@ -114,6 +116,12 @@ KIND_INVESTIGAR = "investigar"
 KIND_EXPLICAR = "explicar"  # planner/internal only: travels as kind="empresa"
 
 PE_COVERAGE_NOTE = "Aún no hay catálogo de empresas de Perú cargado."
+# Base sin catálogo (instalación nueva, copia de pruebas): ningún filtro puede
+# dar resultados, así que "prueba con menos filtros" sería un mal consejo.
+EC_EMPTY_NOTE = (
+    "el catálogo de empresas de Ecuador está vacío en esta base de datos "
+    "(0 empresas cargadas). Cárgalo con scripts/ingest_supercias.py y vuelve a buscar."
+)
 
 
 class SalesIntelPort(Protocol):
@@ -447,6 +455,30 @@ class PlannedTask:
 
 
 @dataclass
+class ExternalCompany:
+    """Una empresa hallada FUERA del registro (Apollo / web) cuando el
+    catálogo no tiene coincidencias. No está verificada en SuperCías: la UI
+    la muestra aparte y el texto lo dice."""
+
+    name: str
+    domain: str | None = None
+    location: str | None = None
+    contacts: int = 0  # personas de Apollo en esa empresa (0 si vino de la web)
+    titles: list[str] = field(default_factory=list)
+    providers: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "domain": self.domain,
+            "location": self.location,
+            "contacts": self.contacts,
+            "titles": list(self.titles),
+            "providers": list(self.providers),
+        }
+
+
+@dataclass
 class TaskOutcome:
     """What a worker brought back for its task."""
 
@@ -478,6 +510,10 @@ class TaskOutcome:
     row_scores: list[RowScore] = field(default_factory=list)
     # Puntuación completa de la fila por la que conviene empezar.
     top_score: dict | None = None
+    # Respaldo externo: empresas fuera del registro (Apollo / web) cuando el
+    # catálogo no devolvió nada, o por qué no se pudo buscar fuera.
+    external: list[ExternalCompany] = field(default_factory=list)
+    external_note: str | None = None
     top_ruc: str | None = None
     # Explicación de puntuación (intención explicar_puntuacion), como dict.
     explanation: dict | None = None
@@ -558,9 +594,13 @@ class SearchOrchestrator:
         tax_registry: TaxRegistryPort | None = None,
         catalog: Callable[[], ProductCatalog] | None = None,
         scorer: CompanyScorer | None = None,
+        external_search: ProspectSearchPort | None = None,
     ) -> None:
         self._llm = llm
         self._repo = repo
+        # Optional: Apollo + web. Only consulted when the registry has NO
+        # match for a sector search, so the catalogue stays the first source.
+        self._external = external_search
         self._max = max_results
         self._max_tasks = max_tasks
         self._budget = PlanBudget(
@@ -1264,8 +1304,58 @@ class SearchOrchestrator:
         for i, t in enumerate(tasks):
             if t.kind == KIND_INVESTIGAR:
                 out[i] = self._run_investigation(t, workspace_id)
+        # Registry came back empty? Look outside it (Apollo / web). Runs here,
+        # after the pool and one at a time, for the same reason as the
+        # investigations: web scraping shares one single-threaded ladder.
+        for o in out:
+            if o is not None:
+                self._external_fallback(o)
         # Plan order preserved, so tasks[0] stays primary.
         return [o for o in out if o is not None]
+
+    def _external_fallback(self, o: TaskOutcome) -> None:
+        if (
+            self._external is None
+            or o.error is not None
+            or o.total
+            or o.lookup
+            or o.kind != KIND_SECTOR
+            or o.explanation is not None
+        ):
+            return
+        flt = o.filter
+        sector = get_sector(flt.sector) if flt.sector else None
+        keywords = (flt.q or (sector.label if sector else "") or o.label or "").strip()
+        if not keywords:
+            return
+        place = ", ".join(p for p in (flt.city, flt.province) if p)
+        locations = [f"{place}, Ecuador" if place else "Ecuador"]
+        progress.step(
+            f"Busca fuera del registro (Apollo / web) — {keywords}",
+            agent="externo",
+            detail=[f"palabras clave: {keywords}", f"ubicación: {locations[0]}"],
+        )
+        try:
+            res = self._external.search(
+                ProspectFilters(keywords=keywords, org_locations=locations, per_page=25)
+            )
+        except Exception as exc:  # una fuente externa nunca tumba el chat
+            logger.warning("external fallback '%s' failed: %s", keywords, exc)
+            o.external_note = "Tampoco pude buscar fuera del registro (falló la fuente externa)."
+            progress.done("externo", "falló la fuente externa")
+            return
+        companies = group_external_hits(res.hits, res.provider)
+        if companies:
+            o.external = companies
+        elif res.error:
+            o.external_note = f"Fuera del registro tampoco pude buscar: {res.error}"
+        else:
+            o.external_note = "Fuera del registro (Apollo / web) tampoco encontré empresas."
+        progress.done(
+            "externo",
+            f"{len(companies)} empresa(s) fuera del registro",
+            detail=[c.name for c in companies[:5]],
+        )
 
     def _run_task(self, task: PlannedTask) -> TaskOutcome:
         if task.explain:
@@ -1291,6 +1381,24 @@ class SearchOrchestrator:
             total = self._repo.count(task.filter)
             if task.lookup:
                 results, total = self._with_tax_registry(task.filter, results, total)
+            elif total == 0:
+                retry = _sector_retry(task.filter)
+                if retry is not None:
+                    flt, label = retry
+                    results = self._repo.list(flt)
+                    total = self._repo.count(flt)
+                    if total:
+                        # The whole sentence matched no name/activity text,
+                        # but it names a sector: the CIIU codes are the
+                        # reliable signal ("empresas de salud y atención
+                        # médica" → Q861/Q862/Q869).
+                        task = replace(task, filter=flt)
+                        base["filter"] = flt
+                        base["notes"] = [
+                            *base["notes"],
+                            f"Busqué por el sector {label} (código CIIU) porque "
+                            "la frase literal no coincidía con ninguna actividad.",
+                        ]
         except Exception as exc:
             logger.warning("search worker '%s' failed: %s", task.label, exc)
             return TaskOutcome(**base, error=str(exc))
@@ -1338,15 +1446,22 @@ class SearchOrchestrator:
             return []
 
     def _coverage_for(self, flt: EcCompanyFilter, total: int) -> str | None:
-        """Aviso cuando se pidió un país sin catálogo (hoy Perú): la UI lo
-        muestra como "fuente no disponible", no como "sin resultados"."""
-        if total != 0 or "PE" not in {c.upper() for c in flt.countries}:
+        """Aviso cuando la fuente no existe: un país sin catálogo (hoy Perú) o
+        una base sin catálogo alguno. La UI lo muestra como "fuente no
+        disponible", no como "sin resultados"."""
+        if total != 0:
             return None
+        if "PE" in {c.upper() for c in flt.countries}:
+            try:
+                loaded = self._repo.count(EcCompanyFilter(countries=("PE",), limit=1)) > 0
+            except Exception:
+                loaded = False
+            return None if loaded else PE_COVERAGE_NOTE
         try:
-            loaded = self._repo.count(EcCompanyFilter(countries=("PE",), limit=1)) > 0
+            empty = self._repo.count(EcCompanyFilter(limit=1, exclude_defunct=False)) == 0
         except Exception:
-            loaded = False
-        return None if loaded else PE_COVERAGE_NOTE
+            empty = False  # ante la duda, el mensaje de siempre
+        return EC_EMPTY_NOTE if empty else None
 
     def _score_outcome(self, o: TaskOutcome) -> None:
         """Afinidad por producto de las filas mostradas, y la ficha de
@@ -1929,6 +2044,9 @@ class SearchOrchestrator:
                     if not o.total
                     else f"{text} Ojo: {o.coverage}"
                 )
+            ext = external_text(o)
+            if ext:
+                text = f"{text} {ext}"
             # Analysis tasks add their aggregates: without an LLM these
             # numbers ARE the informative part of the answer.
             extra = describe_insight(o.insight)
@@ -1993,6 +2111,9 @@ class SearchOrchestrator:
                 lines.append(f"Limitación del catálogo (dísela al usuario): {note}")
             if o.coverage:
                 lines.append(f"Fuente no disponible (dísela al usuario): {o.coverage}")
+            ext = external_text(o)
+            if ext:
+                lines.append(f"Fuera del registro (dilo tal cual, no son empresas verificadas): {ext}")
             discarded = [*plan_notes, *o.notes] if i == 1 else list(o.notes)
             if discarded:
                 lines.append("Restricciones descartadas (explícaselas): " + " | ".join(discarded))
@@ -2595,6 +2716,8 @@ def _candidate_followups(
     if o.error is not None:
         return ["Vuelve a intentar esa búsqueda"]
     if o.total == 0:
+        if o.coverage == EC_EMPTY_NOTE:
+            return []  # nada que sugerir hasta que se cargue el catálogo
         if o.coverage:
             out.append("De esas, solo las de Ecuador")
         if flt.province:
@@ -2851,6 +2974,23 @@ def _intel_trace(
     return "[" + "; ".join(bits) + "]"
 
 
+def _sector_retry(flt: EcCompanyFilter) -> tuple[EcCompanyFilter, str] | None:
+    """A free-text search that came back empty but names a sector → the same
+    filter by that sector's CIIU codes, or None.
+
+    Safety net for turns with no LLM plan (or a plan that sent the sentence as
+    ``q``): the registry's activity text never contains a seller's phrasing
+    ("empresas de salud y atención médica"), so the literal LIKE finds nothing
+    while the sector has thousands of companies. Only when the text search
+    already failed, so a company typed by name keeps its literal match."""
+    if not flt.q or flt.sector or flt.ciiu_prefixes or flt.ciiu or flt.offset:
+        return None
+    sector = match_sector(flt.q)
+    if sector is None or not sector.ciiu:
+        return None
+    return replace(flt, q=None, ciiu_prefixes=sector.ciiu, sector=sector.key), sector.label
+
+
 def _filter_detail(flt: EcCompanyFilter) -> list[str]:
     """The filter a catalogue query ran with, one readable line per criterion."""
     labels = {
@@ -2977,6 +3117,9 @@ def task_payload(o: TaskOutcome) -> dict:
         "results": rows,
         # La explicación de una puntuación (intención explicar_puntuacion).
         "score_explanation": o.explanation,
+        # Respaldo fuera del registro (Apollo / web), solo si el catálogo no dio nada.
+        "external_results": [c.as_dict() for c in o.external],
+        "external_note": o.external_note,
         # The whole ficha, so reopening the thread replays it without
         # investigating again (same shape as SalesIntelOut).
         "sales_intel": (o.sales_intel.as_dict() if o.sales_intel is not None else None),
@@ -3002,3 +3145,47 @@ def build_payload(search: OrchestratedSearch) -> dict:
         payload["state"] = search.state.to_contract()
         payload["memory"] = search.state.memory()
     return payload
+
+
+
+def group_external_hits(hits: Sequence, provider: str) -> list[ExternalCompany]:
+    """Personas/dominios de Apollo y la web → una fila por empresa (por
+    dominio, o por nombre si no hay dominio), en el orden en que llegaron."""
+    by_key: dict[str, ExternalCompany] = {}
+    for h in hits:
+        name = (getattr(h, "company", None) or "").strip()
+        domain = (getattr(h, "company_domain", None) or "").strip().lower() or None
+        if not name and not domain:
+            continue
+        key = domain or name.lower()
+        row = by_key.get(key)
+        if row is None:
+            row = by_key[key] = ExternalCompany(
+                name=name or domain or "", domain=domain, location=getattr(h, "location", None)
+            )
+        src = ((getattr(h, "raw", None) or {}).get("provider")) or provider
+        for part in (src or "").split("+"):
+            if part and part not in row.providers:
+                row.providers.append(part)
+        if getattr(h, "title", None):  # una persona (Apollo), no solo un dominio
+            row.contacts += 1
+            if h.title not in row.titles and len(row.titles) < 3:
+                row.titles.append(h.title)
+    return list(by_key.values())[:20]
+
+
+_PROVIDER_LABELS = {"apollo": "Apollo", "scraping": "web", "web": "web"}
+
+
+def external_text(o: TaskOutcome) -> str:
+    """Frase del respaldo externo para la respuesta ("" si no hubo)."""
+    if o.external:
+        provs = sorted({_PROVIDER_LABELS.get(p, p) for c in o.external for p in c.providers})
+        names = ", ".join(c.name for c in o.external[:5])
+        more = "…" if len(o.external) > 5 else ""
+        return (
+            f"Fuera del registro ({' + '.join(provs) or 'fuentes externas'}) encontré "
+            f"{len(o.external)} empresa(s): {names}{more}. No están verificadas en "
+            "SuperCías: revísalas antes de prospectarlas."
+        )
+    return o.external_note or ""

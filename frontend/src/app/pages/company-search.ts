@@ -38,6 +38,16 @@ import { CompanyDrawer } from '../shared/company-drawer';
 import { DiscoveryResults } from '../shared/discovery-results';
 import { SalesIntelCard } from '../shared/sales-intel-card';
 
+const HISTORY_KEY = 'seteinfo.descubrimiento.historial';
+
+function readHistoryOpen(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 interface Turn {
   role: 'user' | 'assistant';
   text: string;
@@ -79,91 +89,200 @@ import { Icon } from '../shared/icon';
   imports: [FormsModule, DecimalPipe, DatePipe, AgentTrace, SalesIntelCard, Icon, ActiveFilters, DiscoveryResults, CompanyDrawer],
   styles: [
     `
-      /* Dos columnas: hilos guardados + conversación. */
-      .chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-      .threads { position: sticky; top: 112px; min-width: 0; }
-      .thread-list { max-height: calc(100vh - 250px); overflow-y: auto; }
-      .thread-item { flex-direction: column; align-items: stretch; gap: 2px; }
-      .thread-title { font-size: 13px; font-weight: 600; }
+      /* ======================= Descubrimiento de empresas =======================
+         Pantalla de referencia del design system: investigación comercial asistida por IA.
+         Usuario = burbuja violeta (IA es violeta); asistente = tarjeta blanca con avatar ✦;
+         métricas en tarjetas; redactor flotante pegado abajo. */
+      :host { display: block; }
+      .chat-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+      .chat-layout.with-history { grid-template-columns: 280px minmax(0, 1fr); }
+      .threads { position: sticky; top: calc(var(--topbar-h) + 8px); min-width: 0; animation: rise var(--dur-in) var(--ease) both; }
+      .threads .card { border-radius: var(--radius-lg); }
+      .thread-list { max-height: calc(100vh - 200px); overflow-y: auto; }
+      .thread-item { flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 12px; border-radius: var(--radius-md); }
+      .thread-title { font-size: var(--fs-sm); font-weight: 500; color: var(--text); }
+      .thread-item.active .thread-title { font-weight: 600; color: var(--brand-ink); }
       @media (max-width: 1100px) {
-        .chat-layout { grid-template-columns: minmax(0, 1fr); }
+        .chat-layout.with-history { grid-template-columns: minmax(0, 1fr); }
         .threads { position: static; }
-        .thread-list { max-height: 200px; }
+        .thread-list { max-height: 220px; }
       }
 
-      .chat { width: 100%; max-width: 980px; margin: 0 auto; }
-      .state .intro { max-width: 70ch; margin: 0 auto; }
-      .state .starter { justify-content: center; max-width: 720px; margin-top: var(--sp-4); }
+      .chat { width: 100%; max-width: 1240px; margin: 0 auto; gap: var(--sp-5); }
 
-      /* Burbujas del hilo */
-      .bubble-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
-      .bubble-row.user { justify-content: flex-end; }
-      .bubble-msg {
-        padding: 10px 14px; border-radius: 14px; font-size: 14px; max-width: min(80%, 72ch);
-        line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere;
+      /* --- Cabecera: indicador de catálogo --- */
+      .catalog-pill {
+        display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-h); padding: 6px 14px;
+        border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+        font-size: var(--fs-sm); color: var(--text-2); box-shadow: var(--shadow-xs); white-space: nowrap;
       }
-      .bubble-row.user .bubble-msg { background: var(--primary); color: var(--surface); border-bottom-right-radius: var(--sp-1); }
+      .catalog-pill b { font: 600 var(--fs-sm)/1 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+      .catalog-pill .live { width: 7px; height: 7px; border-radius: 50%; background: var(--pos-solid); box-shadow: 0 0 0 3px var(--pos-bg); }
+
+      /* --- Panel de búsqueda (glass + degradado localizado) --- */
+      .search-head {
+        position: relative; overflow: hidden; padding: var(--sp-5); border-radius: var(--radius-lg);
+        background: var(--glass); backdrop-filter: saturate(1.6) blur(14px);
+      }
+      .search-head::after {
+        content: ''; position: absolute; right: -80px; bottom: -120px; width: 420px; height: 260px; pointer-events: none;
+        background: radial-gradient(closest-side, rgba(196, 248, 42, 0.35), transparent),
+                    radial-gradient(closest-side at 30% 30%, rgba(99, 91, 255, 0.14), transparent);
+        filter: blur(8px);
+      }
+      .search-head > * { position: relative; z-index: 1; }
+      .search-head .controls { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); align-items: flex-end; }
+      .search-head .ctl { display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); }
+      .search-head .ctl .select { min-width: 280px; min-height: 40px; }
+      .use-cases { font-size: var(--fs-sm); color: var(--muted); margin-top: var(--sp-3); }
+      .quick { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+      .quick .btn { min-height: 40px; padding: 8px 16px; border-radius: 12px; font-size: var(--fs-sm); }
+      .quick .btn app-icon { color: var(--muted); transition: color var(--dur-fast); }
+      .quick .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+      .quick .btn:hover:not(:disabled) app-icon { color: var(--ai-ink); }
+      .quick .btn.primary app-icon { color: var(--brand-ink); }
+      .quick-hint { font-size: var(--fs-xs); color: var(--muted); margin-top: var(--sp-3); }
+
+      /* --- Bienvenida --- */
+      .welcome { text-align: center; padding: var(--sp-6) var(--sp-4) var(--sp-4); }
+      .welcome .orb {
+        width: 56px; height: 56px; margin: 0 auto; border-radius: 18px; display: grid; place-items: center;
+        background: var(--ai-grad); color: #fff; box-shadow: var(--shadow-ai);
+      }
+      .welcome h4 { margin: var(--sp-4) 0 var(--sp-2); font: 600 var(--fs-xl)/1.2 var(--font-display); letter-spacing: -0.02em; }
+      .welcome .intro { max-width: 68ch; margin: 0 auto; color: var(--text-2); font-size: var(--fs-base); line-height: 1.6; }
+      .welcome .intro b { font-weight: 600; color: var(--text); }
+      .welcome .starter { justify-content: center; max-width: 760px; margin: var(--sp-5) auto 0; }
+
+      /* --- Mensajes --- */
+      .bubble-row { display: flex; align-items: flex-start; gap: var(--sp-3); animation: rise var(--dur-in) var(--ease) both; }
+      .bubble-row.user { justify-content: flex-end; align-items: center; }
+      .bubble-msg { font-size: var(--fs-base); line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
+      .bubble-row.user .bubble-msg {
+        max-width: min(78%, 64ch); padding: 11px 18px; border-radius: 18px 18px 6px 18px;
+        background: var(--ai-grad); color: #fff; font-weight: 500; box-shadow: var(--shadow-ai);
+      }
       .bubble-row.assistant .bubble-msg {
-        background: var(--surface); color: var(--text); border: 1px solid var(--border);
-        border-bottom-left-radius: var(--sp-1); box-shadow: var(--shadow-xs);
+        flex: 1; max-width: 920px; padding: 16px 20px; border-radius: 6px 18px 18px 18px;
+        background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow);
       }
-      /* La secuencia del hilo, discreta: confirma el orden 1,2,3… persistido. */
-      /* Sugerencias largas (nombre de empresa) no deben ensanchar la página en móvil. */
+      .ai-avatar {
+        flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+        background: var(--ai-soft); color: var(--ai); border: 1px solid var(--ai-border);
+      }
+      .ai-avatar.thinking { animation: ai-breathe 1.6s ease-in-out infinite; }
+      @keyframes ai-breathe { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ai) 14%, transparent); } }
+      .ai-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: var(--fs-xs); color: var(--muted); }
+      .ai-meta b { font-weight: 600; color: var(--ai-ink); }
+      /* Bloque del asistente: lo que cuelga de su respuesta se alinea con el texto, no con el avatar. */
+      .ai-block { display: flex; flex-direction: column; gap: var(--sp-4); padding-left: 48px; min-width: 0; }
       .chips .chip { white-space: normal; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
-      .seqno { font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
-      /* Paso a paso gráfico de los agentes, bajo la respuesta. */
-      .trace-done { font-size: 12.5px; color: var(--text-2); }
-      .trace-done summary { cursor: pointer; margin-bottom: var(--sp-1); }
-      .trace-live { margin-top: var(--sp-2); }
-      .task-label { font-size: 12.5px; font-weight: 700; color: var(--text-2); margin-top: var(--sp-2); }
+      .seqno { font: 500 11px/1 var(--font-mono); color: var(--muted-2); font-variant-numeric: tabular-nums; }
+      .skel-bubble { width: 220px; height: 40px; border-radius: 18px; }
+      .thinking-text { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); }
 
-      /* Informe: los agregados de TODAS las coincidencias. Es la respuesta a
-         "¿cuántas hay / dónde están?", que una tabla de 20 filas no responde. */
-      .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
-      .insight-grid .stat { text-align: left; background: var(--surface-2); }
-      .bar-row { display: flex; align-items: center; gap: var(--sp-2); padding: 3px 0; font-size: 12.5px; }
-      .bar-label { flex: none; width: 140px; color: var(--text); }
-      .bar-label.wide { flex: 1; width: auto; min-width: 0; }
-      .bar-num { flex: none; min-width: 78px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-      @media (max-width: 560px) { .bar-label { width: 92px; } }
-
-      /* Cabecera de búsqueda */
-      .search-head { padding: var(--sp-3) var(--sp-4); }
-      .search-head .controls { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; }
-      .search-head .ctl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
-      .search-head .ctl .select { min-width: 220px; }
-      .use-cases { font-size: 12.5px; color: var(--muted); margin-top: var(--sp-2); }
-      .quick { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
-      .quick .btn { font-weight: 600; }
-      .quick-hint { font-size: 12px; color: var(--muted); margin-top: var(--sp-1); }
-
-      /* Indicadores */
-      .indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-2); }
-      .indic {
-        text-align: left; font: inherit; color: inherit; padding: 10px 14px; border-radius: var(--radius-md);
-        border: 1px solid var(--border); background: var(--surface); display: block; width: 100%;
+      /* Traza de agentes (colapsada por defecto) */
+      .trace-done { font-size: var(--fs-sm); color: var(--text-2); }
+      .trace-done summary {
+        display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 6px 12px 6px 8px;
+        border-radius: var(--radius-pill); border: 1px solid var(--ai-border); background: var(--ai-soft); color: var(--ai-ink);
+        font-weight: 500; transition: background var(--dur-fast);
       }
-      button.indic { cursor: pointer; transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
-      button.indic:hover:not(:disabled) { border-color: var(--primary-border); box-shadow: var(--shadow-md); }
+      .trace-done summary::-webkit-details-marker { display: none; }
+      .trace-done summary:hover { background: var(--ai-hover); }
+      .trace-done summary .chev { transition: transform var(--dur-fast) var(--ease); }
+      .trace-done[open] summary .chev { transform: rotate(180deg); }
+      .trace-done[open] summary { margin-bottom: var(--sp-3); }
+      .trace-live { margin-left: 48px; }
+      .task-label { font: 600 var(--fs-sm)/1.4 var(--font-display); color: var(--text); }
+
+      /* --- Métricas del resultado (tarjetas) --- */
+      .indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--sp-4); }
+      .indic {
+        position: relative; overflow: hidden; text-align: left; font: inherit; color: inherit; width: 100%;
+        display: flex; align-items: center; gap: var(--sp-4); padding: 18px 20px; border-radius: var(--radius);
+        border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
+      }
+      .indic .ico {
+        flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+        background: var(--ai-soft); color: var(--ai);
+      }
+      .indic[data-key='found'] .ico { background: var(--brand); color: var(--brand-ink); }
+      .indic[data-key='phone'] .ico { background: var(--info-bg); color: var(--info); }
+      .indic[data-key='people'] .ico { background: var(--surface-3); color: var(--text-2); }
+      .indic[data-key='found'] {
+        border-color: var(--brand-border);
+        background: linear-gradient(120deg, var(--surface) 30%, var(--brand-soft) 100%);
+      }
+      /* textura de puntos, solo en la métrica principal (como la referencia) */
+      .indic[data-key='found']::after {
+        content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 45%; pointer-events: none;
+        background-image: radial-gradient(rgba(124, 179, 5, 0.45) 1px, transparent 1.4px); background-size: 7px 7px;
+        -webkit-mask: linear-gradient(90deg, transparent, #000 60%); mask: linear-gradient(90deg, transparent, #000 60%);
+        opacity: 0.7;
+      }
+      .indic .txt { min-width: 0; position: relative; z-index: 1; }
+      button.indic { cursor: pointer; transition: border-color var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast) var(--ease); }
+      button.indic:hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-2px); }
       button.indic:disabled { cursor: default; }
-      .indic.on { border-color: var(--primary-border); background: var(--primary-soft); }
-      .indic .n { font: 650 22px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
-      .indic .l { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
-      .indic .s { font-size: 11.5px; color: var(--muted); }
+      .indic.on { border-color: var(--brand-hover); box-shadow: 0 0 0 3px var(--brand-soft), var(--shadow); }
+      .indic .n { font: 700 32px/1.05 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+      .indic .l { font-size: var(--fs-sm); font-weight: 500; margin-top: 4px; color: var(--text-2); }
+      .indic .s { font-size: var(--fs-xs); color: var(--muted); }
 
-      /* Estados de la tabla */
-      .refreshing { display: flex; align-items: center; gap: var(--sp-2); font-size: 12.5px; color: var(--muted); }
-      .unavailable, .empty-res { text-align: center; padding: var(--sp-5) var(--sp-4); }
-      .unavailable h4, .empty-res h4 { margin: var(--sp-2) 0 var(--sp-1); }
+      /* --- Panorama --- */
+      .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); }
+      .insight-grid .stat { text-align: left; background: var(--surface-2); border-color: transparent; }
+      .bar-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: 5px 0; font-size: var(--fs-sm); }
+      .bar-row.noviz { grid-template-columns: minmax(0, 1fr) auto; }
+      .bar-label { color: var(--text); min-width: 0; }
+      .bar-row .meter { height: 8px; }
+      .bar-row .meter > i { background: linear-gradient(90deg, var(--ai) 0%, var(--ai-light) 100%); }
+      .bar-num { min-width: 78px; text-align: right; font: 500 var(--fs-xs)/1.4 var(--font-mono); color: var(--muted); }
+      @media (max-width: 560px) { .bar-row { grid-template-columns: 96px minmax(0, 1fr) auto; } }
 
-      /* El redactor queda pegado abajo mientras se recorre el hilo. */
+      /* --- Estados de la tabla --- */
+      .refreshing { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--muted); }
+      .unavailable, .empty-res { text-align: center; padding: var(--sp-6) var(--sp-4); }
+      .unavailable h4, .empty-res h4 { margin: var(--sp-3) 0 var(--sp-1); font: 600 var(--fs-md)/1.3 var(--font-display); }
+      .results-card { overflow: hidden; }
+
+      /* --- Redactor flotante --- */
       .composer {
-        position: sticky; bottom: 0; z-index: 2; padding: var(--sp-3) 0 var(--sp-4);
-        background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+        position: sticky; bottom: 0; z-index: 3; padding: var(--sp-4) 0 var(--sp-5);
+        background: linear-gradient(to bottom, transparent, var(--bg) 40%);
       }
       .composer-box {
-        padding: var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius);
-        background: var(--surface); box-shadow: var(--shadow-md);
+        display: flex; align-items: center; gap: var(--sp-2); padding: 8px 8px 8px 16px;
+        border: 1px solid var(--border); border-radius: var(--radius-lg);
+        background: var(--glass); backdrop-filter: saturate(1.6) blur(16px);
+        box-shadow: var(--shadow-md); transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+      }
+      .composer-box:focus-within { border-color: var(--ai-border); box-shadow: 0 0 0 4px var(--focus), var(--shadow-md); }
+      .composer-box .spark { flex: none; color: var(--ai); display: grid; place-items: center; }
+      .composer-box .input {
+        flex: 1; min-width: 0; border: 0; box-shadow: none; background: transparent; min-height: 44px; padding: 8px 4px;
+        font-size: var(--fs-md);
+      }
+      .composer-box .input:focus { box-shadow: none; }
+      .composer-box .btn.primary { min-height: 44px; padding: 10px 20px; border-radius: 14px; font-size: var(--fs-base); }
+      .composer-hint { text-align: center; font-size: var(--fs-xs); color: var(--muted); margin-top: 8px; }
+
+      @media (max-width: 720px) {
+        .ai-block, .trace-live { padding-left: 0; margin-left: 0; }
+        .ai-avatar { width: 30px; height: 30px; border-radius: 10px; }
+        .bubble-row.assistant .bubble-msg { padding: 14px 16px; }
+        .bubble-row.user .bubble-msg { max-width: 88%; }
+        .search-head { padding: var(--sp-4); }
+        .search-head .ctl, .search-head .ctl .select { width: 100%; min-width: 0; }
+        .search-head .segmented { width: 100%; }
+        .search-head .segmented > button { flex: 1; }
+        .indic .n { font-size: 28px; }
+        .composer-box .btn.primary .lbl { display: none; }
+        .composer-box .btn.primary { padding: 10px 14px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ai-avatar.thinking { animation: none; }
       }
     `,
   ],
@@ -171,32 +290,38 @@ import { Icon } from '../shared/icon';
     <div class="topbar">
       <div>
         <h1>Descubrimiento de empresas</h1>
-        <div class="sub">
-          Pide empresas, el panorama de un mercado, criterio para priorizar o que investiguemos una empresa para venta: trabajamos sobre los registros oficiales y la web.
-        </div>
       </div>
-      @if (catalogTotal) {
-        <div class="actions">
-          <span class="badge lg" title="Empresas en el catálogo SuperCías cargado">
+      <div class="actions">
+        @if (catalogTotal) {
+          <span class="catalog-pill" title="Empresas en el catálogo SuperCías cargado">
+            <span class="live" aria-hidden="true"></span>
             <b>{{ catalogTotal | number }}</b> empresas
-            @if (catalogYear) { · datos {{ catalogYear }} }
+            @if (catalogYear) { <span class="muted">· datos {{ catalogYear }}</span> }
           </span>
-        </div>
-      }
+        }
+        <button type="button" class="btn toggle" [attr.aria-expanded]="historyOpen" aria-controls="threads-panel" (click)="toggleHistory()">
+          <app-icon name="clock" [size]="16" /> Historial
+          @if (threads.length) { <span class="count">{{ threads.length }}</span> }
+        </button>
+        <button type="button" class="btn primary" (click)="newConversation()"><app-icon name="plus" [size]="16" /> Nueva conversación</button>
+      </div>
     </div>
 
     <div class="page">
-      <div class="chat-layout">
-        <aside class="threads">
+      <div class="chat-layout" [class.with-history]="historyOpen">
+        @if (historyOpen) {
+        <aside class="threads" id="threads-panel" aria-label="Conversaciones guardadas">
           <div class="card">
             <div class="bd tight stack md">
-              <button class="btn primary block" (click)="newConversation()">+ Nueva conversación</button>
+              <div class="flex">
+                <div class="section-title grow">Conversaciones</div>
+                <button type="button" class="btn sm ghost" title="Ocultar historial" aria-label="Ocultar historial" (click)="toggleHistory()"><app-icon name="x" [size]="14" /></button>
+              </div>
               @if (threads.length) {
                 <div>
-                  <div class="section-title">Conversaciones</div>
                   <div class="list thread-list">
                     @for (c of threads; track c.id) {
-                      <div class="list-item thread-item" [class.active]="c.id === activeId" (click)="openConversation(c.id)">
+                      <div class="list-item thread-item" [class.active]="c.id === activeId" (click)="openConversation(c.id); closeHistoryIfNarrow()">
                         <span class="thread-title truncate">{{ c.title || 'Sin título' }}</span>
                         <span class="muted text-xs">{{ c.message_count }} mensajes · {{ c.updated_at | date: 'dd/MM HH:mm' }}</span>
                       </div>
@@ -211,9 +336,10 @@ import { Icon } from '../shared/icon';
             </div>
           </div>
         </aside>
+        }
 
         <div class="chat stack">
-          <section class="card search-head" aria-label="Cabecera de búsqueda">
+          <section class="card glass search-head" aria-label="Cabecera de búsqueda">
             <div class="controls">
               <div class="ctl">
                 <span id="lbl-country">País</span>
@@ -235,15 +361,17 @@ import { Icon } from '../shared/icon';
             @if (useCases) { <div class="use-cases">Casos de uso: {{ useCases }}</div> }
             <div class="quick" role="group" aria-label="Accesos rápidos">
               @for (q of quick(); track q.key) {
-                <button type="button" class="btn sm" [title]="q.hint" [disabled]="busy" (click)="ask(q.phrase)">{{ q.label }}</button>
+                <button type="button" class="btn" [class.primary]="q.key === 'buscar'" [class.ai]="q.key === 'oportunidades' || q.key === 'mercado'" [title]="q.hint" [disabled]="busy" (click)="ask(q.phrase)">
+                  <app-icon [name]="quickIcon(q.key)" [size]="16" /> {{ q.label }}
+                </button>
               }
             </div>
             <div class="quick-hint">Encontrar contactos: por ahora devuelve empresas con teléfono corporativo; aún no identificamos personas.</div>
           </section>
 
           @if (!turns.length && !loadingThread) {
-            <div class="state">
-              <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="message" [size]="20" /></span>
+            <div class="welcome">
+              <span class="orb" aria-hidden="true"><app-icon name="sparkles" [size]="26" /></span>
               <h4>¿En qué te ayudo?</h4>
               <div class="intro">
                 Escríbelo como se lo dirías a un colega: pídeme una <b>lista</b> ("call centers en Guayas"),
@@ -261,20 +389,31 @@ import { Icon } from '../shared/icon';
             </div>
           }
           @if (loadingThread) {
-            <div class="state sm"><span class="loading-inline"><span class="spinner sm"></span> Cargando conversación…</span></div>
+            <div class="stack md" role="status" aria-label="Cargando conversación…">
+              <div class="row end"><div class="skeleton skel-bubble"></div></div>
+              <div class="skel-card"><div class="skeleton title"></div><div class="skeleton line"></div><div class="skeleton line short"></div></div>
+            </div>
           }
 
           @for (t of turns; track $index; let isLast = $last) {
             <div class="bubble-row {{ t.role }}">
-              @if (t.role === 'assistant' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
-              <div class="bubble-msg">{{ t.text }}</div>
-              @if (t.role === 'user' && t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
+              @if (t.role === 'assistant') {
+                <span class="ai-avatar" aria-hidden="true"><app-icon name="sparkles" [size]="18" /></span>
+                <div class="bubble-msg">
+                  <div class="ai-meta"><b>Asistente SETEINFO</b>
+                    @if (t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
+                  </div>{{ t.text }}</div>
+              } @else {
+                <div class="bubble-msg">{{ t.text }}</div>
+                @if (t.seq) { <span class="seqno" title="Posición en la secuencia del hilo">#{{ t.seq }}</span> }
+              }
             </div>
 
             @if (t.role === 'assistant') {
+              <div class="ai-block">
               @if ((t.steps ?? []).length) {
                 <details class="trace-done">
-                  <summary>Ver qué hizo cada agente ({{ agentCount(t.steps) }} agentes)</summary>
+                  <summary><app-icon name="activity" [size]="15" /> Ver qué hizo cada agente ({{ agentCount(t.steps) }} agentes) <app-icon class="chev" name="chevron-down" [size]="14" /></summary>
                   <app-agent-trace [steps]="t.steps ?? []" />
                 </details>
               }
@@ -307,12 +446,16 @@ import { Icon } from '../shared/icon';
                   <div class="indicators" role="group" aria-label="Indicadores de la búsqueda">
                     @for (i of indicators(t, task); track i.key) {
                       @if (i.patch) {
-                        <button type="button" class="indic" [class.on]="i.active" [disabled]="busy || i.active" (click)="applyPatch(i.patch)"
+                        <button type="button" class="indic" [attr.data-key]="i.key" [class.on]="i.active" [disabled]="busy || i.active" (click)="applyPatch(i.patch)"
                           [attr.aria-label]="i.label + ': ' + fmt(i.value) + ' ' + i.scope + (i.key === 'found' ? '. Quitar filtros de afinidad y teléfono' : '. Aplicar este filtro')">
-                          <div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div>
+                          <span class="ico" aria-hidden="true"><app-icon [name]="indicIcon(i.key)" [size]="22" /></span>
+                          <span class="txt"><div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div></span>
                         </button>
                       } @else {
-                        <div class="indic" [class.on]="i.active"><div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div></div>
+                        <div class="indic" [attr.data-key]="i.key" [class.on]="i.active">
+                          <span class="ico" aria-hidden="true"><app-icon [name]="indicIcon(i.key)" [size]="22" /></span>
+                          <span class="txt"><div class="n">{{ fmt(i.value) }}</div><div class="l">{{ i.label }}</div><div class="s">{{ i.scope }}</div></span>
+                        </div>
                       }
                     }
                   </div>
@@ -320,7 +463,7 @@ import { Icon } from '../shared/icon';
                 @if (task.insight; as ins) {
                   @if (ins.total) {
                     <div class="card">
-                      <div class="hd"><h3>Panorama de las {{ ins.total | number }} coincidencias</h3></div>
+                      <div class="hd"><h3><app-icon name="chart" [size]="18" class="text-ai" /> Panorama de las {{ ins.total | number }} coincidencias</h3><span class="badge ai">Análisis</span></div>
                       <div class="bd stack">
                         <div class="insight-grid">
                           @if (!t.state) {
@@ -362,8 +505,8 @@ import { Icon } from '../shared/icon';
                           <div>
                             <div class="section-title">Actividades más frecuentes</div>
                             @for (b of ins.by_activity; track b.label) {
-                              <div class="bar-row">
-                                <span class="bar-label wide truncate" [title]="b.label">{{ b.label }}</span>
+                              <div class="bar-row noviz">
+                                <span class="bar-label truncate" [title]="b.label">{{ b.label }}</span>
                                 <span class="bar-num">{{ b.count | number }}</span>
                               </div>
                             }
@@ -374,7 +517,7 @@ import { Icon } from '../shared/icon';
                   }
                 }
                 @if (task.results.length) {
-                  <div class="card">
+                  <div class="card results-card">
                     @if (refining && isLast) { <div class="refreshing bd tight" role="status"><span class="spinner sm"></span> Actualizando resultados…</div> }
                     <app-discovery-results [rows]="ranked(task, !!t.state)" [total]="task.total" [offset]="task.offset ?? 0"
                       [limit]="task.limit ?? 0" [orderBy]="orderOf(t, task)"
@@ -388,7 +531,9 @@ import { Icon } from '../shared/icon';
                       <span class="tone-chip tone-neutral round" aria-hidden="true"><app-icon name="folder" [size]="18" /></span>
                       <h4>Fuente no disponible</h4>
                       <div class="muted">{{ coverageNote(task) }}</div>
-                      <div class="muted small mt-2">Prueba con Ecuador mientras se carga ese catálogo.</div>
+                      @if (!emptyCatalog(task)) {
+                        <div class="muted small mt-2">Prueba con Ecuador mientras se carga ese catálogo.</div>
+                      }
                     </div>
                   } @else {
                     <div class="card empty-res" role="status">
@@ -397,6 +542,36 @@ import { Icon } from '../shared/icon';
                       <div class="muted">Amplía la búsqueda: quita algún filtro, prueba otra provincia o baja la afinidad mínima.</div>
                     </div>
                   }
+                }
+                @if (task.external_results?.length) {
+                  <div class="card ext-res">
+                    <div class="hd">
+                      <h3>Fuera del registro <span class="badge warn">no verificadas</span></h3>
+                      <div class="spacer"></div>
+                      <span class="small muted">{{ task.external_results!.length }} empresa(s) · Apollo / web</span>
+                    </div>
+                    <div class="bd tight small muted">No aparecen en SuperCías con estos criterios. Las encontramos en fuentes externas: revisa que sean del sector antes de prospectarlas.</div>
+                    <div class="table-wrap flush">
+                      <table class="tbl static">
+                        <thead><tr><th>Empresa</th><th>Web</th><th>Ubicación</th><th>Contactos</th><th>Fuente</th></tr></thead>
+                        <tbody>
+                          @for (c of task.external_results; track c.domain ?? c.name) {
+                            <tr>
+                              <td class="cell-name">{{ c.name }}
+                                @if (c.titles.length) { <div class="cell-sub">{{ c.titles.join(' · ') }}</div> }
+                              </td>
+                              <td>@if (c.domain) { <a class="link mono small" [href]="'https://' + c.domain" target="_blank" rel="noopener">{{ c.domain }} ↗</a> } @else { — }</td>
+                              <td class="small">{{ c.location || '—' }}</td>
+                              <td class="small">{{ c.contacts || '—' }}</td>
+                              <td>@for (p of c.providers; track p) { <span class="badge gray">{{ p === 'scraping' ? 'web' : p }}</span> }</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                } @else if (task.external_note && !task.total) {
+                  <div class="alert warn">{{ task.external_note }}</div>
                 }
               }
               <!-- Sugerencias del turno: solo bajo la ÚLTIMA respuesta, que es
@@ -409,17 +584,23 @@ import { Icon } from '../shared/icon';
                   }
                 </div>
               }
+              </div>
             }
           }
 
           @if (loading) {
-            <div class="bubble-row assistant"><div class="bubble-msg"><span class="spinner sm"></span>
+            <div class="bubble-row assistant" role="status">
+              <span class="ai-avatar thinking" aria-hidden="true"><app-icon name="sparkles" [size]="18" /></span>
+              <div class="bubble-msg"><span class="thinking-text"><span class="spinner sm"></span>
               @if (researching) { Investigando para venta… Lee el sitio de la empresa, busca en la web y arma el enfoque: tarda entre 1 y 3 minutos. }
               @else { Planificando y buscando… }
-            </div></div>
+            </span></div></div>
           }
           @if (investigating) {
-            <div class="bubble-row assistant"><div class="bubble-msg"><span class="spinner sm"></span> Investigando a {{ investigating }} para venta… Lee su sitio, busca en la web y arma el enfoque: tarda entre 1 y 3 minutos.</div></div>
+            <div class="bubble-row assistant" role="status">
+              <span class="ai-avatar thinking" aria-hidden="true"><app-icon name="sparkles" [size]="18" /></span>
+              <div class="bubble-msg"><span class="thinking-text"><span class="spinner sm"></span> Investigando a {{ investigating }} para venta… Lee su sitio, busca en la web y arma el enfoque: tarda entre 1 y 3 minutos.</span></div>
+            </div>
           }
           @if ((loading || investigating) && steps.length) {
             <app-agent-trace class="trace-live" [steps]="steps" [live]="true" />
@@ -432,11 +613,16 @@ import { Icon } from '../shared/icon';
           }
 
           <div class="composer">
-            <div class="composer-box input-row">
+            <div class="composer-box">
+              <span class="spark" aria-hidden="true"><app-icon name="sparkles" [size]="20" /></span>
               <input class="input" placeholder="¿Qué empresas quieres descubrir hoy?" aria-label="¿Qué empresas quieres descubrir hoy?"
                 [(ngModel)]="draft" (keyup.enter)="send()" [disabled]="busy" />
-              <button class="btn primary" (click)="send()" [disabled]="busy || draft.trim().length < 3">Enviar</button>
+              <button class="btn primary" (click)="send()" [disabled]="busy || draft.trim().length < 3" aria-label="Enviar">
+                @if (busy) { <span class="spinner sm"></span> } @else { <app-icon name="send" [size]="16" /> }
+                <span class="lbl">Enviar</span>
+              </button>
             </div>
+            <div class="composer-hint">Las afinidades son estimaciones de encaje comercial, no probabilidades de cierre.</div>
           </div>
         </div>
       </div>
@@ -486,6 +672,8 @@ export class CompanySearchPage implements OnInit, OnDestroy {
   // Hilos persistidos del workspace + el hilo activo.
   threads: EcChatConversationSummary[] = [];
   activeId: string | null = null;
+  /** Historial de conversaciones visible; cerrado por defecto para dar el ancho a los resultados. */
+  historyOpen = readHistoryOpen();
 
   // Arranque del hilo: dos ejemplos de búsqueda y dos de consulta, para que
   // se vea desde el primer segundo que esto contesta preguntas, no solo lista.
@@ -561,6 +749,11 @@ export class CompanySearchPage implements OnInit, OnDestroy {
     return f?.coverage_note ?? null;
   }
 
+  /** La base no tiene catálogo alguno (no es "Perú aún no cargado"). */
+  emptyCatalog(task: EcChatTaskResult): boolean {
+    return /vac[íi]o/i.test(this.coverageNote(task) ?? '');
+  }
+
   unavailable(task: EcChatTaskResult): boolean {
     return task.total === 0 && sourceUnavailable(this.coverageNote(task));
   }
@@ -618,6 +811,20 @@ export class CompanySearchPage implements OnInit, OnDestroy {
       suggestions: res.suggestions ?? [],
       state: res.state ?? null,
     };
+  }
+
+  toggleHistory(): void {
+    this.historyOpen = !this.historyOpen;
+    try {
+      localStorage.setItem(HISTORY_KEY, this.historyOpen ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: solo dura esta visita */
+    }
+  }
+
+  /** En pantallas estrechas el historial va encima del chat: al elegir un hilo se cierra. */
+  closeHistoryIfNarrow(): void {
+    if (typeof window !== 'undefined' && window.innerWidth <= 1100) this.historyOpen = false;
   }
 
   newConversation(): void {
@@ -764,6 +971,16 @@ export class CompanySearchPage implements OnInit, OnDestroy {
       const band = intel.account_band ? ` · banda ${intel.account_band}` : '';
       this.toast.success(`Ficha de venta de ${intel.name || 'la empresa'} lista${band}`);
     }
+  }
+
+  /** Icono de cada acceso rápido (solo presentación). */
+  quickIcon(key: string): string {
+    return ({ buscar: 'search', oportunidades: 'sparkles', contactos: 'users', mercado: 'chart' } as Record<string, string>)[key] ?? 'search';
+  }
+
+  /** Icono de cada tarjeta de métrica (solo presentación). */
+  indicIcon(key: string): string {
+    return ({ found: 'building', high: 'target', phone: 'phone', people: 'users' } as Record<string, string>)[key] ?? 'chart';
   }
 
   agentCount(steps: ProgressStep[] | undefined): number {

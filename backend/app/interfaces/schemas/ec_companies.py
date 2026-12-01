@@ -386,6 +386,17 @@ class SalesIntelOut(BaseModel):
     researched_at: str | None = None  # ISO-8601
 
 
+class ExternalCompanyOut(BaseModel):
+    """Empresa hallada fuera del registro (no verificada en SuperCías)."""
+
+    name: str
+    domain: str | None = None
+    location: str | None = None
+    contacts: int = 0
+    titles: list[str] = Field(default_factory=list)
+    providers: list[str] = Field(default_factory=list)
+
+
 class ChatTaskResult(BaseModel):
     """One task the search orchestrator planned and a worker executed."""
 
@@ -409,6 +420,9 @@ class ChatTaskResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
     # Solo en la intención explicar_puntuacion: la puntuación completa.
     score_explanation: ProductScoreOut | None = None
+    # Respaldo fuera del registro (Apollo / web) cuando el catálogo no dio nada.
+    external_results: list[ExternalCompanyOut] = Field(default_factory=list)
+    external_note: str | None = None
 
 
 class ChatResponse(BaseModel):

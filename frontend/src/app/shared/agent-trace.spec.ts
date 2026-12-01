@@ -25,15 +25,15 @@ describe('AgentTrace', () => {
     expect(c.lanes.map((l) => l.key)).toEqual(['orquestador', 'sri', 'investigacion']);
     const sri = c.lanes[1];
     expect([sri.start, sri.end, sri.running]).toEqual([1, 11, false]);
-    expect(fixture.nativeElement.querySelectorAll('.lane').length).toBe(3);
-    expect(fixture.nativeElement.querySelectorAll('.node').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.ap-lane').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.ap-node').length).toBe(3);
   });
 
   it('shows what the chosen agent consulted', () => {
     const fixture = render(false);
     fixture.componentInstance.toggle('sri');
     fixture.detectChanges();
-    const detail: HTMLElement = fixture.nativeElement.querySelector('.detail');
+    const detail: HTMLElement = fixture.nativeElement.querySelector('.ap-detail');
     expect(detail.querySelector('code')?.textContent).toBe('"Acme" RUC Ecuador');
     expect(detail.textContent).toContain('Resultado: Confirmada: ACME S.A.');
   });

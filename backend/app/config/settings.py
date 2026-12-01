@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # HS256-signed access tokens. ALWAYS override jwt_secret in production
     # via JWT_SECRET (enforced by _guard_prod_secret below).
     jwt_secret: str = _DEFAULT_JWT_SECRET
+    # Clave para cifrar las API keys que se guardan desde la vista de
+    # Configuración. Vacía = se deriva de JWT_SECRET (cambiar JWT_SECRET deja
+    # esas claves ilegibles y hay que volver a cargarlas).
+    secrets_encryption_key: str | None = None
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 480  # 8 hours
 
@@ -72,6 +76,20 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
+    # Endpoints configurables (proxy, gateway corporativo, Azure OpenAI,
+    # servidor compatible con OpenAI). Vacío = el endpoint oficial del SDK.
+    openai_base_url: str | None = None
+    anthropic_base_url: str | None = None
+    # Orquestación multimodelo. Cada agente puede usar su propio modelo y una
+    # cadena de respaldo, separada por "|" (si el primero falla, entra el
+    # siguiente). Formato: "agente=proveedor:modelo|proveedor:modelo;..."
+    #   LLM_ROUTES="research=anthropic:claude-sonnet-5-5|openai:gpt-5.6;validator=openai:gpt-5.6"
+    # Agentes: research, signals, brief, outreach, validator, people,
+    # orchestrator, memory, identity, notes, filters. Los que no aparecen usan
+    # LLM_PROVIDER/LLM_MODEL (+ LLM_FALLBACK si está definido).
+    llm_routes: str = ""
+    # Respaldo global para el modelo por defecto: "proveedor:modelo|...".
+    llm_fallback: str = ""
     # A simulated LLM invents the text that agents then PERSIST
     # (research_summary, buy signals, briefs), and stored fake prose is
     # indistinguishable from real research. Booting simulated stays allowed
@@ -138,6 +156,15 @@ class Settings(BaseSettings):
     apollo_api_key: str | None = None
     apollo_base_url: str = "https://api.apollo.io/api/v1"
 
+    # --- Apify (LinkedIn) — fills empty roles of the buying committee ---
+    # Runs a LinkedIn "company employees" actor scoped to the company's
+    # LinkedIn page, filtered by the missing roles' titles. Pay-per-result on
+    # Apify: APIFY_MAX_PROFILES caps how many profiles one search may return.
+    apify_api_token: str | None = None
+    apify_base_url: str = "https://api.apify.com/v2"
+    apify_linkedin_actor: str = "harvestapi~linkedin-company-employees"
+    apify_max_profiles: int = 10
+
     # When there's no Apollo key, fall back to web-scraping discovery (finds
     # company domains via a search engine, then tech-detects + scrapes each).
     prospect_scraping_enabled: bool = True
@@ -154,6 +181,17 @@ class Settings(BaseSettings):
     search_api_model: str | None = None
     search_api_key: str | None = None
     search_api_base_url: str = "https://google.serper.dev"
+    # Self-hosted SearXNG metasearch (docker-compose service "searxng"). When
+    # set it is the FIRST search source for every web search (Google, Bing,
+    # Brave, DuckDuckGo... fanned out by SearXNG, JSON, no key, no cost); the
+    # search API above, then the scraped engines, stay as fallbacks.
+    searxng_url: str | None = None
+
+    # LinkedIn people via search-engine results (site:linkedin.com/in), no
+    # Apify: fills the decision map's empty roles for free, from the result
+    # title "Nombre - Cargo - Empresa | LinkedIn". Runs before Apify; Apify
+    # (when keyed) is only asked for the roles still empty.
+    linkedin_web_search_enabled: bool = True
 
     # --- Company qualification pipeline (weekly, automatic) ---
     # The in-app scheduler runs the discover->detect->research->qualify flow

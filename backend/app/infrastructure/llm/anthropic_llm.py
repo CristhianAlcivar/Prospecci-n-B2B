@@ -5,14 +5,22 @@ from ...application.ports.llm import LLMPort
 
 
 class AnthropicLLM(LLMPort):
-    def __init__(self, api_key: str, model: str = "claude-3-5-sonnet-latest") -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "claude-3-5-sonnet-latest",
+        base_url: str | None = None,
+    ) -> None:
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise RuntimeError(
                 "anthropic not installed. `pip install -r requirements-optional.txt`"
             ) from exc
-        self._client = anthropic.Anthropic(api_key=api_key)
+        # Explicit endpoint: the SDK would otherwise read ANTHROPIC_BASE_URL
+        # verbatim, and an empty value breaks every call (see openai_llm).
+        url = (base_url or "").strip().rstrip("/") or "https://api.anthropic.com"
+        self._client = anthropic.Anthropic(api_key=api_key, base_url=url)
         self._model = model
 
     @property

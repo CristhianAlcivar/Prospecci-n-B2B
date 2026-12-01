@@ -34,22 +34,25 @@ import { Icon } from './icon';
       .cd { width: min(620px, 94vw); background: var(--bg); }
       .cd:focus { outline: none; }
       .cd .dhd { background: var(--surface); }
-      .sec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--sp-3) var(--sp-4); }
-      .sec h3 { font-size: 13.5px; font-weight: 650; margin: 0 0 var(--sp-2); }
+      .sec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); box-shadow: var(--shadow-xs); }
+      .sec.ai { border-color: var(--ai-border); background: linear-gradient(135deg, var(--ai-soft), var(--surface) 60%); }
+      .sec h3 { font-size: var(--fs-md); font-weight: 600; margin: 0 0 var(--sp-2); }
       .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px var(--sp-3); margin: 0; }
-      .facts dt { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-      .facts dd { margin: 1px 0 0; font-size: 13.5px; overflow-wrap: anywhere; }
+      .facts dt { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
+      .facts dd { margin: 1px 0 0; font-size: var(--fs-base); overflow-wrap: anywhere; }
       .unknown { color: var(--muted-2); cursor: help; }
       .opp { padding: var(--sp-2) 0; border-top: 1px solid var(--border); }
       .opp:first-of-type { border-top: 0; padding-top: 0; }
       .opp summary { cursor: pointer; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-      .opp .nums { font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-      .opp ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-2); }
-      .opp .lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-top: var(--sp-2); }
-      .disclaimer { font-size: 12px; color: var(--muted); margin-top: var(--sp-2); font-style: italic; }
+      .opp .nums { font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
+      .aff { display: inline-block; width: 56px; height: 6px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; vertical-align: middle; }
+      .aff > i { display: block; height: 100%; background: var(--ai); border-radius: inherit; }
+      .opp ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-sm); color: var(--text-2); }
+      .opp .lbl { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); margin-top: var(--sp-2); }
+      .disclaimer { font-size: var(--fs-xs); color: var(--muted); margin-top: var(--sp-2); font-style: italic; }
       .group + .group { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
-      .group h4 { font-size: 12px; font-weight: 700; color: var(--text-2); margin: 0 0 4px; }
-      .note { font-size: 12px; color: var(--muted); }
+      .group h4 { font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); margin: 0 0 4px; }
+      .note { font-size: var(--fs-xs); color: var(--muted); }
       .skel { display: flex; flex-direction: column; gap: var(--sp-3); }
       @media (max-width: 900px) { .cd { width: 100vw; max-width: 100vw; } .cd .dbd { padding: 14px; } }
     `,
@@ -98,7 +101,7 @@ import { Icon } from './icon';
           </section>
 
           <!-- Oportunidades comerciales -->
-          <section class="sec" aria-labelledby="cd-opp">
+          <section class="sec ai" aria-labelledby="cd-opp">
             <h3 id="cd-opp">Oportunidades comerciales</h3>
             @if (opps.length) {
               @for (o of opps; track o.product_key; let first = $first) {
@@ -108,6 +111,7 @@ import { Icon } from './icon';
                     <span class="badge {{ tierCls(o.tier) }}">{{ tierText(o.tier) }}</span>
                     <span class="nums" title="Prioridad comercial (0 a 100)">Prioridad {{ o.priority }}</span>
                     <span class="nums" title="Afinidad estimada (0 a 100)">· Afinidad {{ o.affinity }}</span>
+                    <span class="aff" aria-hidden="true"><i [style.width.%]="o.affinity"></i></span>
                   </summary>
                   @if ((o.factors ?? []).length) {
                     <div class="lbl">Por qué</div>
@@ -115,7 +119,7 @@ import { Icon } from './icon';
                   }
                   @if ((o.available ?? []).length) {
                     <div class="lbl">Datos disponibles</div>
-                    <div class="chips">@for (a of o.available; track a) { <span class="badge green">{{ a }}</span> }</div>
+                    <div class="chips">@for (a of o.available; track a) { <span class="badge pos">{{ a }}</span> }</div>
                   }
                   @if ((o.missing ?? []).length) {
                     <div class="lbl">Datos que faltan</div>
@@ -135,7 +139,7 @@ import { Icon } from './icon';
                 <b>Genesys Cloud CX</b>
                 <span class="badge {{ tierCls(c.genesys_tier) }}">{{ c.genesys_score }} · {{ c.genesys_tier }}</span>
               </div>
-              @if (c.genesys_reason) { <p class="small mt-2" style="margin-bottom:0">{{ c.genesys_reason }}</p> }
+              @if (c.genesys_reason) { <p class="small mt-2 mb-0">{{ c.genesys_reason }}</p> }
               <div class="disclaimer">{{ defaultDisclaimer }}</div>
             }
           </section>

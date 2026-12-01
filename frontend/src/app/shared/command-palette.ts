@@ -162,8 +162,10 @@ const idle = { loading: false, items: [], failed: false };
     .cp-backdrop {
       position: absolute;
       inset: 0;
-      background: color-mix(in srgb, var(--sidebar) 55%, transparent);
-      animation: cp-fade 120ms ease both;
+      background: color-mix(in srgb, var(--text) 32%, transparent);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      animation: cp-fade var(--dur-fast) var(--ease) both;
     }
     .cp-dialog {
       position: relative;
@@ -171,45 +173,47 @@ const idle = { loading: false, items: [], failed: false };
       max-height: min(560px, 76vh);
       display: flex;
       flex-direction: column;
-      background: var(--surface);
+      background: var(--glass);
+      backdrop-filter: saturate(1.6) blur(20px);
+      -webkit-backdrop-filter: saturate(1.6) blur(20px);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: var(--radius-lg);
       box-shadow: var(--shadow-lg);
       overflow: hidden;
-      animation: cp-pop 160ms var(--ease) both;
+      animation: cp-pop var(--dur-in) var(--ease-out) both;
     }
     .cp-field {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 0 14px;
+      padding: 0 18px;
       border-bottom: 1px solid var(--border);
     }
     .cp-ico {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       flex-shrink: 0;
       fill: none;
-      stroke: var(--muted);
+      stroke: var(--ai-ink);
       stroke-width: 1.8;
       stroke-linecap: round;
     }
     .cp-input {
       flex: 1;
       min-width: 0;
-      height: 52px;
+      height: 60px;
       border: 0;
       background: transparent;
       color: var(--text);
-      font-size: var(--fs-md);
+      font: 500 var(--fs-lg) var(--font);
       outline: none;
     }
     .cp-input::placeholder {
       color: var(--muted-2);
     }
     .cp-field:focus-within {
-      box-shadow: inset 0 -2px 0 var(--primary);
+      box-shadow: inset 0 -2px 0 var(--ai);
     }
     .cp-kbd {
       display: inline-block;
@@ -217,7 +221,7 @@ const idle = { loading: false, items: [], failed: false };
       padding: 1px 6px;
       margin-right: 4px;
       text-align: center;
-      font: 600 11px/1.6 var(--font-mono);
+      font: 500 var(--fs-xs) / 1.6 var(--font-mono);
       color: var(--muted);
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -230,7 +234,7 @@ const idle = { loading: false, items: [], failed: false };
     }
     .cp-head {
       padding: 10px 8px 4px;
-      font: 600 10.5px/1.4 var(--font-mono);
+      font: 500 var(--fs-xs) / 1.4 var(--font-mono);
       text-transform: uppercase;
       letter-spacing: 0.1em;
       color: var(--muted);
@@ -242,13 +246,14 @@ const idle = { loading: false, items: [], failed: false };
       padding: 8px 10px;
       border-radius: var(--radius-md);
       cursor: pointer;
+      transition: background var(--dur-fast) var(--ease);
     }
     .cp-row.active {
-      background: var(--primary-soft);
-      box-shadow: inset 0 0 0 1px var(--primary-border);
+      background: var(--brand-soft);
+      box-shadow: inset 0 0 0 1px var(--brand-border);
     }
     .cp-title {
-      font-weight: 600;
+      font-weight: 500;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -267,18 +272,18 @@ const idle = { loading: false, items: [], failed: false };
       flex-shrink: 0;
       padding: 1px 7px;
       border-radius: var(--radius-pill);
-      font: 600 10.5px/1.6 var(--font-mono);
+      font: 500 var(--fs-xs) / 1.6 var(--font-mono);
       letter-spacing: 0.04em;
       color: var(--muted);
       background: var(--surface-3);
     }
     .cp-tag[data-kind='own'] {
-      color: var(--primary-700);
-      background: var(--primary-soft);
+      color: var(--ai-ink);
+      background: var(--ai-soft);
     }
     .cp-tag[data-kind='registry'] {
-      color: var(--pos, #15803d);
-      background: color-mix(in srgb, var(--pos, #15803d) 12%, transparent);
+      color: var(--pos);
+      background: color-mix(in srgb, var(--pos) 12%, transparent);
     }
     .cp-state {
       display: flex;
@@ -289,14 +294,14 @@ const idle = { loading: false, items: [], failed: false };
       font-size: var(--fs-sm);
     }
     .cp-warn {
-      color: var(--warn, #b45309);
+      color: var(--warn);
     }
     .cp-spin {
       width: 14px;
       height: 14px;
       border-radius: 50%;
       border: 2px solid var(--border-strong);
-      border-top-color: var(--primary);
+      border-top-color: var(--ai);
       animation: cp-rot 0.7s linear infinite;
     }
     .cp-foot {
@@ -306,7 +311,7 @@ const idle = { loading: false, items: [], failed: false };
       border-top: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--muted);
-      font-size: 11.5px;
+      font-size: var(--fs-xs);
     }
     .cp-sr {
       position: absolute;

@@ -95,6 +95,8 @@ class ProjectOut(BaseModel):
     start_date: date | None
     end_date: date | None
     owner: str
+    probability: int | None  # manual override; None = status default
+    win_probability: int  # effective value used by the forecast
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
@@ -114,6 +116,8 @@ class ProjectOut(BaseModel):
             start_date=p.start_date,
             end_date=p.end_date,
             owner=p.owner,
+            probability=p.probability,
+            win_probability=p.win_probability,
             created_at=p.created_at,
             updated_at=p.updated_at,
             closed_at=p.closed_at,
@@ -268,6 +272,7 @@ class ProjectCreateRequest(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     owner: str | None = Field(default=None, max_length=200)
+    probability: int | None = None
 
 
 class ProjectUpdateRequest(BaseModel):
@@ -282,6 +287,7 @@ class ProjectUpdateRequest(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     owner: str | None = Field(default=None, max_length=200)
+    probability: int | None = None
 
 
 class InterpretRequest(BaseModel):
@@ -312,3 +318,93 @@ class InterpretOut(BaseModel):
             ),
             source=r.source,
         )
+
+
+# --- forecast and goals ---------------------------------------------
+class ForecastLineOut(BaseModel):
+    owner: str  # "" = sin responsable (in ``owners``) / the team (in ``team``)
+    target: float
+    won: float
+    weighted: float
+    forecast: float
+    best_case: float
+    open_amount: float
+    gap: float
+    attainment: float | None  # ratio, 1.0 = 100 %
+    forecast_attainment: float | None
+    won_count: int
+    lost_count: int
+    open_count: int
+    win_rate: float | None
+
+    @classmethod
+    def from_line(cls, ln) -> "ForecastLineOut":
+        return cls(
+            owner=ln.owner,
+            target=ln.target,
+            won=ln.won,
+            weighted=ln.weighted,
+            forecast=ln.forecast,
+            best_case=ln.best_case,
+            open_amount=ln.open_amount,
+            gap=ln.gap,
+            attainment=ln.attainment,
+            forecast_attainment=ln.forecast_attainment,
+            won_count=ln.won_count,
+            lost_count=ln.lost_count,
+            open_count=ln.open_count,
+            win_rate=ln.win_rate,
+        )
+
+
+class ForecastMonthOut(BaseModel):
+    year: int
+    month: int
+    target: float
+    won: float
+    weighted: float
+
+
+class ForecastPeriodOut(BaseModel):
+    key: str
+    kind: str
+    start: date
+    end: date
+    previous: str
+    next: str
+
+
+class ForecastOut(BaseModel):
+    period: ForecastPeriodOut
+    today: date
+    team: ForecastLineOut
+    owners: list[ForecastLineOut]
+    months: list[ForecastMonthOut]
+    deals: list[ProjectOut]
+    slipped: list[ProjectOut]
+    undated_count: int
+    undated_amount: float
+    avg_won_deal: float | None
+    avg_cycle_days: float | None
+    sellers: list[str]
+    default_probabilities: dict[str, int]
+
+
+class TargetOut(BaseModel):
+    owner: str
+    year: int
+    month: int
+    amount: float
+    currency: str
+    updated_by: str
+    updated_at: datetime
+
+
+class TargetUpsertRequest(BaseModel):
+    """``amount`` null or 0 removes the goal of that month."""
+
+    owner: str = Field(min_length=1, max_length=200)
+    year: int
+    month: int
+    amount: float | None = None
+    currency: str | None = None

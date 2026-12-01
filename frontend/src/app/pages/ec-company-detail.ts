@@ -30,7 +30,7 @@ import { Icon } from '../shared/icon';
       /* The official phone is THE deliverable of this page for a seller:
          oversized and dialable in one tap. */
       .phone-big {
-        display: inline-block; font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em;
+        display: inline-block; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em;
         font-variant-numeric: tabular-nums; color: var(--text);
       }
       .phone-big:hover { color: var(--primary); }
@@ -42,18 +42,19 @@ import { Icon } from '../shared/icon';
       @media (max-width: 720px) { .guide { grid-template-columns: 1fr; } }
       .stage {
         display: flex; gap: var(--sp-3); align-items: flex-start; padding: 12px 14px;
-        border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+        border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
       }
       .stage.now { border-color: var(--primary-border); background: var(--primary-soft); }
       .stage .n {
         width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; display: inline-grid; place-items: center;
-        font-size: 12px; font-weight: 700; border: 1.5px solid var(--border-strong); color: var(--muted);
+        font-size: var(--fs-xs); font-weight: 600; border: 1.5px solid var(--border-strong); color: var(--muted);
       }
       .stage.now .n { border-color: var(--primary); color: var(--primary); }
-      .stage.ok .n { background: var(--pos); border-color: var(--pos); color: #fff; }
-      .stage .t { font-weight: 600; font-size: 13.5px; color: var(--text); }
-      .stage .d { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+      .stage.ok .n { background: var(--brand); border-color: var(--brand-strong); color: var(--brand-ink); }
+      .stage .t { font-weight: 600; font-size: var(--fs-base); color: var(--text); }
+      .stage .d { font-size: var(--fs-sm); color: var(--muted); margin-top: 2px; }
       .stage .btn { margin-top: var(--sp-2); }
+      .facts.dense .v { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
     `,
   ],
   template: `
@@ -218,7 +219,7 @@ import { Icon } from '../shared/icon';
             </div>
           </div>
 
-          <div class="card">
+          <div class="card ai">
             <div class="hd">
               <h3>Perfil Genesys</h3>
               <div class="spacer"></div>

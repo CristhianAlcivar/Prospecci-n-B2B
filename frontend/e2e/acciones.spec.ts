@@ -77,7 +77,7 @@ test('todos los botones visibles de /buscar hacen algo', async ({ page, consoleE
   await expect(page).toHaveURL(/\/buscar\/\d+/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Descubrimiento de empresas' })).toBeVisible();
-  await page.locator('.thread-item').first().click();
+  await openThread(page);
   await expect(table).toBeVisible();
 
   // Investigar para venta (fila): emite la petición; la interceptamos
@@ -87,18 +87,18 @@ test('todos los botones visibles de /buscar hacen algo', async ({ page, consoleE
   consoleErrors.length = 0; // el 503 lo provoca la propia intercepción de la prueba
 
   // Nueva conversación y conversaciones guardadas
-  await page.getByRole('button', { name: '+ Nueva conversación' }).click();
+  await page.getByRole('button', { name: 'Nueva conversación' }).click();
   await expect(page.getByRole('heading', { name: '¿En qué te ayudo?' })).toBeVisible();
-  await page.locator('.thread-item').first().click();
+  await openThread(page);
   await expect(table).toBeVisible();
 
   // Accesos rápidos
-  await page.getByRole('button', { name: '+ Nueva conversación' }).click();
+  await page.getByRole('button', { name: 'Nueva conversación' }).click();
   const quick = page.getByRole('group', { name: 'Accesos rápidos' }).getByRole('button');
   const n = await quick.count();
   expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) {
-    await page.getByRole('button', { name: '+ Nueva conversación' }).click();
+    await page.getByRole('button', { name: 'Nueva conversación' }).click();
     const label = (await quick.nth(i).innerText()).trim();
     await quick.nth(i).click();
     // Cada acceso rápido pone un turno del usuario y recibe respuesta
@@ -107,3 +107,10 @@ test('todos los botones visibles de /buscar hacen algo', async ({ page, consoleE
     await expect(page.locator('.bubble-row.assistant'), label).toHaveCount(1);
   }
 });
+
+/** El historial está plegado por defecto: se abre (si hace falta) y se elige el primer hilo. */
+async function openThread(page: import('@playwright/test').Page): Promise<void> {
+  const btn = page.getByRole('button', { name: /^Historial/ });
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await page.locator('.thread-item').first().click();
+}

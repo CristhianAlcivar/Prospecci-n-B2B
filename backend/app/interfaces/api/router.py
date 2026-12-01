@@ -7,6 +7,7 @@ from . import (
     companies,
     dashboard,
     ec_companies,
+    integrations,
     knowledge,
     leads,
     profiles,
@@ -37,3 +38,4 @@ api_router.include_router(companies.router, dependencies=_auth)
 api_router.include_router(sales.router, dependencies=_auth)
 api_router.include_router(ec_companies.router, dependencies=_auth)
 api_router.include_router(progress.router, dependencies=_auth)
+api_router.include_router(integrations.router, dependencies=_auth)

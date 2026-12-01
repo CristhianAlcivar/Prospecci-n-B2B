@@ -289,7 +289,7 @@ export interface TargetCompany {
   value_hypothesis: string | null;
   discovery_questions: string[];
   brief_generated_at: string | null;
-  outreach: Record<string, string>; // email_subject, email_body, linkedin, call_script
+  outreach: AccountOutreachData;
   outreach_generated_at: string | null;
   buy_signals: BuySignal[];
   signal_score: number | null;
@@ -788,6 +788,18 @@ export interface EcChatTaskResult {
   offset?: number;
   limit?: number;
   has_more?: boolean;
+  // Respaldo fuera del registro (Apollo / web) cuando el catálogo no dio nada.
+  external_results?: EcExternalCompany[];
+  external_note?: string | null;
+}
+
+export interface EcExternalCompany {
+  name: string;
+  domain: string | null;
+  location: string | null;
+  contacts: number;
+  titles: string[];
+  providers: string[];
 }
 
 export interface EcChatResponse {
@@ -966,6 +978,10 @@ export interface SalesProject {
   start_date: string | null;
   end_date: string | null;
   owner: string;
+  /** Probabilidad manual (0-100); null = la del estado. */
+  probability: number | null;
+  /** La que usa el forecast: manual, la del estado, 100 si ganado, 0 si perdido. */
+  win_probability: number;
   created_at: string;
   updated_at: string;
   closed_at: string | null;
@@ -1072,4 +1088,189 @@ export interface ProjectInput {
   start_date?: string | null;
   end_date?: string | null;
   owner?: string | null;
+  probability?: number | null;
+}
+
+// --- forecast y metas ---
+export interface ForecastLine {
+  owner: string; // "" = sin responsable
+  target: number;
+  won: number;
+  weighted: number;
+  forecast: number;
+  best_case: number;
+  open_amount: number;
+  gap: number;
+  attainment: number | null; // 1 = 100 %
+  forecast_attainment: number | null;
+  won_count: number;
+  lost_count: number;
+  open_count: number;
+  win_rate: number | null;
+}
+
+export interface Forecast {
+  period: { key: string; kind: 'month' | 'quarter' | 'year'; start: string; end: string; previous: string; next: string };
+  today: string;
+  team: ForecastLine;
+  owners: ForecastLine[];
+  months: { year: number; month: number; target: number; won: number; weighted: number }[];
+  deals: SalesProject[];
+  slipped: SalesProject[];
+  undated_count: number;
+  undated_amount: number;
+  avg_won_deal: number | null;
+  avg_cycle_days: number | null;
+  sellers: string[];
+  default_probabilities: Record<string, number>;
+}
+
+export interface SalesTarget {
+  owner: string;
+  year: number;
+  month: number;
+  amount: number;
+  currency: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+// --- mapa de decisores (comité de compra + organigrama estimado) ---
+export type CommitteeRole =
+  | 'economic_buyer'
+  | 'problem_owner'
+  | 'technical_buyer'
+  | 'influencer'
+  | 'procurement'
+  | 'other';
+
+export interface CommitteeMember {
+  person_id: string;
+  name: string;
+  title: string | null;
+  role: CommitteeRole;
+  role_label: string;
+  reason: string;
+  confidence: 'alta' | 'media' | 'baja';
+  area: string;
+  area_label: string;
+  seniority_rank: number;
+  seniority_label: string;
+  source: string;
+  has_email: boolean;
+  has_phone: boolean;
+  linkedin_url: string | null;
+  angle: string;
+  is_demo: boolean;
+}
+
+export interface CommitteeGap {
+  role: CommitteeRole;
+  role_label: string;
+  search_titles: string[];
+  message: string;
+}
+
+export interface OrgArea {
+  key: string;
+  label: string;
+  member_ids: string[];
+}
+
+export interface BuyingCommittee {
+  company_id: string;
+  product_key: string;
+  product_name: string;
+  members: CommitteeMember[];
+  gaps: CommitteeGap[];
+  first_contact_id: string | null;
+  first_contact_reason: string | null;
+  org_top_ids: string[];
+  org_areas: OrgArea[];
+  estimated: boolean;
+}
+
+export interface FillGapsResult {
+  committee: BuyingCommittee;
+  searched_titles: string[];
+  found: number;
+  added: number;
+  merged: number;
+  message: string;
+}
+
+// --- primer contacto orquestado (redactor + validador) ---
+export interface OutreachQualityIssue {
+  severity: 'error' | 'warn';
+  field: 'email' | 'linkedin' | 'call' | 'general';
+  message: string;
+  source: string;
+}
+
+export interface OutreachQuality {
+  score: number;
+  verdict: 'aprobado' | 'revisar' | 'rechazado';
+  issues: OutreachQualityIssue[];
+  reviewed_by: string[];
+}
+
+export interface OutreachTraceStep {
+  agent: string;
+  model: string;
+  detail: string;
+}
+
+export interface AccountOutreachData {
+  // Vacío ({}) hasta que se genera; los textos llegan juntos.
+  email_subject: string;
+  email_body: string;
+  linkedin: string;
+  call_script: string;
+  recipient?: {
+    person_id: string;
+    name: string;
+    title: string | null;
+    role: CommitteeRole;
+    role_label: string;
+    angle: string;
+    product_key?: string;
+    product_name?: string;
+  } | null;
+  quality?: OutreachQuality | null;
+  trace?: OutreachTraceStep[];
+}
+
+// --- integraciones configurables desde la vista (solo admin) ---
+export interface IntegrationGroup {
+  key: string;
+  label: string;
+  description: string;
+  test: string | null;
+}
+
+export interface IntegrationField {
+  key: string;
+  label: string;
+  group: string;
+  kind: 'text' | 'secret' | 'url' | 'select' | 'bool' | 'routes' | 'int';
+  options: string[];
+  help: string;
+  placeholder: string;
+  source: 'vista' | 'env' | 'ninguno';
+  value: string | null; // enmascarado si es secreto
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface Integrations {
+  groups: IntegrationGroup[];
+  fields: IntegrationField[];
+  llm: Record<string, unknown>;
+}
+
+export interface IntegrationTest {
+  ok: boolean;
+  message: string;
+  status: number | null;
+  checked_at: string;
 }

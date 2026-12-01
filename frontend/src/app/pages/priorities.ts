@@ -35,16 +35,19 @@ function norm(v: string): string {
   styles: [
     `
       /* Tarjeta de cuenta: el filete izquierdo y la pastilla codifican la banda (band-* de core/tones.ts). */
-      .acct { border-left: 4px solid var(--tone-solid, var(--border-strong)); }
+      .acct { border-left: 4px solid var(--tone-solid, var(--border-strong)); border-radius: var(--radius); box-shadow: var(--shadow-xs); transition: box-shadow var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+      .acct:hover { box-shadow: var(--shadow-md); }
       .acct-main { flex: 1 1 200px; min-width: 0; }
       .acct-name:hover { color: var(--primary); }
       .band-pill {
         flex-shrink: 0; min-width: 56px; padding: var(--sp-2); text-align: center;
-        font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; border-radius: var(--radius-md);
+        font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; border-radius: var(--radius-md);
         color: var(--tone, var(--muted)); background: var(--tone-bg, var(--surface-3));
         box-shadow: inset 0 0 0 1px var(--tone-border, var(--border));
       }
-      .brief { font-size: 13px; }
+      .brief { font-size: var(--fs-sm); }
+      .acct-name { font-family: var(--font-display); }
+      .acct-meta { font-variant-numeric: tabular-nums; }
     `,
   ],
   template: `
@@ -117,12 +120,12 @@ function norm(v: string): string {
                   <div class="band-pill {{ bandCls(it.company.account_band) }}">{{ it.company.account_band || '—' }}</div>
                   <div class="acct-main">
                     <div class="row sm">
-                      <a class="acct-name fw-700 text-md" [routerLink]="['/companies', it.company.id]">{{ it.company.name }}</a>
+                      <a class="acct-name fw-600 text-md" [routerLink]="['/companies', it.company.id]">{{ it.company.name }}</a>
                       <span class="muted small mono">{{ it.company.domain }}</span>
                       @if (it.band_up) { <span class="badge tone-pos"><app-icon name="arrow-up" [size]="11" />Subió de banda</span> }
                       @if (it.new_this_week) { <span class="badge blue">Nueva esta semana</span> }
                     </div>
-                    <div class="muted small mt-1">
+                    <div class="muted small mt-1 acct-meta">
                       {{ it.company.industry || 'industria s/d' }}
                       · {{ it.company.employee_count !== null ? (it.company.employee_count | number) + ' empl.' : 'tamaño s/d' }}
                       · {{ it.decision_makers }} decisores
@@ -147,7 +150,8 @@ function norm(v: string): string {
                 </div>
 
                 @if (it.company.brief_generated_at) {
-                  <div class="box tint brief stack sm mt-3">
+                  <div class="box ai brief stack sm mt-3">
+                    <div class="row xs"><span class="badge ai"><app-icon name="sparkles" [size]="11" />IA</span><span class="muted small">Brief consultivo</span></div>
                     <div><b>Dolor probable:</b> {{ it.company.pain_hypothesis }}</div>
                     <div><b>Hipótesis de valor:</b> {{ it.company.value_hypothesis }}</div>
                     @if (it.company.discovery_questions.length) {

@@ -42,14 +42,16 @@ interface TypeChip {
       .hits { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
       .hit {
         display: flex; gap: var(--sp-3); width: 100%; text-align: left; font: inherit; color: inherit;
-        padding: var(--sp-3) 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
-        background: var(--surface); cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast);
+        padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-md);
+        background: var(--surface); cursor: pointer;
+        transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
       }
-      .hit:hover:not(:disabled) { background: var(--surface-2); border-color: var(--primary-border); }
+      .hit:hover:not(:disabled) { background: var(--ai-soft); border-color: var(--ai-border); box-shadow: var(--shadow-ai); }
+      .hit:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
       .hit:disabled { cursor: default; }
       .rank {
         width: 24px; height: 24px; flex-shrink: 0; border-radius: var(--radius-sm); font-size: var(--fs-xs);
-        font-weight: 700; background: var(--tone-bg, var(--primary-soft)); color: var(--tone, var(--primary));
+        font-family: var(--font-mono); font-weight: 600; background: var(--tone-bg, var(--ai-soft)); color: var(--tone, var(--ai-ink));
         display: grid; place-items: center; font-variant-numeric: tabular-nums;
       }
       .hit-title { flex: 0 1 auto; min-width: 0; }
@@ -75,7 +77,7 @@ interface TypeChip {
     <div class="page">
       <div class="kpi-grid">
         <app-kpi-card label="Documentos" [value]="docs.length" tone="primary" icon="book" hint="en este workspace" />
-        <app-kpi-card label="Fragmentos indexados" [value]="totalChunks" tone="info" icon="search" hint="vectores buscables" />
+        <app-kpi-card label="Fragmentos indexados" [value]="totalChunks" tone="primary" icon="search" hint="vectores buscables" />
         <app-kpi-card label="Criterio comercial" [value]="criterionCount" tone="pos" icon="target" hint="playbooks, ICP y oferta" />
         <app-kpi-card label="Contexto de cuentas" [value]="contextCount" tone="neutral" icon="building" hint="fichas y evidencia" />
       </div>
@@ -96,7 +98,7 @@ interface TypeChip {
               <option [ngValue]="10">10 fragmentos</option>
               <option [ngValue]="20">20 fragmentos</option>
             </select>
-            <button class="btn primary" (click)="search()" [disabled]="searching || !query.trim()"><app-icon name="search" /> Buscar</button>
+            <button class="btn ai" (click)="search()" [disabled]="searching || !query.trim()"><app-icon name="search" /> Buscar</button>
             @if (searched) { <button class="btn ghost" (click)="clearSearch()">Limpiar</button> }
           </div>
 
@@ -152,7 +154,7 @@ interface TypeChip {
             <input class="input search" placeholder="Filtrar por título, fuente o contenido…" [(ngModel)]="docFilter" />
             <div class="chips">
               @for (c of typeChips; track c.value) {
-                <span class="chip" [class.on]="typeFilter === c.value" (click)="typeFilter = c.value">{{ c.label }} <b>{{ c.count }}</b></span>
+                <span class="chip" role="button" tabindex="0" [class.on]="typeFilter === c.value" [attr.aria-pressed]="typeFilter === c.value" (click)="typeFilter = c.value" (keydown.enter)="typeFilter = c.value" (keydown.space)="typeFilter = c.value; $event.preventDefault()">{{ c.label }} <b>{{ c.count }}</b></span>
               }
             </div>
             <span class="count">{{ filtered.length }} de {{ docs.length }}</span>

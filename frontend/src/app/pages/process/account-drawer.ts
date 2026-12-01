@@ -49,6 +49,7 @@ import { AccountSalesPanel } from '../../shared/account-sales-panel';
   styles: [
     `
       .acc-drawer { width: min(720px, 94vw); background: var(--bg); }
+      .acc-drawer h2 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); }
       .acc-drawer .dhd { background: var(--surface); }
       .acc-drawer:focus { outline: none; }
       .inline { display: inline-block; }

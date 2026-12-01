@@ -80,34 +80,51 @@ import { ToastService } from '../core/toast.service';
       position: relative;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 11px 8px 11px 16px;
+      gap: 12px;
+      padding: 10px 8px 10px 12px;
       background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
+      border-radius: 12px;
       box-shadow: var(--shadow-lg);
       font-size: var(--fs-base);
-      line-height: 1.35;
-      animation: toast-in 200ms var(--ease) both;
+      line-height: 1.4;
+      animation: toast-in 200ms var(--ease-out) both;
     }
     .toast.leaving {
       animation: toast-out 150ms ease-in forwards;
     }
+    /* chip de icono con el tono del aviso (el glifo va por CSS: info / ✓ / !) */
     .toast-bar {
-      position: absolute;
-      left: 0;
-      top: 8px;
-      bottom: 8px;
-      width: 3px;
-      border-radius: 0 3px 3px 0;
-      background: var(--info, #2563eb);
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius-md);
+      font: 700 var(--fs-sm) / 1 var(--font-display);
+      color: var(--info);
+      background: var(--info-bg);
+      box-shadow: inset 0 0 0 1px var(--info-border);
+    }
+    .toast-bar::before {
+      content: 'i';
     }
     .toast[data-kind='success'] .toast-bar {
-      background: var(--pos, #15803d);
+      color: var(--pos);
+      background: var(--pos-bg);
+      box-shadow: inset 0 0 0 1px var(--pos-border);
+    }
+    .toast[data-kind='success'] .toast-bar::before {
+      content: '✓';
     }
     .toast[data-kind='error'] .toast-bar {
-      background: var(--neg, #dc2626);
+      color: var(--neg);
+      background: var(--neg-bg);
+      box-shadow: inset 0 0 0 1px var(--neg-border);
+    }
+    .toast[data-kind='error'] .toast-bar::before {
+      content: '!';
     }
     .toast-msg {
       flex: 1;
@@ -120,12 +137,12 @@ import { ToastService } from '../core/toast.service';
       border: 0;
       padding: 4px 8px;
       border-radius: var(--radius-sm);
-      color: var(--primary);
-      font-weight: 650;
+      color: var(--ai-ink);
+      font-weight: 600;
       cursor: pointer;
     }
     .toast-action:hover {
-      background: var(--primary-soft);
+      background: var(--ai-soft);
     }
     .toast-close {
       flex-shrink: 0;
@@ -150,6 +167,10 @@ import { ToastService } from '../core/toast.service';
       stroke: currentColor;
       stroke-width: 2;
       stroke-linecap: round;
+    }
+    .toast-action,
+    .toast-close {
+      transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
     }
     .toast-action:focus-visible,
     .toast-close:focus-visible {

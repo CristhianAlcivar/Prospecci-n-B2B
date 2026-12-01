@@ -16,6 +16,7 @@ from ..schemas.sales import (
     ActivityCreatedOut,
     ActivityCreateRequest,
     ActivityOut,
+    ForecastOut,
     InterpretOut,
     InterpretRequest,
     ProjectCreateRequest,
@@ -26,9 +27,11 @@ from ..schemas.sales import (
     StageChangeRequest,
     TaskCreateRequest,
     TaskOut,
+    TargetOut,
+    TargetUpsertRequest,
     TaskUpdateRequest,
 )
-from .deps import get_sales_controller
+from .deps import get_sales_controller, require_admin
 
 router = APIRouter(tags=["sales"])
 
@@ -47,6 +50,42 @@ def sales_board(
 @router.get("/sales/summary", response_model=SalesSummaryOut)
 def sales_summary(ctrl: SalesController = Depends(get_sales_controller)):
     return ctrl.summary()
+
+
+# --- forecast / goals -----------------------------------------------
+@router.get("/sales/forecast", response_model=ForecastOut)
+def sales_forecast(
+    period: str | None = Query(
+        default=None,
+        max_length=10,
+        description="AAAA-MM (mes), AAAA-Qn (trimestre) o AAAA (año); vacío = mes actual",
+    ),
+    ctrl: SalesController = Depends(get_sales_controller),
+):
+    """Meta, ganado y pronóstico ponderado del período, por responsable y por mes."""
+    return ctrl.forecast(period)
+
+
+@router.get("/sales/targets", response_model=list[TargetOut])
+def list_targets(
+    year: int = Query(ge=2000, le=2100),
+    ctrl: SalesController = Depends(get_sales_controller),
+):
+    return ctrl.list_targets(year)
+
+
+@router.put(
+    "/sales/targets",
+    response_model=TargetOut | None,
+    dependencies=[Depends(require_admin)],
+)
+def set_target(
+    body: TargetUpsertRequest,
+    ctrl: SalesController = Depends(get_sales_controller),
+):
+    """Fija la meta mensual de un responsable (solo administradores). Un monto
+    vacío o 0 la elimina y responde ``null``."""
+    return ctrl.set_target(body)
 
 
 # --- activities -----------------------------------------------------

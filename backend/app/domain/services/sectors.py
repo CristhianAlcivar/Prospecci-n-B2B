@@ -114,10 +114,14 @@ SECTORS: tuple[Sector, ...] = (
     Sector(
         "salud",
         "Salud",
-        ("Q861", "Q869"),
+        # Q862 = consultas de médicos y odontólogos (el grupo más grande del
+        # sector en el registro, ~2.9k compañías).
+        ("Q861", "Q862", "Q869"),
         (
             "salud", "hospital", "hospitales", "clinica", "clinicas",
             "centros medicos", "centro medico", "laboratorios clinicos",
+            "atencion medica", "servicios medicos", "servicios de salud",
+            "consultorios medicos", "odontologia", "odontologicas",
         ),
     ),
     Sector(

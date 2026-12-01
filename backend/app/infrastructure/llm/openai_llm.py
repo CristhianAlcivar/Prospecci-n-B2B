@@ -3,6 +3,20 @@ from __future__ import annotations
 
 from ...application.ports.llm import LLMPort
 
+OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+
+def openai_base_url(base_url: str | None = None) -> str:
+    """Always hand the SDK an explicit endpoint.
+
+    Left to itself the SDK reads ``OPENAI_BASE_URL`` from the environment and
+    uses it verbatim, so an empty value (docker-compose renders
+    ``${OPENAI_BASE_URL:-}`` as ``""``) becomes an empty base URL and every
+    call fails with a bare ``Connection error``.
+    """
+    url = (base_url or "").strip().rstrip("/")
+    return url or OPENAI_DEFAULT_BASE_URL
+
 
 # A reasoning model spends its thinking out of the same completion budget as
 # the answer. Callers size ``max_tokens`` for the answer alone, so without this
@@ -11,14 +25,16 @@ _REASONING_HEADROOM = 4000
 
 
 class OpenAILLM(LLMPort):
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini") -> None:
+    def __init__(
+        self, api_key: str, model: str = "gpt-4o-mini", base_url: str | None = None
+    ) -> None:
         try:
             from openai import OpenAI
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise RuntimeError(
                 "openai not installed. `pip install -r requirements-optional.txt`"
             ) from exc
-        self._client = OpenAI(api_key=api_key)
+        self._client = OpenAI(api_key=api_key, base_url=openai_base_url(base_url))
         self._model = model
         # Reasoning families only accept the default temperature; learned on
         # the first rejected call so the adapter stays model-agnostic.

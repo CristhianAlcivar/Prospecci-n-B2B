@@ -64,6 +64,7 @@ def init_db(engine: Engine) -> None:
     _migrate_company_evidence_columns(engine)
     _migrate_company_contact_columns(engine)
     _migrate_company_sales_stage_columns(engine)
+    _migrate_sales_project_probability(engine)
     _migrate_ec_company_directory_columns(engine)
     _migrate_ec_company_multicountry(engine)
 
@@ -292,6 +293,22 @@ def _migrate_company_sales_stage_columns(engine: Engine) -> None:
     with engine.begin() as conn:
         for stmt in statements:
             conn.execute(text(stmt))
+
+
+def _migrate_sales_project_probability(engine: Engine) -> None:
+    """Add ``sales_projects.probability`` (manual win probability) to a
+    pre-existing table. NULL = the status default, so no backfill. The
+    ``sales_targets`` table comes from ``create_all``."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "sales_projects" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("sales_projects")}
+    if "probability" in existing:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE sales_projects ADD COLUMN probability INTEGER"))
 
 
 def _migrate_ec_company_directory_columns(engine: Engine) -> None:

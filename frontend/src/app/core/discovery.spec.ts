@@ -20,6 +20,10 @@ import {
   sourceUnavailable,
   visibleFilters,
   agentPhrase,
+  titleCase,
+  sentenceCase,
+  placeText,
+  uniformValue,
 } from './discovery';
 import { EcStateFilter } from './models';
 
@@ -211,5 +215,40 @@ describe('discovery: varios', () => {
     const broken = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('bloqueado'); } };
     expect(loadColumns(broken)).toEqual(DEFAULT_COLUMNS);
     expect(() => saveColumns(['revenue'], broken)).not.toThrow();
+  });
+});
+
+describe('discovery: formato de textos del registro', () => {
+  it('pasa nombres en mayúsculas a formato título y respeta siglas', () => {
+    expect(titleCase('CORPORACION CFC S.A.')).toBe('Corporacion CFC S.A.');
+    expect(titleCase('PROTRAMITES TRAMITES PROFESIONALES S.A.')).toBe('Protramites Tramites Profesionales S.A.');
+    expect(titleCase('EQUIFAX ECUADOR C.A. BURO DE INFORMACION CREDITICIA')).toBe('Equifax Ecuador C.A. Buro de Informacion Crediticia');
+    expect(titleCase('DATAEXPERTO - BURÓ DE INFORMACIÓN')).toBe('Dataexperto - Buró de Información');
+    expect(titleCase('PICHINCHA')).toBe('Pichincha');
+  });
+
+  it('no toca textos que ya traen minúsculas', () => {
+    expect(titleCase('Banco del Pacífico')).toBe('Banco del Pacífico');
+    expect(titleCase('')).toBe('');
+    expect(titleCase(null)).toBe('');
+  });
+
+  it('pone la actividad en formato oración', () => {
+    expect(sentenceCase('ACTIVIDADES DE COBRO DE CANTIDADES ADEUDADAS')).toBe('Actividades de cobro de cantidades adeudadas');
+    expect(sentenceCase('Ya formateado')).toBe('Ya formateado');
+  });
+
+  it('arma la ubicación sin país y sin repetir', () => {
+    expect(placeText({ city: 'QUITO', province: 'PICHINCHA' })).toBe('Quito, Pichincha');
+    expect(placeText({ city: 'LIMA', province: 'LIMA' })).toBe('Lima');
+    expect(placeText({})).toBe('—');
+  });
+
+  it('detecta valores comunes a todas las filas desde 3 filas', () => {
+    const rows = [{ p: 'A' }, { p: 'A' }, { p: 'A' }];
+    expect(uniformValue(rows, (r) => r.p)).toBe('A');
+    expect(uniformValue(rows.slice(0, 2), (r) => r.p)).toBeNull();
+    expect(uniformValue([...rows, { p: 'B' }], (r) => r.p)).toBeNull();
+    expect(uniformValue([{ p: null }, { p: null }, { p: null }], (r) => r.p)).toBeNull();
   });
 });

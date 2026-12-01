@@ -73,10 +73,11 @@ const CHANNEL_LABEL: Record<string, string> = { linkedin: 'LinkedIn', email: 'Co
                     {{ channelLabel(d.channel) }} · {{ date(d.created_at) }}
                   </div>
                 </div>
+                <span class="badge ai">IA</span>
                 <app-status-badge [value]="d.status" />
               </div>
               <div class="bd">
-                <div class="bubble pre-line break">{{ d.content }}</div>
+                <div class="bubble box ai pre-line break">{{ d.content }}</div>
                 @if (d.rationale) { <div class="muted small mt-2"><b>Por qué:</b> {{ d.rationale }}</div> }
               </div>
               @if (d.status === 'suggested') {

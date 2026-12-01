@@ -202,6 +202,52 @@ class ApolloCompanyEnrichment(CompanyEnrichmentPort):
             employees=employees[:limit], total=max(total, len(employees)), provider="apollo"
         )
 
+    # --- targeted search by title (fill buying-committee gaps) ----------
+    def find_people(
+        self,
+        *,
+        domain: str,
+        name: str,
+        titles: list[str],
+        limit: int = 10,
+        linkedin_url: str | None = None,
+    ) -> EmployeeDirectory:
+        if not (domain or "").strip():
+            # Same guard as list_employees: without the domain filter Apollo
+            # answers with people from other companies.
+            return EmployeeDirectory(
+                provider="apollo",
+                error="la empresa no tiene dominio web confirmado",
+            )
+        clean = [t for t in (titles or []) if (t or "").strip()]
+        if not clean:
+            return EmployeeDirectory(provider="apollo", error="no hay cargos que buscar")
+        body = {
+            "page": 1,
+            "per_page": min(max(limit, 1), _PER_PAGE),
+            "q_organization_domains_list": [domain],
+            "person_titles": clean,
+            # Apollo also returns similar titles ("Jefe de Sistemas" for
+            # "Gerente de tecnología"), which is what filling a role needs.
+            "include_similar_titles": True,
+        }
+        try:
+            resp = httpx.post(
+                f"{self._base}/mixed_people/api_search",
+                headers=self._headers(),
+                json=body,
+                timeout=30.0,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as exc:
+            logger.warning("Apollo title search failed for %s: %s", domain, exc)
+            return EmployeeDirectory(provider="apollo", error=str(exc))
+        people = data.get("people") or []
+        employees = [self._to_employee(p) for p in people][:limit]
+        total = int((data.get("pagination") or {}).get("total_entries", len(employees)) or 0)
+        return EmployeeDirectory(employees=employees, total=total, provider="apollo")
+
     # --- deep per-person match (job history, socials, verified email) -----
     def match_person(
         self,

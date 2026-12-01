@@ -60,6 +60,13 @@ _DENY = (
     "clutch.co", "g2.com", "capterra.", "trustpilot.", "sortlist.",
     "goodfirms.", "designrush.", "yellowpages.", "paginasamarillas.",
     "themanifest.com", "upcity.com", "expertise.com",
+    # News/media: they WRITE about companies in a sector ("las 10 prepagadas
+    # del país"), so they rank for sector queries but are not prospects.
+    "forbes.", "bloomberg.", "reuters.com", "infobae.com", "cnn.", "bbc.",
+    "elpais.com", "primicias.ec", "elcomercio.com", "eluniverso.com",
+    "expreso.ec", "eltelegrafo.com.ec", "lahora.com.ec", "extra.ec",
+    "vistazo.com", "ekosnegocios.com", "edicionmedica.ec", "revistalideres.ec",
+    "gestion.pe", "elcomercio.pe", "larepublica.pe", "semana.com",
 )
 
 # The one engine this adapter drives itself; anything beyond it comes from the

@@ -22,6 +22,21 @@ os.environ["SEED_DEMO"] = "true"  # existing tests rely on seeded data
 os.environ["JWT_SECRET"] = "test-secret-key-for-pytest-0123456789"
 os.environ["SEED_ADMIN_EMAIL"] = ADMIN_EMAIL
 os.environ["SEED_ADMIN_PASSWORD"] = ADMIN_PASSWORD
+# Never reach a real provider from the test suite, whatever backend/.env holds:
+# environment variables win over the .env file, and empty = not configured.
+for _key in (
+    "APOLLO_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "SEARCH_API_KEY",
+    "ENRICHMENT_API_KEY",
+    "OPENAI_BASE_URL",
+    "ANTHROPIC_BASE_URL",
+    "LLM_ROUTES",
+    "LLM_FALLBACK",
+):
+    os.environ[_key] = ""
+os.environ["ENRICHMENT_PROVIDER"] = "mock"
 
 import pytest  # noqa: E402
 

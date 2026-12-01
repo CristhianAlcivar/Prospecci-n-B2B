@@ -32,7 +32,25 @@ interface AgentLane {
   running: boolean;
   result: string;
   steps: ProgressStep[];
+  lastText: string;
 }
+
+/** Color de cada agente (ver src/styles/_agent-pipeline.scss). */
+const TONES: Record<string, string> = {
+  orquestador: 'indigo',
+  planificador: 'sky',
+  catalogo: 'teal',
+  sri: 'orange',
+  identidad: 'sky',
+  tecnologia: 'violet',
+  plantilla: 'teal',
+  investigacion: 'violet',
+  contactos: 'green',
+  senales: 'amber',
+  enfoque: 'orange',
+  puntuacion: 'violet',
+  redactor: 'amber',
+};
 
 /**
  * Paso a paso gráfico de una consulta: qué agente intervino, cuándo y durante
@@ -46,116 +64,84 @@ interface AgentLane {
 @Component({
   selector: 'app-agent-trace',
   imports: [DecimalPipe, Icon],
-  styles: [
-    `
-      :host { display: block; }
-      .trace { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: var(--sp-3); font-size: 12.5px; color: var(--text-2); }
-      .trace-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-2); }
-      .trace-head b { color: var(--text); font-size: 13px; }
-      .clock { font-variant-numeric: tabular-nums; color: var(--muted); }
-
-      /* Flujo: un nodo por agente, en el orden en que entraron. */
-      .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: var(--sp-3); }
-      .node {
-        display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
-        border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-2);
-        cursor: pointer; font: inherit; color: var(--text-2);
-      }
-      .node .ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
-      .node .state { display: inline-flex; align-items: center; }
-      .node.done { border-color: var(--pos-border); background: var(--pos-bg); }
-      .node.done .ico { background: var(--surface); color: var(--pos); }
-      .node.done .state { color: var(--pos); }
-      .node.running { border-color: var(--primary); background: var(--primary-soft); color: var(--text); font-weight: 600; }
-      .node.running .ico { animation: pulse 1.2s ease-in-out infinite; }
-      .node.open { box-shadow: 0 0 0 2px var(--primary-border); }
-      .arrow { color: var(--muted-2); }
-
-      /* Línea de tiempo: una barra por agente, del segundo en que empezó al que terminó. */
-      .lane { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) 52px; gap: var(--sp-2); align-items: center; padding: 3px 4px; border-radius: var(--radius-sm); cursor: pointer; }
-      .lane:hover, .lane.open { background: var(--surface-2); }
-      .lane-name { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
-      .track { position: relative; height: 12px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
-      .bar { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: var(--radius-pill); background: var(--pos); }
-      .bar.running {
-        background: repeating-linear-gradient(-45deg, var(--primary), var(--primary) 6px, var(--primary-600) 6px, var(--primary-600) 12px);
-        background-size: 34px 100%; animation: slide 1s linear infinite;
-      }
-      .dur { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-
-      /* Detalle del agente elegido: qué hizo y qué consultó. */
-      .detail { margin: var(--sp-1) 0 var(--sp-2) 4px; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--primary-border); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-      .detail .role { color: var(--muted); margin-bottom: var(--sp-1); }
-      .act { color: var(--text); font-weight: 600; margin-top: var(--sp-1); }
-      .act .at { color: var(--muted-2); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 6px; }
-      .act.result { color: var(--pos); }
-      .consulted { list-style: none; margin: 2px 0 0; padding: 0; }
-      .consulted li { padding: 1px 0 1px 14px; position: relative; overflow-wrap: anywhere; line-height: 1.45; }
-      .consulted li::before { content: ''; position: absolute; left: 3px; top: 0.72em; width: 4px; height: 4px; border-radius: 50%; background: var(--muted-2); }
-      .consulted .k { color: var(--muted); }
-      .consulted code { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
-
-      @keyframes pulse { 50% { transform: scale(1.18); } }
-      @keyframes slide { to { background-position: 34px 0; } }
-      @media (prefers-reduced-motion: reduce) { .bar.running, .node.running .ico { animation: none; } }
-      @media (max-width: 720px) { .lane { grid-template-columns: minmax(0, 1fr) 52px; } .lane .track { grid-column: 1 / -1; order: 3; } }
-    `,
-  ],
+  // Estilos en src/styles/_agent-pipeline.scss (superan el presupuesto de estilos por componente).
   template: `
     @if (lanes.length) {
-      <div class="trace">
-        <div class="trace-head">
-          <b>{{ live ? 'Agentes trabajando' : 'Cómo se resolvió esta consulta' }}</b>
-          <span class="clock">{{ lanes.length }} agente(s) · {{ total | number: '1.0-0' }} s</span>
-        </div>
-
-        <div class="flow">
-          @for (a of lanes; track a.key; let first = $first) {
-            @if (!first) { <span class="arrow" aria-hidden="true"><app-icon name="arrow-right" [size]="12" /></span> }
-            <button type="button" class="node" [class.running]="a.running" [class.done]="!a.running"
-                    [class.open]="open === a.key" (click)="toggle(a.key)" [title]="a.role">
-              <span class="ico"><app-icon [name]="a.icon" [size]="13" /></span>{{ a.label }}
-              <span class="state">@if (a.running) { <span class="spinner xs" aria-label="Trabajando"></span> } @else { <app-icon name="check" [size]="13" label="Terminó" /> }</span>
-            </button>
-          }
-        </div>
-
-        @for (a of lanes; track a.key) {
-          <div class="lane" [class.open]="open === a.key" (click)="toggle(a.key)">
-            <span class="lane-name"><app-icon [name]="a.icon" [size]="13" /> {{ a.label }}</span>
-            <span class="track">
-              <span class="bar" [class.running]="a.running"
-                    [style.left.%]="pct(a.start)" [style.width.%]="pct(a.end - a.start)"></span>
-            </span>
-            <span class="dur">{{ a.end - a.start | number: '1.0-0' }} s</span>
+      <div class="ap" [class.live]="live">
+        <div class="ap-head">
+          <div class="ap-title">
+            @if (live) { <span class="ap-live-dot" aria-hidden="true"></span> }
+            <b>{{ live ? 'Agentes trabajando' : 'Cómo se resolvió esta consulta' }}</b>
           </div>
-          @if (open === a.key) {
-            <div class="detail">
-              <div class="role">{{ a.role }}.</div>
-              @for (s of a.steps; track $index) {
-                @if (s.text) {
-                  <div class="act" [class.result]="s.done">
-                    {{ s.done ? 'Resultado: ' : '' }}{{ s.text }}<span class="at">seg. {{ s.at | number: '1.0-0' }}</span>
-                  </div>
-                }
-                @if ((s.detail ?? []).length) {
-                  <ul class="consulted">
-                    @for (d of s.detail ?? []; track $index) {
-                      <li>
-                        @if (split(d); as p) {
-                          @if (p.key) { <span class="k">{{ p.key }}: </span> }
-                          @if (p.url) { <a [href]="p.value" target="_blank" rel="noopener">{{ p.value }}</a> }
-                          @else if (p.query) { <code>{{ p.value }}</code> }
-                          @else { {{ p.value }} }
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              }
-            </div>
+          <span class="ap-clock">{{ doneCount }}/{{ lanes.length }} agentes · {{ total | number: '1.0-1' }} s</span>
+        </div>
+        <div class="ap-progress" role="progressbar" aria-label="Avance de los agentes"
+             [attr.aria-valuenow]="progress" aria-valuemin="0" aria-valuemax="100">
+          <span [style.width.%]="progress"></span>
+        </div>
+
+        <ol class="ap-flow" aria-label="Etapas de la consulta">
+          @for (a of lanes; track a.key; let last = $last; let i = $index) {
+            <li class="ap-stage" [attr.data-tone]="tone(a.key)" [class.running]="a.running" [class.done]="!a.running" [class.open]="open === a.key">
+              <button type="button" class="ap-node" (click)="toggle(a.key)" [title]="a.role" [attr.aria-expanded]="open === a.key"
+                      [attr.aria-label]="a.label + (a.running ? ', trabajando' : ', terminó')">
+                <span class="ap-orb"><app-icon [name]="a.icon" [size]="18" /></span>
+                <span class="ap-badge" aria-hidden="true">
+                  @if (a.running) { <span class="ap-dots"><i></i><i></i><i></i></span> } @else { <app-icon name="check" [size]="11" /> }
+                </span>
+              </button>
+              <span class="ap-label">{{ a.label }}</span>
+              <span class="ap-sub">@if (a.running) { trabajando… } @else { {{ a.end - a.start | number: '1.0-1' }} s }</span>
+              @if (!last) { <span class="ap-link" [class.flowing]="live && (a.running || lanes[i + 1].running)" aria-hidden="true"></span> }
+            </li>
           }
+        </ol>
+
+        @if (live && current; as c) {
+          <div class="ap-ticker" [attr.data-tone]="tone(c.key)" aria-live="polite">
+            <span class="ap-ticker-agent"><app-icon [name]="c.icon" [size]="13" /> {{ c.label }}</span>
+            @for (t of [c.lastText]; track t) { <span class="ap-ticker-text">{{ t }}</span> }
+            <span class="ap-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
         }
+
+        <div class="ap-lanes">
+          @for (a of lanes; track a.key) {
+            <div class="ap-lane" [attr.data-tone]="tone(a.key)" [class.open]="open === a.key" (click)="toggle(a.key)">
+              <span class="ap-lane-name"><app-icon [name]="a.icon" [size]="13" /> {{ a.label }}</span>
+              <span class="ap-track">
+                <span class="ap-bar" [class.running]="a.running" [style.left.%]="pct(a.start)" [style.width.%]="pct(a.end - a.start)"></span>
+              </span>
+              <span class="ap-dur">{{ a.end - a.start | number: '1.0-1' }} s</span>
+            </div>
+            @if (open === a.key) {
+              <div class="ap-detail" [attr.data-tone]="tone(a.key)">
+                <div class="role">{{ a.role }}.</div>
+                @for (s of a.steps; track $index) {
+                  @if (s.text) {
+                    <div class="act" [class.result]="s.done">
+                      {{ s.done ? 'Resultado: ' : '' }}{{ s.text }}<span class="at">seg. {{ s.at | number: '1.0-0' }}</span>
+                    </div>
+                  }
+                  @if ((s.detail ?? []).length) {
+                    <ul class="consulted">
+                      @for (d of s.detail ?? []; track $index) {
+                        <li>
+                          @if (split(d); as p) {
+                            @if (p.key) { <span class="k">{{ p.key }}: </span> }
+                            @if (p.url) { <a [href]="p.value" target="_blank" rel="noopener">{{ p.value }}</a> }
+                            @else if (p.query) { <code>{{ p.value }}</code> }
+                            @else { {{ p.value }} }
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              </div>
+            }
+          }
+        </div>
       </div>
     }
   `,
@@ -166,6 +152,11 @@ export class AgentTrace implements OnChanges, OnDestroy {
 
   lanes: AgentLane[] = [];
   total = 0;
+  doneCount = 0;
+  /** 0-100: agentes que ya dieron resultado (100 al terminar la consulta). */
+  progress = 0;
+  /** Agente que trabaja ahora (el último que entró), para la línea de actividad. */
+  current: AgentLane | null = null;
   // Agente con el detalle abierto (null = ninguno). En vivo sigue al que trabaja.
   open: string | null = null;
   private pinned = false;
@@ -175,7 +166,7 @@ export class AgentTrace implements OnChanges, OnDestroy {
   ngOnChanges(): void {
     if (this.live && !this.timer) {
       this.startedAt = Date.now();
-      this.timer = setInterval(() => this.build(), 1000);
+      this.timer = setInterval(() => this.build(), 250);
     }
     if (!this.live) this.stopClock();
     this.build();
@@ -188,6 +179,10 @@ export class AgentTrace implements OnChanges, OnDestroy {
   toggle(key: string): void {
     this.pinned = true;
     this.open = this.open === key ? null : key;
+  }
+
+  tone(key: string): string {
+    return TONES[key] ?? 'indigo';
   }
 
   pct(seconds: number): number {
@@ -212,10 +207,11 @@ export class AgentTrace implements OnChanges, OnDestroy {
       let lane = byKey.get(key);
       if (!lane) {
         const meta = AGENTS[key] ?? { label: key, icon: 'sparkles', role: 'Agente' };
-        lane = { key, ...meta, label: agentPhrase(key) ?? meta.label, start: s.at, end: s.at, running: this.live, result: '', steps: [] };
+        lane = { key, ...meta, label: agentPhrase(key) ?? meta.label, start: s.at, end: s.at, running: this.live, result: '', steps: [], lastText: '' };
         byKey.set(key, lane);
       }
       lane.steps.push(s);
+      if (s.text) lane.lastText = s.text;
       lane.end = s.at;
       // Un agente puede volver a trabajar después de dar un resultado.
       lane.running = this.live && !s.done;
@@ -228,6 +224,9 @@ export class AgentTrace implements OnChanges, OnDestroy {
       if (lane.running || lane.key === 'orquestador') lane.end = now;
     }
     this.total = Math.max(now, 1);
+    this.doneCount = this.lanes.filter((l) => !l.running).length;
+    this.progress = this.live ? Math.round((this.doneCount / Math.max(this.lanes.length + 1, 1)) * 100) : 100;
+    this.current = this.live ? ([...this.lanes].reverse().find((l) => l.running && l.key !== 'orquestador') ?? this.lanes.find((l) => l.running) ?? null) : null;
     if (this.live && !this.pinned) {
       const working = [...this.lanes].reverse().find((l) => l.running && l.key !== 'orquestador');
       this.open = working?.key ?? this.open;

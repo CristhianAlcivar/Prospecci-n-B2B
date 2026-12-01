@@ -125,3 +125,13 @@ def test_network_error_is_graceful(monkeypatch):
     assert res.provider == "scraping"
     assert res.hits == []
     assert "falló" in (res.error or "")
+
+
+def test_news_media_are_not_prospects():
+    from app.infrastructure.external.web_scraping_search import WebScrapingProspectSearch
+
+    denied = WebScrapingProspectSearch._is_denied
+    for media in ("forbes.com.ec", "www.forbes.com", "primicias.ec", "eluniverso.com"):
+        assert denied(media.removeprefix("www.")), media
+    for company in ("saludsa.com", "bestdoctors.ec", "ecuasanitas.com"):
+        assert not denied(company), company

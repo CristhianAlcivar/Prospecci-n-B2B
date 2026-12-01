@@ -406,3 +406,77 @@ class InterestFilterFromPromptRequest(BaseModel):
 
     prompt: str = Field(min_length=8, max_length=2000)
     save: bool = False
+
+
+# --- mapa de decisores (comité de compra + organigrama estimado) ---------------
+
+
+class CommitteeMemberOut(BaseModel):
+    person_id: str
+    name: str
+    title: str | None
+    role: str
+    role_label: str
+    reason: str
+    confidence: str
+    area: str
+    area_label: str
+    seniority_rank: int
+    seniority_label: str
+    source: str
+    has_email: bool
+    has_phone: bool
+    linkedin_url: str | None
+    angle: str
+    is_demo: bool
+
+
+class CommitteeGapOut(BaseModel):
+    role: str
+    role_label: str
+    search_titles: list[str]
+    message: str
+
+
+class OrgAreaOut(BaseModel):
+    key: str
+    label: str
+    member_ids: list[str]
+
+
+class BuyingCommitteeOut(BaseModel):
+    company_id: str
+    product_key: str
+    product_name: str
+    members: list[CommitteeMemberOut]
+    gaps: list[CommitteeGapOut]
+    first_contact_id: str | None
+    first_contact_reason: str | None
+    org_top_ids: list[str]
+    org_areas: list[OrgAreaOut]
+    estimated: bool = True  # la jerarquía se deduce del cargo, nunca es oficial
+
+    @classmethod
+    def from_domain(cls, company_id: str, c) -> "BuyingCommitteeOut":
+        from dataclasses import asdict
+
+        return cls(
+            company_id=company_id,
+            product_key=c.product_key,
+            product_name=c.product_name,
+            members=[CommitteeMemberOut(**asdict(m)) for m in c.members],
+            gaps=[CommitteeGapOut(**asdict(g)) for g in c.gaps],
+            first_contact_id=c.first_contact_id,
+            first_contact_reason=c.first_contact_reason,
+            org_top_ids=list(c.org_top_ids),
+            org_areas=[OrgAreaOut(**asdict(a)) for a in c.org_areas],
+        )
+
+
+class FillGapsOut(BaseModel):
+    committee: BuyingCommitteeOut
+    searched_titles: list[str]
+    found: int
+    added: int
+    merged: int
+    message: str

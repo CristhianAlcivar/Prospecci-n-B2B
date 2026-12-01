@@ -105,15 +105,15 @@ interface Lane {
   styles: [
     `
       /* carriles por participante sobre un eje de tiempo compartido (cabe en un drawer de 460px) */
-      .itl { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+      .itl { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
       .ihd { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3);
         font-size: var(--fs-xs); background: var(--surface-2); border-bottom: 1px solid var(--border); }
       .lane { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--sp-3); align-items: center;
         padding: 6px var(--sp-3); border-bottom: 1px dashed var(--border); }
       .who { min-width: 0; }
-      .who .nm { font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; overflow: hidden;
+      .who .nm { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; overflow: hidden;
         text-overflow: ellipsis; }
-      .who .rl { font-size: 10.5px; color: var(--muted); }
+      .who .rl { font-size: var(--fs-xs); color: var(--muted); }
       /* margen lateral: los marcadores en 0% y 100% no se cortan contra el borde */
       .track { position: relative; height: 24px; margin: 0 var(--sp-2); }
       .track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%;
@@ -122,15 +122,15 @@ interface Lane {
         min-width: 4px; border-radius: var(--radius-pill); opacity: 0.3; background: var(--tone-solid, var(--muted)); }
       .mk { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px;
         border-radius: 50%; border: 2px solid var(--surface); display: grid; place-items: center;
-        background: var(--tone-solid, var(--muted)); color: #fff; padding: 0; cursor: pointer;
-        transition: transform 0.12s, box-shadow 0.12s; }
+        background: var(--tone-solid, var(--muted)); color: var(--surface); padding: 0; cursor: pointer;
+        transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
       .mk:hover, .mk.on { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
       .mk:hover { box-shadow: 0 0 0 2px var(--primary-soft); }
       .mk.on, .mk:focus-visible { box-shadow: 0 0 0 2px var(--primary); outline: none; }
       .axis { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--sp-3);
         padding: var(--sp-1) var(--sp-3) var(--sp-2); }
       .axis .ax { display: flex; justify-content: space-between; margin: 0 var(--sp-2);
-        font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+        font-size: var(--fs-xs); color: var(--muted-2); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
     `,
   ],
 })

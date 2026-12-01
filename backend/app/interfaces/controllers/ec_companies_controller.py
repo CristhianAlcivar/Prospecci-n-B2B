@@ -24,6 +24,7 @@ from ..schemas.ec_companies import (
     ChatResponse,
     ChatState,
     ChatTaskResult,
+    ExternalCompanyOut,
     EcCompaniesResult,
     EcCompanyOut,
     ProductOut,
@@ -221,6 +222,8 @@ class EcChatController:
             limit=outcome.limit,
             has_more=outcome.has_more,
             notes=list(outcome.notes),
+            external_results=[ExternalCompanyOut(**c.as_dict()) for c in outcome.external],
+            external_note=outcome.external_note,
             score_explanation=(
                 ProductScoreOut(**outcome.explanation) if outcome.explanation else None
             ),

@@ -294,7 +294,8 @@ export function saveColumns(cols: ColumnKey[], storage?: Pick<Storage, 'setItem'
 
 /** La nota de cobertura indica que no hay catálogo cargado para ese país. */
 export function sourceUnavailable(note: string | null | undefined): boolean {
-  return !!note && /a[úu]n no hay cat[áa]logo/i.test(note);
+  // Perú sin catálogo, o una base de datos sin catálogo alguno (instalación nueva).
+  return !!note && /a[úu]n no hay cat[áa]logo|cat[áa]logo de empresas de .* est[áa] vac[íi]o/i.test(note);
 }
 
 // --- Filas de empresa ------------------------------------------------------------
@@ -309,6 +310,64 @@ export function locationText(c: { city?: string | null; province?: string | null
   const place = [c.city, c.province].filter((x, i, a) => !!x && a.indexOf(x) === i).join(', ');
   const country = countryName(c.country);
   return [country, place].filter(Boolean).join(' · ') || UNKNOWN;
+}
+
+// --- Formato de textos del registro ---------------------------------------------
+
+/** Palabras que van en minúscula dentro de un nombre (salvo al inicio). */
+const MINOR_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'o', 'u', 'en', 'para', 'por', 'a', 'al', 'con', 'sin']);
+
+function isShouting(s: string): boolean {
+  const letters = s.replace(/[^\p{L}]/gu, '');
+  return letters.length > 0 && letters === letters.toUpperCase() && letters !== letters.toLowerCase();
+}
+
+/**
+ * Los registros oficiales guardan nombres EN MAYÚSCULAS. Para leerlos en tabla se pasan
+ * a formato título ("Corporacion CFC S.A.", "Pichincha"). Solo actúa si el texto viene
+ * entero en mayúsculas: lo que ya trae minúsculas se respeta tal cual.
+ * Se mantienen en mayúscula las siglas con puntos (S.A., C.A., CIA.) y las palabras
+ * sin vocales (CFC, SRL), que casi siempre son siglas.
+ */
+export function titleCase(s: string | null | undefined): string {
+  const text = (s ?? '').trim();
+  if (!text || !isShouting(text)) return text;
+  return text
+    .split(/(\s+|-|\/|\()/)
+    .map((tok, i) => {
+      if (!/\p{L}/u.test(tok)) return tok;
+      if (/\p{L}\.\p{L}?/u.test(tok) || /^\p{L}\.$/u.test(tok)) return tok; // S.A., C.A., CIA.LTDA.
+      if (!/[AEIOUÁÉÍÓÚÜ]/i.test(tok)) return tok; // siglas sin vocales
+      const low = tok.toLowerCase();
+      if (i > 0 && MINOR_WORDS.has(low)) return low;
+      return low.charAt(0).toUpperCase() + low.slice(1);
+    })
+    .join('');
+}
+
+/** Para textos largos (actividad CIIU): solo la primera letra en mayúscula. */
+export function sentenceCase(s: string | null | undefined): string {
+  const text = (s ?? '').trim();
+  if (!text || !isShouting(text)) return text;
+  const low = text.toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
+}
+
+/** "Quito, Pichincha" sin país; para cuando el país ya se dice una sola vez arriba. */
+export function placeText(c: { city?: string | null; province?: string | null }): string {
+  const parts = [c.city, c.province].map((x) => titleCase(x)).filter((x, i, a) => !!x && a.indexOf(x) === i);
+  return parts.join(', ') || UNKNOWN;
+}
+
+/**
+ * Valor que comparten TODAS las filas (o null si alguno difiere o falta). Con menos
+ * de `min` filas no se considera uniforme: con 1-2 resultados la columna sí aporta.
+ */
+export function uniformValue<T>(rows: T[], pick: (r: T) => string | null | undefined, min = 3): string | null {
+  if (rows.length < min) return null;
+  const first = pick(rows[0]);
+  if (!first) return null;
+  return rows.every((r) => pick(r) === first) ? first : null;
 }
 
 /** Texto del title de la afinidad: aclara que es una estimación, no un cierre. */

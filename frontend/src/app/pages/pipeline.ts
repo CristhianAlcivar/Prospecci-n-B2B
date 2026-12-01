@@ -41,7 +41,7 @@ const STAGES = [
         <div class="card">
           <div class="hd"><span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="target" /></span><h3>1 · Filtro de interés (ICP)</h3></div>
           <div class="bd">
-            <div class="box tint">
+            <div class="box ai">
               <div class="field">
                 <label for="pl-ai" class="row xs"><app-icon name="sparkles" /> Descríbelo y la IA lo arma</label>
                 <textarea id="pl-ai" class="input" rows="2"
@@ -49,7 +49,7 @@ const STAGES = [
                   [(ngModel)]="aiPrompt"></textarea>
               </div>
               <div class="row sm">
-                <button class="btn sm" (click)="generateFilter()" [disabled]="generating || aiPrompt.trim().length < 8">
+                <button class="btn ai sm" (click)="generateFilter()" [disabled]="generating || aiPrompt.trim().length < 8">
                   @if (generating) { <span class="spinner"></span> Generando… }
                   @else { <app-icon name="sparkles" /> Generar con IA }
                 </button>
@@ -82,7 +82,7 @@ const STAGES = [
             <div class="muted text-sm">
               Descubre empresas con el filtro, detecta su tecnología, las investiga con IA, las califica y guarda contactos.
             </div>
-            <button class="btn signal lg block" (click)="run()" [disabled]="running">
+            <button class="btn primary lg block" (click)="run()" [disabled]="running">
               @if (running) { <span class="spinner"></span> Ejecutando… }
               @else { <app-icon name="zap" [size]="18" /> Ejecutar pipeline }
             </button>

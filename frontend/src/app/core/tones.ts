@@ -26,14 +26,14 @@ export type StageKey = (typeof STAGE_KEYS)[number];
 
 /** Colores de cada etapa (espejo de los tokens `--stage-*` de styles.scss; útil para gráficos inline). */
 export const STAGE_COLORS: Record<StageKey, { text: string; bg: string; solid: string }> = {
-  descubrimiento: { text: '#4338ca', bg: '#eef0ff', solid: '#6366f1' },
-  calificacion: { text: '#0369a1', bg: '#e6f6fd', solid: '#0284c7' },
-  contacto: { text: '#0f766e', bg: '#e3f7f4', solid: '#0d9488' },
-  reunion: { text: '#6d28d9', bg: '#f2edff', solid: '#8b5cf6' },
-  propuesta: { text: '#b45309', bg: '#fff4e0', solid: '#d97706' },
-  negociacion: { text: '#c2410c', bg: '#fff0e6', solid: '#ea580c' },
-  ganada: { text: '#15803d', bg: '#e8f8ee', solid: '#16a34a' },
-  perdida: { text: '#475569', bg: '#f1f4f8', solid: '#64748b' },
+  descubrimiento: { text: '#4f46e5', bg: '#eeecff', solid: '#635bff' },
+  calificacion: { text: '#1d4ed8', bg: '#eff4ff', solid: '#3b82f6' },
+  contacto: { text: '#0f766e', bg: '#e6f7f4', solid: '#14b8a6' },
+  reunion: { text: '#7e22ce', bg: '#f6edff', solid: '#a855f7' },
+  propuesta: { text: '#b45309', bg: '#fff7e8', solid: '#d97706' },
+  negociacion: { text: '#c2410c', bg: '#fff2ea', solid: '#ea580c' },
+  ganada: { text: '#4a6b00', bg: '#f0fbcb', solid: '#7cb305' },
+  perdida: { text: '#475467', bg: '#f2f4f7', solid: '#98a2b3' },
 };
 
 const isStage = (k: string | null | undefined): k is StageKey =>

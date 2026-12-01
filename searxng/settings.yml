@@ -1,0 +1,52 @@
+# SearXNG del proyecto: metabuscador interno que usa SOLO el backend.
+# Se monta en /etc/searxng/settings.yml (ver docker-compose.yml). Hereda los
+# valores por defecto de SearXNG y cambia solo lo que necesitamos.
+use_default_settings: true
+
+general:
+  instance_name: "prospeccion-searxng"
+
+search:
+  # El backend pide format=json; sin "json" aquí SearXNG responde 403.
+  formats:
+    - html
+    - json
+  # Prospección en Ecuador: resultados en español por defecto.
+  default_lang: "es"
+  safe_search: 0
+
+server:
+  # El secreto real llega por la variable SEARXNG_SECRET (docker-compose).
+  secret_key: "cambia-esto-con-SEARXNG_SECRET"
+  # Solo nos consulta el backend: el limiter (pensado para instancias
+  # públicas) bloquearía nuestras propias ráfagas de consultas.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 10.0
+  # Para volumen alto, añade proxies aquí y reparte la carga entre IPs:
+  # proxies:
+  #   all://:
+  #     - http://usuario:clave@proxy1:8080
+
+# Buscadores generales que dan buenos resultados para empresas y perfiles de
+# LinkedIn (site:linkedin.com/in). Si uno nos bloquea, SearXNG lo suspende un
+# rato y sigue con el resto.
+engines:
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: qwant
+    disabled: false

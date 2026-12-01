@@ -13,6 +13,16 @@ interface NavItem {
   icon: string;
 }
 
+const COLLAPSED_KEY = 'nav-collapsed';
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ToastHost, CommandPalette],
@@ -37,6 +47,18 @@ export class App {
   readonly paletteLinks = computed<PaletteLink[]>(() =>
     this.groups.flatMap((g) => g.items.map((i) => ({ path: i.path, label: i.label, group: g.title }))),
   );
+
+  /** Menú contraído a una franja de iconos (solo escritorio); se recuerda por navegador. */
+  readonly collapsed = signal(readCollapsed());
+
+  toggleCollapsed(): void {
+    this.collapsed.update((c) => !c);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, this.collapsed() ? '1' : '0');
+    } catch {
+      /* almacenamiento no disponible: el estado vive solo en esta sesión */
+    }
+  }
 
   private nav = viewChild<ElementRef<HTMLElement>>('nav');
   private navigated = signal(0);
@@ -114,6 +136,7 @@ export class App {
         { path: '/proceso', label: 'Proceso comercial', icon: '◫' },
         { path: '/seguimiento', label: 'Seguimiento', icon: '☑' },
         { path: '/proyectos', label: 'Proyectos', icon: '▣' },
+        { path: '/forecast', label: 'Forecast y metas', icon: '◎' },
       ],
     },
     {

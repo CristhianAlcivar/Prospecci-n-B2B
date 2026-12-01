@@ -105,7 +105,26 @@ function norm(v: string): string {
   styles: [
     `
       /* columna fija para el nombre del nodo: los mensajes quedan alineados entre filas */
-      .node-name { width: 200px; flex-shrink: 0; overflow-wrap: anywhere; }
+      .node-name { width: 200px; flex-shrink: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--text); }
+      .card .hd h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .card .hd .grow { min-width: 0; }
+      /* estados de nodo: pendiente gris, ejecutando violeta (IA) con pulso discreto, completado verde, fallido rojo */
+      .node-row .n { transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+      .node-row .n.run {
+        position: relative;
+        background: var(--ai-soft);
+        color: var(--ai-ink);
+        box-shadow: 0 0 0 1px var(--ai-border);
+        animation: node-pulse 1.6s var(--ease) infinite;
+      }
+      .node-row .n.fail { box-shadow: 0 0 0 1px var(--neg-border); }
+      .node-row .n.ok { box-shadow: 0 0 0 1px var(--pos-border); }
+      @keyframes node-pulse {
+        0%, 100% { box-shadow: 0 0 0 1px var(--ai-border), 0 0 0 0 color-mix(in srgb, var(--ai) 35%, transparent); }
+        50% { box-shadow: 0 0 0 1px var(--ai-border), 0 0 0 5px transparent; }
+      }
+      .toolbar .count { font: 500 var(--fs-xs) var(--font-mono); font-variant-numeric: tabular-nums; }
+      @media (prefers-reduced-motion: reduce) { .node-row .n.run { animation: none; } }
       @media (max-width: 640px) {
         .node-row { flex-wrap: wrap; }
         .node-name { width: auto; flex: 1 1 0; }

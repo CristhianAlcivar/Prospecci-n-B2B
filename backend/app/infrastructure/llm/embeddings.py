@@ -41,7 +41,9 @@ class OpenAIEmbedding(EmbeddingPort):
             from openai import OpenAI
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise RuntimeError("openai not installed.") from exc
-        self._client = OpenAI(api_key=api_key)
+        from .openai_llm import openai_base_url
+
+        self._client = OpenAI(api_key=api_key, base_url=openai_base_url())
         self._model = model
         self._dim = dim
 

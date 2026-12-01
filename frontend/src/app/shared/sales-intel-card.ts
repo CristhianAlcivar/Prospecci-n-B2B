@@ -58,41 +58,41 @@ interface NextAction {
   styles: [
     `
       :host { display: block; }
-      .si-head h3 { font-size: var(--fs-md); }
+      .si-head h3 { font-size: var(--fs-md); font-weight: 600; }
 
       /* --- Siguiente paso --- */
       .next {
         display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap;
-        border: 1px solid var(--primary-border); background: var(--primary-soft);
-        border-radius: 12px; padding: 14px 16px;
+        border: 1px solid var(--ai-border); background: var(--ai-soft);
+        border-radius: var(--radius); padding: 14px 16px;
       }
       .next .txt { flex: 1 1 240px; min-width: 0; }
-      .next .eyebrow { font: 600 10.5px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--primary); }
-      .next .t { font-size: var(--fs-md); font-weight: 700; color: var(--text); margin-top: 2px; }
-      .next .d { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+      .next .eyebrow { font: 500 var(--fs-xs)/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ai-ink); }
+      .next .t { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--text); margin-top: 2px; }
+      .next .d { font-size: var(--fs-sm); color: var(--text-2); margin-top: 2px; }
 
       /* --- Plan de contacto --- */
       .plan-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
       .plan-head .meter { flex: 1 1 120px; max-width: 220px; }
       .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-      .step { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+      .step { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
       .step.current { border-color: var(--primary-border); box-shadow: 0 0 0 3px var(--primary-soft); }
       .step-hd { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 12px; }
       .num {
         width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: inline-grid; place-items: center;
-        font-size: 12.5px; font-weight: 700; border: 1.5px solid var(--border-strong); color: var(--muted);
+        font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; border: 1.5px solid var(--border-strong); color: var(--muted);
         background: var(--surface); cursor: pointer; padding: 0;
       }
       .num:hover { border-color: var(--primary); color: var(--primary); }
       .step.current .num { border-color: var(--primary); color: var(--primary); }
-      .step.done .num { background: var(--pos); border-color: var(--pos); color: #fff; }
+      .step.done .num { background: var(--brand); border-color: var(--brand-strong); color: var(--brand-ink); }
       .step-toggle {
         flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; color: inherit;
         display: flex; align-items: center; gap: var(--sp-2);
       }
-      .step-toggle .tt { font-weight: 600; font-size: 14px; color: var(--text); }
+      .step-toggle .tt { font-weight: 500; font-size: var(--fs-base); color: var(--text); }
       .step.done .step-toggle .tt { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
-      .step-toggle .hn { font-size: 12.5px; color: var(--muted); }
+      .step-toggle .hn { font-size: var(--fs-xs); color: var(--muted); }
       .step-toggle .chev { margin-left: auto; color: var(--muted); transition: transform var(--dur-fast); flex-shrink: 0; }
       .step-toggle[aria-expanded='true'] .chev { transform: rotate(180deg); }
       .step-bd { padding: 0 12px 12px 50px; display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -104,16 +104,16 @@ interface NextAction {
       .who .nm { flex: 1 1 200px; min-width: 0; }
       .who .nm b { display: block; }
       .who .acts { display: flex; flex-wrap: wrap; gap: 6px; }
-      .script { white-space: pre-line; font-size: 13.5px; line-height: 1.5; }
+      .script { white-space: pre-line; font-size: var(--fs-base); line-height: 1.5; }
       .qs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-      .qs label { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+      .qs label { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-base); cursor: pointer; }
       .qs input { margin-top: 3px; }
       .qs .asked { color: var(--muted); text-decoration: line-through; }
 
       /* --- Respaldo --- */
-      .finding { font-size: 13px; line-height: 1.45; padding: 3px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+      .finding { font-size: var(--fs-sm); line-height: 1.45; padding: 3px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
       .finding .txt { flex: 1 1 260px; min-width: 0; }
-      .ev { font-size: 12.5px; padding: var(--sp-1) 0; overflow-wrap: anywhere; }
+      .ev { font-size: var(--fs-sm); padding: var(--sp-1) 0; overflow-wrap: anywhere; }
       .ev .sn { color: var(--muted); }
       .tabs { margin-bottom: var(--sp-3); }
     `,
@@ -144,7 +144,7 @@ interface NextAction {
           <h3>{{ intel.name || intel.commercial_name || ('RUC ' + intel.ruc) }}</h3>
           @if (intel.account_band) { <span class="badge" [class]="bandClass()" title="Banda de la cuenta">Banda {{ intel.account_band }}</span> }
           @if (intel.fit_score !== null && intel.fit_score !== undefined) {
-            <span class="badge blue" [title]="intel.fit_reason">Fit {{ intel.fit_score }}</span>
+            <span class="badge ai" [title]="intel.fit_reason">Fit {{ intel.fit_score }}</span>
           }
           @if (intel.domain) { <a class="link small" [href]="'https://' + intel.domain" target="_blank" rel="noopener">{{ intel.domain }} ↗</a> }
           <span class="spacer"></span>
@@ -267,7 +267,7 @@ interface NextAction {
                         }
                       }
                       @case ('open') {
-                        <div class="box accent script">{{ intel.suggested_approach }}</div>
+                        <div class="box ai script">{{ intel.suggested_approach }}</div>
                         <div><button class="btn sm" (click)="copy(intel.suggested_approach, 'Guion')">Copiar guion</button></div>
                       }
                       @case ('ask') {
@@ -285,7 +285,7 @@ interface NextAction {
                       }
                       @case ('follow') {
                         <div class="text-sm">Si no contesta o te pide información, envía este correo corto y vuelve a intentar en 2 días hábiles.</div>
-                        <div class="box tint script">{{ emailDraft() }}</div>
+                        <div class="box ai script">{{ emailDraft() }}</div>
                         <div class="row sm">
                           @if (bestEmailContact(); as ec) {
                             <a class="btn sm primary" [href]="mailto(ec)"><app-icon name="mail" [size]="13" /> Abrir en el correo ({{ ec.email }})</a>

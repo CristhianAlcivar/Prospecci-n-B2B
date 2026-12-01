@@ -61,6 +61,10 @@ class _RoutingRepo:
         return list(self._by_q.get(flt.q or flt.sector, []))
 
     def count(self, flt):
+        if not (flt.q or flt.sector) and None not in self._by_q:
+            # Catalogue-wide probe ("is anything loaded?"): the stand-in is a
+            # loaded catalogue unless a test says otherwise.
+            return 1_000
         return len(self._by_q.get(flt.q or flt.sector, []))
 
 
@@ -981,3 +985,110 @@ def test_fake_llm_declares_itself_simulated():
     assert llm_is_simulated(_StubLLM("x")) is False
     assert is_simulated_text(fake.complete("hola")) is True
     assert is_simulated_text("Respuesta real") is False
+
+
+def test_empty_catalogue_says_so_instead_of_suggesting_fewer_filters():
+    """Base sin catálogo (instalación nueva o copia de pruebas): "prueba con
+    menos filtros" sería un mal consejo; hay que decir que la fuente falta."""
+    from app.application.agents.search_orchestrator import EC_EMPTY_NOTE
+
+    orch = SearchOrchestrator(FakeLLM(), _RoutingRepo({None: []}))  # nada cargado
+    res = orch.run("empresa de medicina prepagada")
+    assert res.primary.total == 0
+    assert "vacío" in res.answer and "ingest_supercias" in res.answer
+    assert "menos filtros" not in res.answer
+    assert res.primary.coverage == EC_EMPTY_NOTE
+    assert res.suggestions == []
+
+
+def test_catalogue_with_rows_keeps_the_usual_no_results_answer():
+    orch = SearchOrchestrator(FakeLLM(), _RoutingRepo({}))  # hay catálogo, nada coincide
+    res = orch.run("empresas de unicornios espaciales")
+    assert "vacío" not in res.answer and "No encontré" in res.answer
+
+
+# --- respaldo fuera del registro (Apollo / web) -------------------------------
+class _External:
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def search(self, filters):
+        self.calls.append(filters)
+        return self.result
+
+
+def test_no_registry_match_falls_back_to_apollo_and_web():
+    from app.application.dto.external import ProspectHit, ProspectSearchResult
+
+    ext = _External(
+        ProspectSearchResult(
+            hits=[
+                ProspectHit(name="Ana", title="Gerente General", company="Salud Total", company_domain="saludtotal.ec"),
+                ProspectHit(name="Luis", title="Gerente Comercial", company="Salud Total", company_domain="saludtotal.ec"),
+                ProspectHit(name="Confiamed", company="Confiamed", company_domain="confiamed.com.ec"),
+            ],
+            provider="apollo+scraping",
+        )
+    )
+    orch = SearchOrchestrator(FakeLLM(), _RoutingRepo({}), external_search=ext)
+    res = orch.run("empresa de medicina prepagada")
+
+    assert len(ext.calls) == 1 and "Ecuador" in ext.calls[0].org_locations[0]
+    ext_rows = res.primary.external
+    assert [c.name for c in ext_rows] == ["Salud Total", "Confiamed"]
+    assert ext_rows[0].contacts == 2 and ext_rows[0].domain == "saludtotal.ec"
+    assert "Fuera del registro" in res.answer and "Salud Total" in res.answer
+    assert "No están verificadas" in res.answer
+
+
+def test_registry_hits_never_trigger_the_external_search():
+    ext = _External(None)
+    repo = _RoutingRepo({"medicina_prepagada": [_company(name="SALUD SA")], "empresa de medicina prepagada": [_company(name="SALUD SA")]})
+    orch = SearchOrchestrator(FakeLLM(), repo, external_search=ext)
+    res = orch.run("empresa de medicina prepagada")
+    assert res.primary.total >= 1
+    assert ext.calls == []
+
+
+def test_unconfigured_external_source_is_explained():
+    from app.application.dto.external import ProspectSearchResult
+
+    ext = _External(ProspectSearchResult(provider="none", error="Define APOLLO_API_KEY"))
+    orch = SearchOrchestrator(FakeLLM(), _RoutingRepo({}), external_search=ext)
+    res = orch.run("empresa de medicina prepagada")
+    assert "APOLLO_API_KEY" in res.answer
+    assert res.primary.external == []
+
+
+def test_offline_sentence_naming_a_sector_retries_by_ciiu_when_text_finds_nothing():
+    """"empresas de salud y atencion medica" sin plan del LLM: la frase literal
+    no coincide con ninguna actividad del registro, pero nombra el sector
+    Salud → se reintenta por sus códigos CIIU en vez de responder 0."""
+    message = "empresas de salud y atencion medica"
+    clinic = _company("HOSPITAL METROPOLITANO SA", ruc="1790000000001")
+    repo = _RoutingRepo({message: [], "salud": [clinic]})
+    orch = SearchOrchestrator(_FailingLLM("no es json"), repo)
+
+    out = orch.run(message)
+
+    t = out.primary
+    assert t.total == 1
+    assert t.filter.sector == "salud"
+    assert t.filter.q is None
+    assert "Q862" in t.filter.ciiu_prefixes
+    assert any("sector Salud" in n for n in t.notes)
+
+
+def test_sector_retry_keeps_a_literal_match():
+    """Si el texto ya encontró algo (p. ej. una empresa por su nombre), no se
+    cambia a búsqueda por sector."""
+    message = "clinica kennedy"
+    row = _company("CLINICA KENNEDY SA", ruc="0990000000001")
+    repo = _RoutingRepo({message: [row], "salud": [_company(), _company()]})
+    orch = SearchOrchestrator(_FailingLLM("no es json"), repo)
+
+    t = orch.run(message).primary
+
+    assert t.total == 1
+    assert t.filter.sector is None

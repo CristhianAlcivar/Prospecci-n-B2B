@@ -1,0 +1,46 @@
+/* ==========================================================================
+   Tabla de resultados del descubrimiento (app-discovery-results)
+   ========================================================================== */
+.dr-table th {
+  font: 500 11px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+  background: var(--surface-2); border-bottom: 1px solid var(--border); padding-top: 12px; padding-bottom: 12px;
+}
+.dr-table th .sort { text-transform: inherit; letter-spacing: inherit; }
+.dr-table td { padding-top: 12px; padding-bottom: 12px; }
+.dr-table tbody tr:hover { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--brand); }
+.dr-table tbody tr.selected { background: var(--brand-soft); }
+
+/* Empresa: avatar con iniciales + nombre + RUC */
+.dr-co { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dr-co-txt { min-width: 0; }
+.dr-av {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  font: 600 13px/1 var(--font-display); letter-spacing: 0.02em;
+  background: var(--stage-descubrimiento-bg); color: var(--stage-descubrimiento);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+.dr-av[data-tone='sky']    { background: var(--stage-calificacion-bg); color: var(--stage-calificacion); }
+.dr-av[data-tone='teal']   { background: var(--stage-contacto-bg);     color: var(--stage-contacto); }
+.dr-av[data-tone='violet'] { background: var(--stage-reunion-bg);      color: var(--stage-reunion); }
+.dr-av[data-tone='amber']  { background: var(--stage-propuesta-bg);    color: var(--stage-propuesta); }
+.dr-av[data-tone='orange'] { background: var(--stage-negociacion-bg);  color: var(--stage-negociacion); }
+.dr-av[data-tone='green']  { background: var(--stage-ganada-bg);       color: var(--stage-ganada); }
+.dr-table .cell-sub.mono { font-size: 11px; letter-spacing: 0.02em; color: var(--muted-2); margin-top: 1px; }
+
+/* Ventas: cifra + barrita relativa a la mayor de la página */
+.dr-money { font: 600 var(--fs-base)/1.2 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.dr-mbar { display: block; margin: 5px 0 0 auto; width: 84px; height: 4px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.dr-mbar i { display: block; height: 100%; margin-left: auto; border-radius: inherit; background: linear-gradient(90deg, var(--ai-border), var(--ai)); }
+
+/* Afinidad: cifra + medidor + nivel */
+.dr-aff { display: inline-grid; grid-template-columns: auto 64px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; --t: var(--neu-solid); --t-ink: var(--neu); }
+.dr-aff[data-tier='alta']  { --t: var(--brand-strong); --t-ink: var(--brand-strong); }
+.dr-aff[data-tier='media'] { --t: var(--warn-solid); --t-ink: var(--warn); }
+.dr-aff b { grid-row: 1 / 3; font: 700 20px/1 var(--font-display); color: var(--t-ink); font-variant-numeric: tabular-nums; }
+.dr-aff-track { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.dr-aff-track i { display: block; height: 100%; border-radius: inherit; background: var(--t); }
+.dr-aff small { font: 500 10.5px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--t-ink); }
+
+/* Acción principal de la fila */
+.dr-go { color: var(--ai-ink); border-color: var(--ai-border); background: var(--ai-soft); gap: 6px; font-weight: 600; }
+.dr-go:hover:not(:disabled) { background: var(--ai); border-color: var(--ai); color: #fff; }

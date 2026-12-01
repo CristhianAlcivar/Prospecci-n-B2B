@@ -32,7 +32,11 @@ async def lifespan(app: FastAPI):
     # Weekly company-qualification pipeline (in-app scheduler).
     scheduler_task = None
     if settings.company_pipeline_enabled:
-        scheduler_task = asyncio.create_task(run_pipeline_scheduler(container))
+        # Reads app.state.container each tick: a change saved from the view
+        # (new keys, new models) reaches the weekly pipeline too.
+        scheduler_task = asyncio.create_task(
+            run_pipeline_scheduler(lambda: app.state.container)
+        )
 
     yield
 

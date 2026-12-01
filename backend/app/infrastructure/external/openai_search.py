@@ -51,7 +51,9 @@ class OpenAIWebSearch:
             raise RuntimeError(
                 "openai not installed. `pip install -r requirements-optional.txt`"
             ) from exc
-        self._client = OpenAI(api_key=api_key, timeout=timeout)
+        from ..llm.openai_llm import openai_base_url
+
+        self._client = OpenAI(api_key=api_key, timeout=timeout, base_url=openai_base_url())
         self._model = model
 
     def results(self, query: str, *, limit: int = 5) -> list[dict]:

@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from ..controllers.companies_controller import CompaniesController
 from ..schemas.companies import (
     BringContactsOut,
+    BuyingCommitteeOut,
+    FillGapsOut,
     CompanyContactOut,
     CompanyEnrichOut,
     CompanyPeopleOut,
@@ -192,6 +194,29 @@ def get_company_people(
     return ctrl.people(company_id)
 
 
+@router.get("/companies/{company_id}/buying-committee", response_model=BuyingCommitteeOut)
+def get_buying_committee(
+    company_id: str,
+    product: str | None = Query(None, description="Clave del producto (products.yaml)"),
+    ctrl: CompaniesController = Depends(get_companies_controller),
+):
+    """Mapa de decisores: rol de compra de cada persona conocida para el
+    producto, huecos del comité, primer contacto sugerido y organigrama
+    ESTIMADO (agrupado por área y nivel). No llama a proveedores."""
+    return ctrl.buying_committee(company_id, product)
+
+
+@router.post("/companies/{company_id}/buying-committee/fill-gaps", response_model=FillGapsOut)
+def fill_buying_committee_gaps(
+    company_id: str,
+    product: str | None = Query(None, description="Clave del producto (products.yaml)"),
+    ctrl: CompaniesController = Depends(get_companies_controller),
+):
+    """Busca en Apollo solo los cargos de los roles vacíos del comité y los
+    suma a la plantilla. No revela correos ni teléfonos."""
+    return ctrl.fill_committee_gaps(company_id, product)
+
+
 @router.get("/companies/{company_id}/contacts", response_model=list[CompanyContactOut])
 def get_company_contacts(
     company_id: str,
@@ -249,11 +274,15 @@ def generate_account_brief(
 @router.post("/companies/{company_id}/outreach", response_model=TargetCompanyOut)
 def generate_account_outreach(
     company_id: str,
+    person_id: str | None = Query(None, description="Destinatario (persona de la plantilla)"),
+    product: str | None = Query(None, description="Producto para el rol en el comité"),
     ctrl: CompaniesController = Depends(get_companies_controller),
 ):
     """Generate the first-contact outreach (consultative email + LinkedIn
-    message + call script), personalized by industry, from the brief."""
-    return ctrl.outreach(company_id)
+    message + call script) from the brief, addressed to one person of the
+    buying committee (by default the suggested first contact) with the angle
+    of their role, and reviewed by the quality validator."""
+    return ctrl.outreach(company_id, person_id, product)
 
 
 @router.post("/companies/{company_id}/signals", response_model=TargetCompanyOut)

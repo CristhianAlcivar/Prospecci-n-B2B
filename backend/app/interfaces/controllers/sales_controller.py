@@ -6,11 +6,19 @@ from ...container import Container
 from ...domain.clock import utcnow
 from ...domain.entities.sales_activity import SalesActivity
 from ...domain.entities.sales_project import SalesProject
+from ...domain.entities.sales_target import SalesTarget
 from ...domain.entities.sales_task import SalesTask
+from ...domain.services.sales_process import DEFAULT_PROJECT_PROBABILITY
 from ..schemas.sales import (
     AccountCardOut,
     AccountSalesOut,
     ActivityCreatedOut,
+    ForecastLineOut,
+    ForecastMonthOut,
+    ForecastOut,
+    ForecastPeriodOut,
+    TargetOut,
+    TargetUpsertRequest,
     ActivityCreateRequest,
     ActivityOut,
     InterpretOut,
@@ -155,6 +163,7 @@ class SalesController:
             start_date=body.start_date,
             end_date=body.end_date,
             owner=body.owner,
+            probability=body.probability,
             actor=self._actor,
         )
         return ProjectOut.from_entity(project, company_name=self._company_name(company_id))
@@ -184,6 +193,57 @@ class SalesController:
             ProjectOut.from_entity(p, company_name=names.get(p.company_id, "")) for p in items
         ]
 
+    # --- forecast and goals -----------------------------------------
+    def forecast(self, period: str | None = None) -> ForecastOut:
+        f = self._c.sales_forecast_uc.forecast(self._ws, period)
+        names = self._names(f.deals + f.slipped)
+
+        def out(p: SalesProject) -> ProjectOut:
+            return ProjectOut.from_entity(p, company_name=names.get(p.company_id, ""))
+
+        return ForecastOut(
+            period=ForecastPeriodOut(
+                key=f.period.key,
+                kind=f.period.kind,
+                start=f.period.start,
+                end=f.period.end,
+                previous=f.previous,
+                next=f.next,
+            ),
+            today=f.today,
+            team=ForecastLineOut.from_line(f.team),
+            owners=[ForecastLineOut.from_line(ln) for ln in f.owners],
+            months=[
+                ForecastMonthOut(
+                    year=m.year, month=m.month, target=m.target, won=m.won, weighted=m.weighted
+                )
+                for m in f.months
+            ],
+            deals=[out(p) for p in f.deals],
+            slipped=[out(p) for p in f.slipped],
+            undated_count=f.undated_count,
+            undated_amount=f.undated_amount,
+            avg_won_deal=f.avg_won_deal,
+            avg_cycle_days=f.avg_cycle_days,
+            sellers=f.sellers,
+            default_probabilities=dict(DEFAULT_PROJECT_PROBABILITY),
+        )
+
+    def list_targets(self, year: int) -> list[TargetOut]:
+        return [_target_out(t) for t in self._c.sales_forecast_uc.list_targets(self._ws, year)]
+
+    def set_target(self, body: TargetUpsertRequest) -> TargetOut | None:
+        target = self._c.sales_forecast_uc.set_target(
+            self._ws,
+            owner=body.owner,
+            year=body.year,
+            month=body.month,
+            amount=body.amount,
+            currency=body.currency,
+            actor=self._actor,
+        )
+        return _target_out(target) if target else None
+
     # --- assistant --------------------------------------------------
     def interpret(self, company_id: str, text: str) -> InterpretOut:
         result = self._c.interpret_sales_note_uc.execute(self._ws, company_id, text)
@@ -198,3 +258,15 @@ class SalesController:
         return self._c.target_companies_repo.names(
             self._ws, [item.company_id for item in items]
         )
+
+
+def _target_out(t: SalesTarget) -> TargetOut:
+    return TargetOut(
+        owner=t.owner,
+        year=t.year,
+        month=t.month,
+        amount=t.amount,
+        currency=t.currency,
+        updated_by=t.updated_by,
+        updated_at=t.updated_at,
+    )

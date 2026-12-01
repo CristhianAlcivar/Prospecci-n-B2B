@@ -18,6 +18,7 @@ numpy>=1.26                   # embedding math / cosine similarity
 # --- Auth: JWT access tokens + password hashing ---
 PyJWT>=2.8                    # encode/decode HS256 access tokens
 bcrypt>=4.1                   # password hashing (prebuilt wheels on Windows)
+cryptography>=42              # cifrado de las claves de proveedores guardadas desde la vista
 
 # Agent orchestration. The ProspectingGraph degrades gracefully
 # to a built-in sequential runner if this import is unavailable.

@@ -135,11 +135,12 @@ const LANE_LIMIT = 5;
               <div class="board">
                 @for (s of openStages; track s.key) {
                   <section class="col {{ stageCls(s.key) }}" [class.over]="overStage === s.key" [class.dim]="stage && stage !== s.key"
+                    [class.empty]="!group(s.key).length"
                     [attr.aria-label]="s.label" (dragover)="allowDrop($event, s.key)" (dragleave)="leave($event, s.key)" (drop)="drop($event, s.key)">
                     <header class="chd">
                       <span class="dot" aria-hidden="true"></span>
                       <span class="cl">{{ s.label }}</span>
-                      <span class="badge {{ stageCls(s.key) }}">{{ group(s.key).length }}</span>
+                      <span class="cnt">{{ group(s.key).length }}</span>
                     </header>
                     @if (amount(s.key) > 0) { <div class="camt">{{ money(amount(s.key)) }}</div> }
                     <div class="clist">
@@ -162,7 +163,7 @@ const LANE_LIMIT = 5;
                       <header class="chd">
                         <span class="dot" aria-hidden="true"></span>
                         <span class="cl">{{ s.label }}</span>
-                        <span class="badge {{ stageCls(s.key) }}">{{ group(s.key).length }}</span>
+                        <span class="cnt">{{ group(s.key).length }}</span>
                       </header>
                       @if (amount(s.key) > 0) { <div class="camt">{{ money(amount(s.key)) }}</div> }
                       <div class="clist">
@@ -221,28 +222,28 @@ const LANE_LIMIT = 5;
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
         .kpi-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
         :host ::ng-deep .kpi-grid .kpi { padding: 10px 12px 12px; }
-        :host ::ng-deep .kpi-grid .kpi .value { font-size: 22px; margin-top: 4px; }
-        :host ::ng-deep .kpi-grid .kpi .delta { margin-top: 4px; font-size: 11.5px; }
+        :host ::ng-deep .kpi-grid .kpi .value { font-size: var(--fs-xl); margin-top: 4px; }
+        :host ::ng-deep .kpi-grid .kpi .delta { margin-top: 4px; font-size: var(--fs-xs); }
       }
       .guide { display: flex; gap: var(--sp-3) var(--sp-4); align-items: center; flex-wrap: wrap; padding: 12px 16px;
         border-radius: var(--radius); border: 1px solid var(--primary-border); background: var(--primary-soft);
-        color: var(--primary-700); font-size: 13.5px; }
+        color: var(--primary-700); font-size: var(--fs-sm); }
 
       /* ---- embudo ---- */
       .funnel-wrap { container-type: inline-size; }
       .funnel { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
       .fstep { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0;
         padding: 8px 10px 9px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
-        transition: border-color var(--dur-fast), background var(--dur-fast); }
-      .fstep:hover { border-color: var(--tone-solid); }
+        transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+      .fstep:hover { transform: translateY(-1px); border-color: var(--tone-solid); }
       .fstep:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
       .fstep.on { border-color: var(--tone-solid); background: var(--tone-bg); box-shadow: inset 0 0 0 1px var(--tone-solid); }
       .fstep.on .fl { color: var(--tone); }
       .fstep.over { border-color: var(--primary); background: var(--primary-soft); }
-      .fl { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+      .fl { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); }
       .fn { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-      .fn b { font: 650 20px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
-      .fa { font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fn b { font: 700 var(--fs-xl)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+      .fa { font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .fstep .meter { height: 4px; }
       @container (max-width: 760px) {
         .funnel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -251,40 +252,56 @@ const LANE_LIMIT = 5;
       .sort { display: inline-flex; align-items: center; gap: 8px; }
       .sort .select { width: auto; }
 
-      /* ---- tablero: 6 columnas abiertas + carril de cerradas, sin scroll horizontal ---- */
-      .board-wrap { container-type: inline-size; }
-      .board { display: grid; gap: 8px; align-items: start; grid-template-columns: repeat(6, minmax(0, 1fr)) 156px; }
-      /* columna: filete superior y punto del color de su etapa; el fondo sigue neutro para que las tarjetas manden */
-      .col { background: var(--surface-3); border: 1px solid var(--border); border-top: 3px solid var(--tone-solid, var(--border));
-        border-radius: var(--radius); min-width: 0; transition: border-color var(--dur-fast), background var(--dur-fast), opacity var(--dur-fast); }
+      /* ---- tablero: columnas con ancho cómodo; si no caben, el tablero se desplaza en horizontal (no la página) ---- */
+      .board-wrap { container-type: inline-size; overflow-x: auto; margin: 0 -4px; padding: 0 4px 6px;
+        scrollbar-width: thin; scroll-snap-type: x proximity; }
+      .board { display: flex; gap: 10px; align-items: flex-start; }
+      /* columna: fondo suave, barra superior del color de la etapa y cabecera limpia; las tarjetas mandan */
+      .col { position: relative; flex: 1 1 220px; min-width: 0; background: var(--surface-2); border: 1px solid var(--border);
+        border-radius: var(--radius-lg); scroll-snap-align: start;
+        transition: border-color var(--dur-fast), background var(--dur-fast), opacity var(--dur-fast), flex-basis var(--dur-fast); }
+      .col::before { content: ''; position: absolute; inset: -1px -1px auto; height: 3px; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        background: var(--tone-solid, var(--border-strong)); }
+      /* etapas vacías: carril vertical estrecho (sigue aceptando tarjetas), para dejar el sitio a las que tienen cuentas */
+      .col.empty { flex: 0 0 46px; align-self: stretch; min-width: 46px; min-height: 220px; display: flex; flex-direction: column; }
+      .col.empty .chd { writing-mode: vertical-rl; padding: 12px 0 10px; align-self: center; gap: 8px; }
+      .col.empty .cl { overflow: visible; color: var(--text-2); font-weight: 500; }
+      .col.empty .cnt { writing-mode: horizontal-tb; color: var(--muted-2); }
+      .col.empty .clist { flex: 1; padding: 0 6px 6px; min-height: 0; }
+      .col.empty .cempty { flex: 1; padding: 0; font-size: 0; border-color: transparent; }
+      .col.empty:hover { border-color: var(--border-strong); }
+      .col.empty.over .cempty { border-color: var(--primary); }
       .col.dim { opacity: 0.55; }
       .col.over { border-color: var(--primary); background: var(--primary-soft); opacity: 1; }
-      .chd { padding: 8px 10px 4px; display: flex; align-items: center; gap: 6px; }
-      .cl { font-weight: 650; font-size: 12.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .chd .badge { padding: 0 7px; }
-      .camt { padding: 0 10px; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-      .clist { padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 56px; }
-      .cempty { color: var(--muted); font-size: 12px; text-align: center; padding: 10px 4px; border: 1px dashed var(--border-strong);
-        border-radius: var(--radius-md); }
-      .lane { display: flex; flex-direction: column; gap: 8px; min-width: 0; position: sticky; top: 80px; }
-      .col.closed { background: var(--tone-bg); border-color: var(--tone-border); border-top-color: var(--tone-solid); }
+      .chd { padding: 12px 12px 6px; display: flex; align-items: center; gap: 7px; }
+      .chd .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--tone-solid, var(--muted)); }
+      .cl { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-sm); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cnt { flex-shrink: 0; min-width: 22px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill); display: grid; place-items: center;
+        font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2);
+        background: var(--surface); border: 1px solid var(--border); }
+      .camt { padding: 0 12px; margin-top: -2px; font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+      .clist { padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 52px; }
+      .cempty { color: var(--muted-2); font-size: var(--fs-xs); text-align: center; padding: 14px 6px; border: 1.5px dashed var(--border);
+        border-radius: var(--radius-md); transition: border-color var(--dur-fast), color var(--dur-fast); }
+      .col.over .cempty { border-color: var(--primary); color: var(--primary); }
+      .lane { display: flex; flex-direction: column; gap: 10px; flex: 0 0 168px; min-width: 0; }
+      .board > .col:not(.empty) { min-width: 220px; }
+      .col.closed { flex: none; background: var(--tone-bg); border-color: var(--tone-border, var(--border)); }
       .col.closed .cl { color: var(--tone); }
+      .col.closed .cnt { color: var(--tone); border-color: var(--tone-border, var(--border)); }
       .col.closed.over { border-color: var(--primary); background: var(--primary-soft); }
-      .col.closed .clist { padding: 6px; gap: 5px; min-height: 44px; }
+      .col.closed .clist { padding: 4px 6px 6px; gap: 6px; min-height: 44px; }
+      .col.closed .cempty { border-color: var(--tone-border, var(--border)); color: var(--tone); opacity: 0.8; }
 
-      /* 1024 px y tablets: 3 columnas por fila y las cerradas como fila aparte */
-      @container (max-width: 1040px) {
-        .board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-        .lane { grid-column: 1 / -1; flex-direction: row; position: static; }
-        .lane > .col { flex: 1 1 0; }
-        .lane .clist { flex-direction: row; flex-wrap: wrap; }
-        .lane .clist > * { flex: 1 1 180px; max-width: 260px; }
-      }
-      /* móvil: una columna; las vacías se quedan en su cabecera */
+      /* móvil: una columna apilada; las vacías se quedan en su cabecera */
       @container (max-width: 600px) {
-        .board { grid-template-columns: minmax(0, 1fr); }
-        .lane { flex-direction: column; }
-        .lane .clist > * { max-width: none; }
+        .board { flex-direction: column; align-items: stretch; min-width: 0; }
+        .col, .col.empty, .lane { flex: none; }
+        .board > .col:not(.empty) { min-width: 0; }
+        .col.empty { min-height: 0; display: block; }
+        .col.empty .chd { writing-mode: horizontal-tb; padding: 12px 12px 6px; align-self: auto; }
+        .col.empty .clist { padding: 6px 8px 8px; }
+        .col.empty .cempty { font-size: var(--fs-xs); border-color: var(--border); }
         .col .cempty { padding: 6px; }
       }
     `,

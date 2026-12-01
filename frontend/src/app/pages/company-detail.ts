@@ -19,8 +19,9 @@ import { avatarClass, bandClass } from '../core/tones';
 import { Icon } from '../shared/icon';
 import { AccountSalesPanel } from '../shared/account-sales-panel';
 import { StateBlock } from '../shared/state-block';
+import { DecisionMap } from '../shared/decision-map';
 
-type Tab = 'brief' | 'outreach' | 'overview' | 'people' | 'finance' | 'contacts' | 'evidence' | 'seguimiento';
+type Tab = 'brief' | 'outreach' | 'overview' | 'people' | 'decisores' | 'finance' | 'contacts' | 'evidence' | 'seguimiento';
 
 /**
  * Rosters and contacts carry Ecuadorian names and titles as recorded ("Martínez",
@@ -41,26 +42,42 @@ function norm(v: string): string {
  */
 @Component({
   selector: 'app-company-detail',
-  imports: [FormsModule, RouterLink, StateBlock, AccountSalesPanel, Icon],
+  imports: [FormsModule, RouterLink, StateBlock, AccountSalesPanel, Icon, DecisionMap],
   styles: [
     `
+      /* Flujo de agentes que produjo el primer contacto (traza del orquestador). */
+      .agent-flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+      .af-node { flex: 0 0 auto; min-width: 150px; max-width: 220px; border: 1px solid var(--ai-border);
+        background: var(--surface); border-radius: var(--radius-sm); padding: var(--sp-2) 10px; box-shadow: var(--shadow-xs); }
+      .af-agent { font-weight: 600; font-size: var(--fs-xs); display: flex; align-items: center; gap: 5px; color: var(--ai-ink); text-transform: capitalize; }
+      .af-model { font-size: var(--fs-xs); font-family: var(--font-mono); color: var(--text-2); margin: 2px 0; word-break: break-all; }
+      .af-detail { font-size: var(--fs-xs); color: var(--muted); }
+      .af-link { flex: 0 0 22px; align-self: center; height: 2px; background: var(--ai-border); }
+      .q-issues { margin: 6px 0 0 18px; padding: 0; font-size: var(--fs-xs); }
+      .q-issues li.err { color: var(--neg); }
+      @media (max-width: 640px) {
+        .agent-flow { flex-direction: column; }
+        .af-node { max-width: none; }
+        .af-link { width: 2px; height: 12px; flex-basis: 12px; align-self: flex-start; margin-left: 18px; }
+      }
       /* Letra de la cuenta (A+, A, B, C): el dato protagonista del brief. */
       .band {
         display: inline-block; min-width: 76px; padding: 14px 18px; border-radius: var(--radius);
-        font-size: 34px; font-weight: 800; line-height: 1; border: 1px solid transparent;
+        font-family: var(--font-display); font-variant-numeric: tabular-nums;
+        font-size: var(--fs-metric); font-weight: 700; line-height: 1; border: 1px solid transparent;
       }
       .band { color: var(--tone, var(--muted)); background: var(--tone-bg, var(--surface-2)); border-color: var(--tone-border, var(--border)); }
 
       /* Borradores de primer contacto: conservan los saltos de línea del texto. */
-      .msg-body { white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+      .msg-body { white-space: pre-wrap; font-size: var(--fs-base); line-height: 1.55; overflow-wrap: anywhere; }
 
       /* Fuentes leídas por el scraping. */
       .ev { border-left: 2px solid var(--border); padding: 2px 0 2px var(--sp-3); }
       .ev + .ev { margin-top: var(--sp-3); }
-      .ev-t { font-size: 13.5px; font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+      .ev-t { font-size: var(--fs-base); font-weight: 500; color: var(--primary); overflow-wrap: anywhere; }
       .ev-t:hover { text-decoration: underline; }
-      .ev-u { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
-      .ev-s { font-size: 12.5px; color: var(--text-2); margin-top: var(--sp-1); line-height: 1.45; }
+      .ev-u { font-size: var(--fs-xs); font-family: var(--font-mono); color: var(--muted); margin-top: 1px; }
+      .ev-s { font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--sp-1); line-height: 1.45; }
 
       /* Fictitious rows must read as "do not touch" BEFORE the vendor parses
          the source column: red tint + a red rail on the name cell. The :hover
@@ -75,7 +92,7 @@ function norm(v: string): string {
       table.tbl tbody tr.trail td { background: var(--surface-2); }
 
       /* Cifras financieras: suelen ser rangos largos ("$10M–$50M"), no caben a 28px. */
-      .kpi .value.fit { font-size: var(--fs-xl); overflow-wrap: anywhere; }
+      .kpi .value.fit { font-size: var(--fs-xl); overflow-wrap: anywhere; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
     `,
   ],
   template: `
@@ -160,6 +177,7 @@ function norm(v: string): string {
             <button class="tab" [class.on]="tab === 'people'" (click)="tab = 'people'">
               Empleados <span class="n">{{ people.length || company.people_count }}</span>
             </button>
+            <button class="tab" [class.on]="tab === 'decisores'" (click)="tab = 'decisores'">Mapa de decisores</button>
             <button class="tab" [class.on]="tab === 'finance'" (click)="tab = 'finance'">Finanzas</button>
             <button class="tab" [class.on]="tab === 'contacts'" (click)="tab = 'contacts'">
               Contactos <span class="n">{{ contacts.length || company.contact_count }}</span>
@@ -183,7 +201,7 @@ function norm(v: string): string {
                 <div class="bd">
                   <div class="text-center">
                     <div class="band {{ bandCls(company.account_band) }}">{{ company.account_band || '—' }}</div>
-                    <div class="muted small tabular mt-2">{{ company.account_score ?? '—' }}/100</div>
+                    <div class="muted small tabular mono mt-2">{{ company.account_score ?? '—' }}/100</div>
                   </div>
                   <div class="stack md mt-4">
                     @for (b of breakdownRows(); track b.label) {
@@ -203,10 +221,10 @@ function norm(v: string): string {
                 </div>
               </div>
 
-              <div class="card">
+              <div class="card ai">
                 <div class="hd">
                   <h3>Hipótesis consultiva</h3><div class="spacer"></div>
-                  <button class="btn sm primary" (click)="generateBrief()" [disabled]="briefing">
+                  <button class="btn sm ai" (click)="generateBrief()" [disabled]="briefing">
                     @if (briefing) { <span class="spinner"></span> Generando… }
                     @else { <app-icon [name]="company.brief_generated_at ? 'refresh' : 'sparkles'" /> {{ company.brief_generated_at ? 'Regenerar' : 'Generar hipótesis' }} }
                   </button>
@@ -231,7 +249,7 @@ function norm(v: string): string {
             <div class="card">
               <div class="hd">
                 <h3>Señales de compra</h3><div class="spacer"></div>
-                <button class="btn sm" (click)="detectSignals()" [disabled]="detectingSignals">
+                <button class="btn sm ai" (click)="detectSignals()" [disabled]="detectingSignals">
                   @if (detectingSignals) { <span class="spinner"></span> Detectando… }
                   @else { <app-icon [name]="company.signals_checked_at ? 'refresh' : 'search'" /> {{ company.signals_checked_at ? 'Actualizar señales' : 'Detectar señales' }} }
                 </button>
@@ -265,7 +283,7 @@ function norm(v: string): string {
             <div class="card">
               <div class="hd">
                 <h3>Primer contacto</h3><div class="spacer"></div>
-                <button class="btn sm primary" (click)="generateOutreach()" [disabled]="outreaching">
+                <button class="btn sm ai" (click)="generateOutreach()" [disabled]="outreaching">
                   @if (outreaching) { <span class="spinner"></span> Generando… }
                   @else { <app-icon [name]="company.outreach_generated_at ? 'refresh' : 'sparkles'" /> {{ company.outreach_generated_at ? 'Regenerar' : 'Generar mensajes' }} }
                 </button>
@@ -273,6 +291,43 @@ function norm(v: string): string {
               <div class="bd">
                 @if (company.outreach_generated_at && company.outreach['email_body']) {
                   <div class="stack md">
+                    @if (company.outreach.recipient; as r) {
+                      <div class="alert info">
+                        <div><span class="alert-title">Para {{ r.name }}{{ r.title ? ' · ' + r.title : '' }} — {{ r.role_label }}{{ r.product_name ? ' · ' + r.product_name : '' }}</span>
+                          <div class="small">Ángulo: {{ r.angle }}</div>
+                        </div>
+                        <button class="btn sm" (click)="tab = 'decisores'">Cambiar destinatario</button>
+                      </div>
+                    }
+                    @if (company.outreach.trace?.length) {
+                      <div class="agent-flow" aria-label="Agentes que produjeron estos mensajes">
+                        @for (s of company.outreach.trace; track $index; let last = $last) {
+                          <div class="af-node" [title]="s.detail">
+                            <div class="af-agent"><app-icon name="check-circle" [size]="13" /> {{ s.agent }}</div>
+                            <div class="af-model mono">{{ s.model }}</div>
+                            <div class="af-detail">{{ s.detail }}</div>
+                          </div>
+                          @if (!last) { <div class="af-link" aria-hidden="true"></div> }
+                        }
+                      </div>
+                    }
+                    @if (company.outreach.quality; as q) {
+                      <div class="box ai">
+                        <div class="row sm between">
+                          <b>Validación de calidad</b>
+                          <span class="badge {{ qualityTone(q.verdict) }}">{{ q.verdict }} · {{ q.score }}/100</span>
+                        </div>
+                        <div class="small muted mt-1">Revisado por: {{ q.reviewed_by.join(' + ') }}</div>
+                        @if (q.issues.length) {
+                          <ul class="q-issues">
+                            @for (i of q.issues; track $index) {
+                              <li [class.err]="i.severity === 'error'"><b>{{ i.field }}</b>: {{ i.message }}
+                                @if (i.source !== 'reglas') { <span class="muted">({{ i.source }})</span> }</li>
+                            }
+                          </ul>
+                        } @else { <div class="small mt-1">Sin observaciones.</div> }
+                      </div>
+                    }
                     <div class="box">
                       <div class="row sm between mb-2"><b class="row xs nowrap"><span class="tone-chip sm tone-primary"><app-icon name="mail" /></span> Email inicial</b>
                         <button class="btn sm" (click)="copy(emailText(), 'email')">{{ copied === 'email' ? '✓ Copiado' : 'Copiar' }}</button>
@@ -400,7 +455,7 @@ function norm(v: string): string {
                 </div></div>
               </div>
 
-              <div class="card self-start"><div class="hd"><h3>Investigación IA</h3></div><div class="bd">
+              <div class="card ai self-start"><div class="hd"><h3>Investigación IA</h3></div><div class="bd">
                 @if (company.researched_at) {
                   <div class="stack md">
                     @if (company.fit_score !== null) {
@@ -507,6 +562,11 @@ function norm(v: string): string {
           }
 
           <!-- ============ FINANZAS ============ -->
+          @if (tab === 'decisores') {
+            <app-decision-map [companyId]="company.id" [refreshKey]="rosterVersion"
+              (reveal)="revealFromMap($event)" (write)="writeTo($event)" (rosterChanged)="loadPeople()" />
+          }
+
           @if (tab === 'finance') {
             <div class="kpi-grid">
               <div class="kpi"><div class="label">Facturación anual</div><div class="value fit">{{ company.annual_revenue || '—' }}</div></div>
@@ -568,7 +628,7 @@ function norm(v: string): string {
                 <h3>Contactos · decisores ({{ filteredContacts.length }}/{{ contacts.length }})</h3>
                 <div class="spacer"></div>
                 <input class="input sm maxw-sm" placeholder="Buscar por nombre, cargo, email…" [(ngModel)]="contactQuery" />
-                <button class="btn sm primary" (click)="bringContacts()" [disabled]="bringing">
+                <button class="btn sm ai" (click)="bringContacts()" [disabled]="bringing">
                   @if (bringing) { <span class="spinner"></span> Trayendo… }
                   @else { <app-icon name="zap" /> Traer contactos y correos }
                 </button>
@@ -650,7 +710,7 @@ function norm(v: string): string {
             <div class="card">
               <div class="hd">
                 <h3>Evidencia del scraping</h3><div class="spacer"></div>
-                <button class="btn sm primary" (click)="investigate()" [disabled]="investigating">
+                <button class="btn sm ai" (click)="investigate()" [disabled]="investigating">
                   @if (investigating) { <span class="spinner"></span> Investigando… }
                   @else { <app-icon [name]="company.evidence_collected_at ? 'refresh' : 'search'" /> {{ company.evidence_collected_at ? 'Volver a investigar' : 'Investigar con scraping' }} }
                 </button>
@@ -746,7 +806,7 @@ export class CompanyDetailPage implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     const t = this.route.snapshot.queryParamMap.get('tab') as Tab | null;
-    if (t && ['brief', 'outreach', 'overview', 'people', 'finance', 'contacts', 'evidence', 'seguimiento'].includes(t)) {
+    if (t && ['brief', 'outreach', 'overview', 'people', 'decisores', 'finance', 'contacts', 'evidence', 'seguimiento'].includes(t)) {
       this.tab = t;
     }
     if (!id) {
@@ -890,6 +950,37 @@ export class CompanyDetailPage implements OnInit {
     });
   }
 
+  /** Sube cada vez que cambia la plantilla, para que el mapa de decisores se recalcule. */
+  rosterVersion = 0;
+
+  /** «Escribirle» desde el mapa: mensaje dirigido a esa persona y a su rol. */
+  writeTo(ev: { personId: string; product: string }): void {
+    this.tab = 'outreach';
+    this.generateOutreach(ev.personId, ev.product);
+  }
+
+  qualityTone(v: string | undefined): string {
+    return v === 'aprobado' ? 'green' : v === 'rechazado' ? 'red' : 'warn';
+  }
+
+  /** «Revelar contacto» desde el mapa: reutiliza el enriquecimiento por persona. */
+  revealFromMap(personId: string): void {
+    if (!this.company || this.enrichingPerson) return;
+    this.enrichingPerson = personId;
+    this.api.enrichPerson(this.company.id, personId).subscribe({
+      next: (updated) => {
+        this.enrichingPerson = null;
+        this.people = this.people.map((x) => (x.id === updated.id ? updated : x));
+        this.rosterVersion++;
+        this.toast.success(updated.email ? `Contacto revelado: ${updated.name}` : `${updated.name}: el proveedor no tiene su correo`);
+      },
+      error: (e) => {
+        this.enrichingPerson = null;
+        this.toast.error(`No se pudo revelar el contacto: ${apiError(e)}`);
+      },
+    });
+  }
+
   expandedPeople = new Set<string>();
   toggle(id: string): void {
     if (this.expandedPeople.has(id)) this.expandedPeople.delete(id);
@@ -1002,6 +1093,7 @@ export class CompanyDetailPage implements OnInit {
       next: (r) => {
         this.people = r.items;
         this.loadingPeople = false;
+        this.rosterVersion++;
       },
       error: (e) => {
         this.toast.error(`No se pudieron cargar los empleados: ${apiError(e)}`);
@@ -1071,14 +1163,22 @@ export class CompanyDetailPage implements OnInit {
     });
   }
 
-  generateOutreach(): void {
+  generateOutreach(personId?: string, product?: string): void {
     if (!this.company) return;
     this.outreaching = true;
-    this.api.generateOutreach(this.company.id).subscribe({
+    // «Regenerar» mantiene destinatario y producto; desde el mapa se eligen otros.
+    const prev = this.company.outreach?.recipient;
+    const target = personId ?? prev?.person_id ?? undefined;
+    const prod = product ?? (personId ? undefined : prev?.product_key) ?? undefined;
+    this.api.generateOutreach(this.company.id, target, prod).subscribe({
       next: (c) => {
         this.outreaching = false;
         this.company = c;
-        this.toast.success('Mensajes listos: email, LinkedIn y guion de llamada');
+        const q = c.outreach?.quality;
+        const who = c.outreach?.recipient?.name;
+        this.toast.success(
+          `Mensajes listos${who ? ' para ' + who : ''}` + (q ? ` · calidad ${q.score}/100 (${q.verdict})` : ''),
+        );
         this.live.refresh(true);
       },
       error: (e) => {
@@ -1183,8 +1283,8 @@ export class CompanyDetailPage implements OnInit {
   }
 
   emailText(): string {
-    const o = this.company?.outreach || {};
-    return `Asunto: ${o['email_subject'] || ''}\n\n${o['email_body'] || ''}`;
+    const o = this.company?.outreach;
+    return `Asunto: ${o?.email_subject || ''}\n\n${o?.email_body || ''}`;
   }
 
   copy(text: string, key: string): void {
@@ -1255,6 +1355,7 @@ export class CompanyDetailPage implements OnInit {
     const m: Record<string, string> = {
       supercias: 'green',
       apollo: 'blue',
+      linkedin: 'blue',
       pipeline: 'green',
       web: 'amber',
       mock: 'red',
@@ -1265,6 +1366,7 @@ export class CompanyDetailPage implements OnInit {
     const m: Record<string, string> = {
       supercias: 'SuperCías · oficial',
       apollo: 'Apollo',
+      linkedin: 'LinkedIn',
       pipeline: 'Pipeline',
       web: 'Web (scraping)',
       mock: 'FICTICIO · no llamar',
@@ -1277,6 +1379,7 @@ export class CompanyDetailPage implements OnInit {
       supercias:
         'Representante legal inscrito en el registro oficial de la Superintendencia de Compañías. Es el dato más fiable que tenemos.',
       apollo: 'Persona real, obtenida de Apollo.io.',
+      linkedin: 'Persona real, obtenida de la página de LinkedIn de la empresa (vía Apify). Sin correo ni teléfono.',
       pipeline: 'Persona real, importada por el pipeline de leads.',
       web: 'Extraído de la web pública de la empresa — verifícalo antes de usarlo.',
       mock:

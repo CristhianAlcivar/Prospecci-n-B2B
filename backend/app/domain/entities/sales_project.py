@@ -9,6 +9,7 @@ from ..services.sales_process import (
     OPEN_PROJECT_STATUSES,
     PROJECT_STATUSES,
     WON_PROJECT_STATUSES,
+    win_probability,
 )
 from ..value_objects.enums import ProjectStatus
 from ..value_objects.identifiers import new_id
@@ -30,6 +31,8 @@ class SalesProject:
     start_date: date | None = None
     end_date: date | None = None
     owner: str = ""
+    # Manual win probability (0-100) while open; None = the status default.
+    probability: int | None = None
     id: str = field(default_factory=new_id)
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
@@ -45,6 +48,14 @@ class SalesProject:
     @property
     def is_won(self) -> bool:
         return self.status in WON_PROJECT_STATUSES
+
+    @property
+    def win_probability(self) -> int:
+        return win_probability(self.status, self.probability)
+
+    @property
+    def weighted_amount(self) -> float:
+        return (self.amount or 0.0) * self.win_probability / 100.0
 
     def set_status(self, status: str, *, when: datetime | None = None) -> None:
         """Closing statuses (ganado/perdido/entregado) stamp ``closed_at`` once;

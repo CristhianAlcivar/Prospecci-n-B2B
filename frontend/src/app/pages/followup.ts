@@ -115,7 +115,9 @@ const BUCKETS: { key: TaskBucket; label: string }[] = [
   styles: [
     `
       .tk { display: flex; gap: var(--sp-3); align-items: center; padding: 8px 10px; border: 1px solid var(--border);
-        border-radius: var(--radius-md); background: var(--surface); flex-wrap: wrap; }
+        border-radius: var(--radius-md); background: var(--surface); flex-wrap: wrap;
+        transition: box-shadow var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+      .tk:hover { box-shadow: var(--shadow); }
       /* vencida/hoy: franja izquierda del tono (el grupo ya es rojo/ámbar; sin rellenar cada fila) */
       .tk.late { border-color: var(--neg-border); box-shadow: inset 3px 0 0 var(--neg-solid); }
       .tk.today { border-color: var(--warn-border); box-shadow: inset 3px 0 0 var(--stage-propuesta-solid); }
@@ -123,9 +125,9 @@ const BUCKETS: { key: TaskBucket; label: string }[] = [
       .hd .badge { margin-left: auto; }
       .co { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--text-2); font-weight: 500; }
       .co:hover { color: var(--primary); }
-      .co .avatar.sm { width: 20px; height: 20px; font-size: 10.5px; }
+      .co .avatar.sm { width: 20px; height: 20px; font-size: var(--fs-xs); }
       .sumrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
-      .sumrow .badge { font-size: 12.5px; padding: 3px 10px; }
+      .sumrow .badge { font-size: var(--fs-xs); padding: 3px 10px; font-variant-numeric: tabular-nums; }
       .card + .card { margin-top: var(--sp-4); }
       .ai { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--border); }
       .ai:last-child { border-bottom: 0; }

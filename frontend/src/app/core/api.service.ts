@@ -4,6 +4,10 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import {
+  Integrations,
+  IntegrationTest,
+  BuyingCommittee,
+  FillGapsResult,
   AccountCard,
   AccountSales,
   ActivityCreated,
@@ -50,6 +54,8 @@ import {
   SalesSummary,
   SalesTask,
   ProjectInput,
+  Forecast,
+  SalesTarget,
   TaskInput,
   ResearchDashboard,
   SalesProfile,
@@ -182,6 +188,20 @@ export class ApiService {
   getCompanyContacts(id: string): Observable<CompanyContact[]> {
     return this.http.get<CompanyContact[]>(`${this.base}/companies/${id}/contacts`);
   }
+  getBuyingCommittee(companyId: string, product?: string): Observable<BuyingCommittee> {
+    let params = new HttpParams();
+    if (product) params = params.set('product', product);
+    return this.http.get<BuyingCommittee>(`${this.base}/companies/${companyId}/buying-committee`, { params });
+  }
+  fillCommitteeGaps(companyId: string, product?: string): Observable<FillGapsResult> {
+    let params = new HttpParams();
+    if (product) params = params.set('product', product);
+    return this.http.post<FillGapsResult>(
+      `${this.base}/companies/${companyId}/buying-committee/fill-gaps`,
+      {},
+      { params },
+    );
+  }
   enrichPerson(companyId: string, personId: string): Observable<CompanyPerson> {
     return this.http.post<CompanyPerson>(
       `${this.base}/companies/${companyId}/people/${personId}/enrich`,
@@ -200,8 +220,11 @@ export class ApiService {
   generateBrief(id: string): Observable<TargetCompany> {
     return this.http.post<TargetCompany>(`${this.base}/companies/${id}/brief`, {});
   }
-  generateOutreach(id: string): Observable<TargetCompany> {
-    return this.http.post<TargetCompany>(`${this.base}/companies/${id}/outreach`, {});
+  generateOutreach(id: string, personId?: string, product?: string): Observable<TargetCompany> {
+    let params = new HttpParams();
+    if (personId) params = params.set('person_id', personId);
+    if (product) params = params.set('product', product);
+    return this.http.post<TargetCompany>(`${this.base}/companies/${id}/outreach`, {}, { params });
   }
   detectSignals(id: string): Observable<TargetCompany> {
     return this.http.post<TargetCompany>(`${this.base}/companies/${id}/signals`, {});
@@ -306,6 +329,16 @@ export class ApiService {
   }
 
   // Catálogo de soluciones SETEINFO (productos, casos de uso, cargos).
+  // --- integraciones (claves y modelos) desde la vista: solo admin ---
+  integrations(): Observable<Integrations> {
+    return this.http.get<Integrations>(`${this.base}/settings/integrations`);
+  }
+  saveIntegrations(values: Record<string, string | boolean | null>): Observable<Integrations> {
+    return this.http.put<Integrations>(`${this.base}/settings/integrations`, { values });
+  }
+  testIntegration(provider: string): Observable<IntegrationTest> {
+    return this.http.post<IntegrationTest>(`${this.base}/settings/integrations/${provider}/test`, {});
+  }
   products(): Observable<ProductCatalog> {
     return this.http.get<ProductCatalog>(`${this.base}/products`);
   }
@@ -455,6 +488,13 @@ export class ApiService {
   }
   deleteProject(projectId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/sales/projects/${projectId}`);
+  }
+  salesForecast(period?: string): Observable<Forecast> {
+    return this.http.get<Forecast>(`${this.base}/sales/forecast`, { params: this.query({ period }) });
+  }
+  /** `amount` null o 0 elimina la meta (responde null). */
+  setSalesTarget(body: { owner: string; year: number; month: number; amount: number | null }): Observable<SalesTarget | null> {
+    return this.http.put<SalesTarget | null>(`${this.base}/sales/targets`, body);
   }
 
   // --- whatsapp (experimental) ---

@@ -43,15 +43,21 @@ function norm(v: string): string {
 
       /* Tarjeta de cada empresa investigada. */
       .fit-badge {
-        font-size: var(--fs-lg); font-weight: 800; min-width: 52px; text-align: center; flex-shrink: 0;
+        font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; min-width: 52px; text-align: center; flex-shrink: 0;
         padding: var(--sp-2) 6px; border-radius: var(--radius-md); line-height: 1.3;
         font-variant-numeric: tabular-nums; border: 1px solid transparent;
       }
       /* fit: ≥70 verde, 40-69 ámbar, <40 pizarra — nunca rojo (core/tones.ts) */
       .fit-badge { color: var(--tone, var(--muted)); background: var(--tone-bg, var(--surface-2)); border-color: var(--tone-border, var(--border)); }
       .rc-main { flex: 1 1 240px; min-width: 0; }
-      .rc-name { font-weight: 700; font-size: var(--fs-md); }
-      .rc-name:hover { color: var(--primary); }
+      .rc-name { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-md); color: var(--text); transition: color var(--dur-fast) var(--ease); }
+      .rc-name:hover { color: var(--ai-ink); }
+      .rc-card { transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+      .rc-card:hover { border-color: var(--ai-border); box-shadow: var(--shadow-ai); }
+      .rc-notes { border-left: 2px solid var(--ai-border); padding-left: var(--sp-3); }
+      .toggle { border-radius: var(--radius-sm); }
+      .toggle:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+      .evi-item a:hover { color: var(--ai-ink); }
       .rc-notes b { color: var(--text-2); }
 
       .toggle { display: inline-flex; align-items: center; gap: 4px; }
@@ -60,7 +66,7 @@ function norm(v: string): string {
       .evi-item { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
       .evi-item:first-child { padding-top: 0; }
       .evi-item:last-child { border-bottom: 0; padding-bottom: 0; }
-      .evi-item a:hover { color: var(--primary); text-decoration: underline; }
+      .evi-item a:hover { text-decoration: underline; }
     `,
   ],
   template: `
@@ -142,7 +148,7 @@ function norm(v: string): string {
 
             <div class="card">
               <div class="hd">
-                <span class="tone-chip tone-info" aria-hidden="true"><app-icon name="flask" /></span>
+                <span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="flask" /></span>
                 <h3>Investigaciones recientes</h3>
                 <span class="spacer"></span>
                 <span class="sub">generado {{ d.generated_at | date: 'short' }}</span>
@@ -166,7 +172,7 @@ function norm(v: string): string {
                 }
                 <div class="stack md">
                   @for (c of filteredRecent; track c.id) {
-                    <div class="box">
+                    <div class="box rc-card">
                       <div class="row top">
                         <div class="fit-badge {{ fitCls(c.fit_score) }}" title="Fit score">{{ c.fit_score ?? '—' }}</div>
                         <div class="rc-main">
@@ -197,16 +203,16 @@ function norm(v: string): string {
 
                       @if (c.evidence.length) {
                         <div class="mt-3">
-                          <button type="button" class="link text-sm fw-600 toggle" [attr.aria-expanded]="isOpen(c)" (click)="toggle(c)">
+                          <button type="button" class="link small fw-600 toggle" [attr.aria-expanded]="isOpen(c)" (click)="toggle(c)">
                             <app-icon name="chevron-down" [size]="14" class="chev" [class.open]="isOpen(c)" />
                             {{ isOpen(c) ? 'Ocultar' : 'Ver' }} fuentes consultadas ({{ c.evidence.length }})
                           </button>
                           @if (isOpen(c)) {
-                            <div class="box tint mt-2">
+                            <div class="box ai mt-2">
                               @for (e of c.evidence; track e.url) {
                                 <div class="evi-item">
                                   <div class="row sm nowrap top">
-                                    <span class="badge {{ e.source === 'web' ? 'tone-info' : 'tone-primary' }}"><app-icon [name]="e.source === 'web' ? 'globe' : 'building'" [size]="12" />{{ e.source === 'web' ? 'Web' : 'Sitio' }}</span>
+                                    <span class="badge {{ e.source === 'web' ? 'info' : 'ai' }}"><app-icon [name]="e.source === 'web' ? 'globe' : 'building'" [size]="12" />{{ e.source === 'web' ? 'Web' : 'Sitio' }}</span>
                                     <a class="grow fw-600 break" [href]="e.url" target="_blank" rel="noopener">{{ e.title || e.url }}</a>
                                   </div>
                                   @if (e.snippet) { <div class="muted small mt-1">{{ e.snippet }}</div> }

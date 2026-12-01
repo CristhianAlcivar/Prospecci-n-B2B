@@ -302,9 +302,29 @@ class SalesProjectModel(Base):
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    probability: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SalesTargetModel(Base):
+    """Monthly sales goal of a seller (``owner`` = the name projects carry)."""
+
+    __tablename__ = "sales_targets"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "owner", "year", "month", name="uq_sales_target"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    owner: Mapped[str] = mapped_column(String(200))
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    month: Mapped[int] = mapped_column(Integer)
+    amount: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    updated_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class SalesActivityModel(Base):
@@ -538,3 +558,18 @@ class SearchChatMessageModel(Base):
     content: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationSettingModel(Base):
+    """Valor de una integración guardado desde la vista de Configuración.
+
+    Global (no por workspace): son las claves del sistema. Los secretos se
+    guardan cifrados (``SecretBox``); el resto, en texto."""
+
+    __tablename__ = "integration_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)

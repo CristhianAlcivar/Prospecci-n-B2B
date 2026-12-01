@@ -102,3 +102,40 @@ def test_employee_extracts_history_and_socials():
         "current": True,
     }
     assert e.email_status == "verified"
+
+
+# --- targeted title search (buying-committee gaps) --------------------------
+def test_find_people_without_domain_never_searches(monkeypatch):
+    monkeypatch.setattr(
+        httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no net"))
+    )
+    out = _ADAPTER.find_people(domain="", name="X", titles=["Gerente de tecnología"])
+    assert out.employees == [] and "dominio" in (out.error or "")
+
+
+def test_find_people_filters_by_domain_and_titles(monkeypatch):
+    sent = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "people": [{"id": "p1", "name": "Luis Torres", "title": "Jefe de Sistemas"}],
+                "pagination": {"total_entries": 1},
+            }
+
+    def _post(url, headers=None, json=None, timeout=None):
+        sent["url"], sent["body"] = url, json
+        return _Resp()
+
+    monkeypatch.setattr(httpx, "post", _post)
+    out = _ADAPTER.find_people(
+        domain="acme.ec", name="Acme", titles=["Gerente de tecnología", "Jefe de sistemas"], limit=5
+    )
+    assert sent["url"].endswith("/mixed_people/api_search")
+    assert sent["body"]["q_organization_domains_list"] == ["acme.ec"]
+    assert sent["body"]["person_titles"] == ["Gerente de tecnología", "Jefe de sistemas"]
+    assert "reveal_personal_emails" not in sent["body"]  # buscar no revela
+    assert [e.name for e in out.employees] == ["Luis Torres"]

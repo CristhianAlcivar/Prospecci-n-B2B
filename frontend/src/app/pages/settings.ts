@@ -9,15 +9,16 @@ import { ToastService } from '../core/toast.service';
 import { apiError } from '../core/util';
 import { Icon } from '../shared/icon';
 import { StateBlock } from '../shared/state-block';
+import { IntegrationsPanel } from '../shared/integrations-panel';
 
 @Component({
   selector: 'app-settings',
-  imports: [StateBlock, FormsModule, Icon],
+  imports: [StateBlock, FormsModule, Icon, IntegrationsPanel],
   template: `
     <div class="topbar">
       <div>
         <h1>Configuración</h1>
-        <div class="sub">Estado de los proveedores, WhatsApp, usuarios del equipo y contexto comercial.</div>
+        <div class="sub">Proveedores e integraciones, WhatsApp, usuarios del equipo y contexto comercial.</div>
       </div>
     </div>
 
@@ -26,18 +27,18 @@ import { StateBlock } from '../shared/state-block';
         <div class="stack">
           <div class="grid cols-2">
             <div class="card">
-              <div class="hd"><span class="tone-chip tone-info" aria-hidden="true"><app-icon name="settings" /></span><h3>Proveedores</h3></div>
+              <div class="hd"><span class="tone-chip tone-primary" aria-hidden="true"><app-icon name="settings" /></span><h3>Proveedores</h3></div>
               <div class="bd stack md">
                 <dl class="dl">
                   <dt>Entorno</dt><dd><span class="badge tone-primary">{{ health?.environment }}</span></dd>
-                  <dt>Modelo de lenguaje</dt><dd><span class="tag">{{ health?.llm_provider }}</span></dd>
+                  <dt>Modelo de lenguaje</dt><dd><span class="badge ai">{{ health?.llm_provider }}</span></dd>
                   <dt>Vector store</dt><dd><span class="tag">{{ health?.vector_store }}</span></dd>
                   <dt>Crawler</dt><dd><span class="tag">{{ health?.crawler_provider }}</span></dd>
                   <dt>Estado de la API</dt><dd><span class="badge {{ health?.status === 'ok' ? 'tone-pos' : 'tone-warn' }}"><span class="dot"></span>{{ health?.status === 'ok' ? 'Operativa' : health?.status }}</span></dd>
                 </dl>
                 <div class="help">
-                  Los proveedores son adapters reemplazables: cámbialos por variables de entorno
-                  (<code>LLM_PROVIDER</code>, <code>CRAWLER_PROVIDER</code>, …) sin tocar la lógica de negocio.
+                  Los proveedores son adapters reemplazables. Las claves y modelos de Apollo, OpenAI, Claude
+                  y la búsqueda web se configuran en <b>Integraciones y claves</b> (administradores) o en el <code>.env</code>.
                 </div>
               </div>
             </div>
@@ -65,6 +66,10 @@ import { StateBlock } from '../shared/state-block';
               </div>
             </div>
           </div>
+
+          @if (isAdmin) {
+            <app-integrations-panel />
+          }
 
           @if (isAdmin) {
             <div class="card">
