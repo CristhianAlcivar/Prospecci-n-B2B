@@ -186,6 +186,9 @@ class Settings(BaseSettings):
     # Brave, DuckDuckGo... fanned out by SearXNG, JSON, no key, no cost); the
     # search API above, then the scraped engines, stay as fallbacks.
     searxng_url: str | None = None
+    # Self-hosted OpenSERP (docker-compose service "openserp"): Google, Bing
+    # and DuckDuckGo loaded in a real browser. Second source, after SearXNG.
+    openserp_url: str | None = None
 
     # LinkedIn people via search-engine results (site:linkedin.com/in), no
     # Apify: fills the decision map's empty roles for free, from the result

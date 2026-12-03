@@ -13,12 +13,14 @@ but a dead SearXNG, or one whose upstream engines ALL refused, raises
 ``CompositeDomainFinder``, the SRI resolver) catch it and fall back to the next
 source; an empty list would read as a confident "no results" and stop them.
 
-:class:`ChainedSearch` puts SearXNG in front of another search API (Serper /
-OpenAI): the second is asked only when the first fails or finds nothing.
+:class:`ChainedSearch` puts one source in front of another (SearXNG ->
+OpenSERP -> Serper / OpenAI): the next is asked only when the previous fails or
+finds nothing. Chains nest, so any number of sources line up.
 """
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlparse
 
 import httpx
 
@@ -61,7 +63,13 @@ class SearxngSearch(SerperSearch):
             data = resp.json()
         except ValueError as exc:
             raise SearchUnavailable("SearXNG devolvió algo que no es JSON") from exc
-        rows = [r for r in (data.get("results") or []) if isinstance(r, dict) and r.get("url")]
+        # Brave, vía SearXNG, a veces devuelve su redirector sin host
+        # («http:///go/v1/...»): no es un resultado que se pueda leer.
+        rows = [
+            r
+            for r in (data.get("results") or [])
+            if isinstance(r, dict) and urlparse(str(r.get("url") or "")).netloc
+        ]
         down = data.get("unresponsive_engines") or []
         if not rows and down:
             # Zero results because every engine it asked failed is not

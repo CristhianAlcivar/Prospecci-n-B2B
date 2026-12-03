@@ -136,6 +136,7 @@ export class App {
         { path: '/proceso', label: 'Proceso comercial', icon: '◫' },
         { path: '/seguimiento', label: 'Seguimiento', icon: '☑' },
         { path: '/proyectos', label: 'Proyectos', icon: '▣' },
+        { path: '/clientes', label: 'Clientes', icon: '✔' },
         { path: '/forecast', label: 'Forecast y metas', icon: '◎' },
       ],
     },

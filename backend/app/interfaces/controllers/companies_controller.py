@@ -343,6 +343,8 @@ class CompaniesController:
             companies = [c for c in companies if _within(c.discovered_at)]
         # Counted AFTER the period filter so the "N ocultas" note the UI shows
         # matches the list the user is actually looking at.
+        # Current clients are not prospects: never in the weekly priorities.
+        companies = [c for c in companies if not c.is_client]
         contacted_hidden = sum(1 for c in companies if c.is_contacted)
         if not include_contacted:
             companies = [c for c in companies if not c.is_contacted]

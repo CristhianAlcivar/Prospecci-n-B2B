@@ -154,3 +154,48 @@ def test_apify_is_configurable_from_the_view(_live_app, client, clean):
 
     bad = client.put(URL, json={"values": {"apify_max_profiles": "500"}})
     assert bad.status_code in (400, 422)
+
+
+def test_serper_searxng_and_openserp_are_configurable_from_the_view(
+    _live_app, client, clean, monkeypatch
+):
+    """La clave de Serper se cambia desde la vista como las de OpenAI/Claude:
+    cifrada, enmascarada y aplicada en caliente a la búsqueda web."""
+    app, _c = _live_app
+    body = client.get(URL).json()
+    tests = {g["key"]: g["test"] for g in body["groups"]}
+    assert tests["serper"] == "serper" and tests["searxng"] == "searxng"
+    assert tests["openserp"] == "openserp"
+    assert _field(body, "search_api_key")["group"] == "serper"
+    assert _field(body, "search_api_key")["kind"] == "secret"
+
+    key = "serper-test-key-0123456789abcdef"
+    r = client.put(
+        URL,
+        json={"values": {
+            "search_api_key": key,
+            "search_api_provider": "serper",
+            "searxng_url": "http://searxng.test:8080",
+        }},
+    )
+    assert r.status_code == 200, r.text
+    assert key not in r.text
+    assert _field(r.json(), "search_api_key")["value"].startswith("••••")
+    s = app.state.container.settings
+    assert s.search_api_key == key and s.searxng_url == "http://searxng.test:8080"
+    # La cadena nueva ya está en servicio: SearXNG delante de Serper.
+    from app.infrastructure.external.searxng_search import ChainedSearch, SearxngSearch
+
+    chain = app.state.container.search_ladder._search_api
+    assert isinstance(chain, ChainedSearch) and isinstance(chain._primary, SearxngSearch)
+
+    # «Probar conexión» acepta los tres (simulado: nunca sale a la red).
+    from app.infrastructure.external.provider_health import HealthResult
+    from app.interfaces.api import integrations as api
+
+    asked = []
+    monkeypatch.setattr(api, "check", lambda p, _s: asked.append(p) or HealthResult(True, "ok", 200))
+    for provider in ("serper", "searxng", "openserp"):
+        r = client.post(f"{URL}/{provider}/test")
+        assert r.status_code == 200 and r.json()["ok"], r.text
+    assert asked == ["serper", "searxng", "openserp"]

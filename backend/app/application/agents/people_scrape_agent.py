@@ -104,6 +104,18 @@ def _fold(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
+def profile_queries(company_name: str) -> list[str]:
+    """Búsquedas de perfiles de LinkedIn de una empresa, SIN operadores.
+
+    Probado en vivo (dic. 2026): DuckDuckGo pide captcha en cuanto la consulta
+    lleva ``site:`` y Bing ignora ``site:`` y devuelve resultados al azar; la
+    consulta llana la responden los dos, y ``profile_hits`` ya se queda solo
+    con las URLs ``linkedin.com/in/...``. Dos consultas por mando (gerencia y
+    dirección): son los perfiles que alimentan el mapa de decisores."""
+    name = (company_name or "").strip()
+    return [f"{name} gerente linkedin", f"{name} director linkedin"] if name else []
+
+
 class PeopleScrapeAgent:
     def __init__(self, llm: LLMPort, web_intel: WebIntelPort | None = None) -> None:
         self._llm = llm
@@ -385,9 +397,8 @@ class PeopleScrapeAgent:
         """Public LinkedIn profiles a search engine lists for the company."""
         if self._web is None or not (company.name or "").strip():
             return []
-        query = f'site:linkedin.com/in "{company.name}"'
         try:
-            hits = self._web.profile_hits([query], limit=_MAX_PROFILES)
+            hits = self._web.profile_hits(profile_queries(company.name), limit=_MAX_PROFILES)
         except Exception as exc:  # best-effort
             logger.warning("people scrape profile search failed for %s: %s", company.name, exc)
             return []

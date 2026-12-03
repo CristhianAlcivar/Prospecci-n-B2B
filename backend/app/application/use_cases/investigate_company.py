@@ -29,7 +29,7 @@ from ...domain.services.person_name_completion import match_person
 from .. import progress
 from ..agents.buy_signal_agent import BuySignalAgent
 from ..agents.company_research_agent import CompanyResearchAgent
-from ..agents.people_scrape_agent import PeopleScrapeAgent
+from ..agents.people_scrape_agent import PeopleScrapeAgent, profile_queries
 from ..errors import NotFoundError
 from ..evidence import merge_evidence
 
@@ -137,7 +137,7 @@ class InvestigateCompany:
             agent="contactos",
             detail=[
                 f"Páginas de {company.domain} (equipo, alta dirección)",
-                f'Búsqueda web: site:linkedin.com/in "{company.name}"',
+                "Búsqueda web: " + " · ".join(profile_queries(company.name)),
                 "Solo acepta nombres que aparecen en la evidencia leída",
             ],
         )

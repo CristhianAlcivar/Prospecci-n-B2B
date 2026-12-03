@@ -103,6 +103,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
   },
   {
+    path: 'clientes',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/clients').then((m) => m.ClientsPage),
+  },
+  {
     path: 'forecast',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/forecast').then((m) => m.ForecastPage),

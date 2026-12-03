@@ -76,6 +76,10 @@ class EcCompaniesController:
 
     def list(self, flt: EcCompanyFilter) -> EcCompaniesResult:
         repo = self._c.ec_companies_repo
+        # A búsqueda by name/RUC (q) still finds a client; browsing filters
+        # for prospects never lists them.
+        if not flt.q:
+            flt = self._c.client_exclusion().apply(flt)
         companies = repo.list(flt)
         items = self.rows(companies, flt.product_key)
         note = None

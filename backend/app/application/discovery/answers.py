@@ -162,3 +162,32 @@ def unsupported_answer(
         "o investigar una empresa concreta para preparar su ficha de venta."
     )
     return text, ["Solo las que tengan teléfono", "¿A cuáles llamo primero y por qué?"]
+
+
+# Chips del respaldo: acciones que siempre se pueden ejecutar.
+FALLBACK_SUGGESTIONS = [
+    "¿A qué empresas de Ecuador puedo vender agentes de IA?",
+    "¿A cuáles llamo primero y por qué?",
+]
+
+
+def fallback_answer(rows: Sequence[dict]) -> str:
+    """Respuesta de último recurso: nunca una burbuja vacía ni un «no pude».
+
+    Si hay empresas en pantalla responde con ellas (lo más útil que se sabe
+    con certeza); si no, dice qué puede hacer el chat y cómo pedirlo."""
+    ranked = rank_rows(rows)
+    if ranked:
+        top = ranked[:3]
+        return (
+            f"Con lo que tienes en pantalla ({len(ranked)} empresa(s)), lo más relevante es: "
+            + " · ".join(f"{i}) {company_line(r)}" for i, r in enumerate(top, start=1))
+            + ". Si tu pregunta era otra, reformúlala con el sector, la provincia, el tamaño "
+            "o el nombre/RUC de la empresa y la consulto en el registro."
+        )
+    return (
+        "Puedo ayudarte a encontrar y priorizar empresas del registro: buscar por sector, "
+        "provincia, tamaño o ventas; buscar una empresa por nombre o RUC; explicar su afinidad "
+        "con una solución; o investigarla para preparar la llamada de venta. Por ejemplo: "
+        "«¿A qué empresas de Ecuador puedo vender agentes de IA?» o «Investiga a <empresa> para venta»."
+    )

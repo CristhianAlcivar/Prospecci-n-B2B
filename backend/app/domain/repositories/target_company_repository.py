@@ -16,6 +16,8 @@ class TargetCompanyFilter:
     # None = every account; False = only the ones NOT contacted yet (the
     # prospecting rotation); True = only the ones already contacted.
     contacted: bool | None = None
+    # None = every account; True = only current clients; False = prospects.
+    client: bool | None = None
     limit: int = 100
     offset: int = 0
 
@@ -42,6 +44,11 @@ class TargetCompanyRepository(ABC):
     @abstractmethod
     def names(self, workspace_id: str, company_ids: list[str]) -> dict[str, str]:
         """``{id: name}`` for the given accounts of the workspace (one query)."""
+
+    def list_clients(self, workspace_id: str | None = None) -> list[TargetCompany]:
+        """Current clients of a workspace (every workspace when None). Not
+        abstract: a repository that does not track clients simply has none."""
+        return []
 
     @abstractmethod
     def stage_counts(self, workspace_id: str) -> dict[str, int]:

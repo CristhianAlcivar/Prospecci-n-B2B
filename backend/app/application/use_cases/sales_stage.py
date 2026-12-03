@@ -16,6 +16,7 @@ from ...domain.entities.target_company import TargetCompany
 from ...domain.repositories.sales_activity_repository import SalesActivityRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
 from ...domain.services.sales_process import STAGES
+from ...domain.value_objects.enums import SalesStage
 from ..errors import NotFoundError, ValidationError
 
 logger = logging.getLogger("prospeccion.sales")
@@ -59,6 +60,9 @@ def apply_stage_change(
     previous = company.change_stage(stage, lost_reason=lost_reason, when=when)
     if previous is None:
         return None
+    if stage == SalesStage.GANADA.value:
+        # A won account is a client: it leaves every prospect search.
+        company.mark_client(when=company.stage_changed_at)
     activity = SalesActivity.stage_change(
         workspace_id=company.workspace_id,
         company_id=company.id,

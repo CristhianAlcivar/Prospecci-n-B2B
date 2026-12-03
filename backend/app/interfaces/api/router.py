@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 
 from . import (
     auth,
+    clients,
     companies,
     dashboard,
     ec_companies,
@@ -36,6 +37,7 @@ api_router.include_router(tech.router, dependencies=_auth)
 api_router.include_router(prospects.router, dependencies=_auth)
 api_router.include_router(companies.router, dependencies=_auth)
 api_router.include_router(sales.router, dependencies=_auth)
+api_router.include_router(clients.router, dependencies=_auth)
 api_router.include_router(ec_companies.router, dependencies=_auth)
 api_router.include_router(progress.router, dependencies=_auth)
 api_router.include_router(integrations.router, dependencies=_auth)

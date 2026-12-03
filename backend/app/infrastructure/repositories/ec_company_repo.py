@@ -194,6 +194,12 @@ class SqlEcCompanyRepository(EcCompanyRepository):
                     f"%{flt.city.strip().lower()}%"
                 )
             )
+        if flt.exclude_rucs:
+            stmt = stmt.where(EcCompanyModel.ruc.notin_(list(flt.exclude_rucs)))
+        for pattern in flt.exclude_name_patterns:
+            stmt = stmt.where(
+                func.lower(func.coalesce(EcCompanyModel.name, "")).notlike(pattern)
+            )
         return stmt
 
     def list(self, flt: EcCompanyFilter) -> list[EcCompany]:
@@ -201,7 +207,15 @@ class SqlEcCompanyRepository(EcCompanyRepository):
             stmt = self._apply(select(EcCompanyModel), flt)
             col = _ORDER_COLUMNS[flt.safe_order_by]
             order = col.desc().nullslast() if flt.descending else col.asc().nullsfirst()
-            stmt = stmt.order_by(order, EcCompanyModel.name, EcCompanyModel.id).limit(flt.limit).offset(flt.offset)
+            # Desempate por ventas antes que por nombre: si la columna de orden
+            # viene vacía (p. ej. ec_company_scores sin calcular), el orden
+            # alfabético subía primero los cascarones sin datos ("001 RCBM…").
+            tiebreak = (
+                [EcCompanyModel.revenue.desc().nullslast()]
+                if flt.safe_order_by not in ("revenue", "name")
+                else []
+            )
+            stmt = stmt.order_by(order, *tiebreak, EcCompanyModel.name, EcCompanyModel.id).limit(flt.limit).offset(flt.offset)
             return [ec_company_to_entity(r) for r in s.scalars(stmt).all()]
 
     def count(self, flt: EcCompanyFilter) -> int:

@@ -49,6 +49,9 @@ services:
       # Metabuscador propio (servicio "searxng" de abajo): primera fuente de
       # búsqueda web, gratis. Vacío = sin SearXNG (API de búsqueda / scraping).
       SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+      # OpenSERP (servicio "openserp"): Google/Bing/DuckDuckGo en un navegador
+      # real; segunda fuente, cuando SearXNG no consigue resultados.
+      OPENSERP_URL: ${OPENSERP_URL:-http://openserp:7000}
       LINKEDIN_WEB_SEARCH_ENABLED: ${LINKEDIN_WEB_SEARCH_ENABLED:-true}
       COMPANY_RESEARCH_ENABLED: ${COMPANY_RESEARCH_ENABLED:-true}
       COMPANY_RESEARCH_MAX: ${COMPANY_RESEARCH_MAX:-20}
@@ -63,6 +66,8 @@ services:
       postgres:
         condition: service_healthy
       searxng:
+        condition: service_started
+      openserp:
         condition: service_started
     ports:
       - "8000:8000"
@@ -80,6 +85,19 @@ services:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     ports:
       - "127.0.0.1:8888:8080"
+    restart: unless-stopped
+
+  # OpenSERP: buscador self-hosted (MIT) que abre Google, Bing, DuckDuckGo y
+  # Ecosia en Chromium y devuelve JSON. Solo lo usa el backend; el puerto del
+  # host es para probarlo a mano (http://127.0.0.1:7070/docs). No es 7000: en
+  # macOS el Receptor AirPlay escucha en ese puerto y responde 403.
+  openserp:
+    image: karust/openserp:0.8.20
+    command: ["serve", "-a", "0.0.0.0", "-p", "7000"]
+    init: true
+    shm_size: "1gb"
+    ports:
+      - "127.0.0.1:7070:7000"
     restart: unless-stopped
 
   frontend:

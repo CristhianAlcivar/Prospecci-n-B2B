@@ -302,6 +302,9 @@ export interface TargetCompany {
   contacted_at: string | null;
   contact_channel: string | null; // email | linkedin | whatsapp | llamada | reunion | otro
   contact_note: string | null;
+  /** Cliente actual: con fecha, ninguna búsqueda la devuelve como prospecto. */
+  client_since?: string | null;
+  is_client?: boolean;
   people_count: number;
   contact_count: number;
   key_contacts: KeyContact[];
@@ -1273,4 +1276,33 @@ export interface IntegrationTest {
   message: string;
   status: number | null;
   checked_at: string;
+}
+
+// --- clientes actuales ---
+/** Cuenta con la que ya trabajamos: queda fuera de toda búsqueda de prospectos. */
+export interface Client {
+  company_id: string;
+  name: string;
+  domain: string | null;
+  ruc: string | null;
+  industry: string | null;
+  sales_stage: string;
+  client_since: string | null;
+  projects: number;
+  won_projects: number;
+  won_amount: number;
+}
+export interface ClientAddResult {
+  client: Client;
+  /** created = cuenta nueva · marked = cuenta existente marcada · already = ya era cliente */
+  status: 'created' | 'marked' | 'already';
+}
+export interface ClientImportResult {
+  received: number;
+  marked: number;
+  created: number;
+  already: number;
+  errors: string[];
+  names: string[];
+  message: string;
 }

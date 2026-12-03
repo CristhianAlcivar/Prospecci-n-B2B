@@ -266,3 +266,19 @@ def test_foreign_linkedin_profiles_are_not_the_companys_staff():
         _company()
     )
     assert [p.name for p in people] == ["Carla Mora"]  # Víctor never reached the evidence
+
+
+def test_profile_search_uses_plain_queries_without_operators():
+    """DuckDuckGo pide captcha con ``site:`` y Bing lo ignora (probado en vivo)."""
+    from app.application.agents.people_scrape_agent import profile_queries
+
+    class _Recorder(_StubWeb):
+        def profile_hits(self, queries, *, limit=10):
+            self.asked = list(queries)
+            return []
+
+    web = _Recorder(pages=[])
+    PeopleScrapeAgent(None, web_intel=web)._profiles(_company())
+    assert web.asked == ["Acme gerente linkedin", "Acme director linkedin"]
+    assert not any("site:" in q or " OR " in q for q in web.asked)
+    assert profile_queries("  ") == []

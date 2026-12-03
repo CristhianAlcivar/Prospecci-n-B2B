@@ -12,7 +12,7 @@ import os
 
 import yaml
 
-from ...application.dto.context import CommercialContext
+from ...application.dto.context import CommercialContext, ExistingClient
 from ...application.ports.context import CommercialContextPort
 
 logger = logging.getLogger("prospeccion.context")
@@ -74,4 +74,21 @@ class YamlCommercialContext(CommercialContextPort):
             languages=str_list("languages") or ["es"],
             differentiators=str_list("differentiators"),
             disqualifiers=str_list("disqualifiers"),
+            existing_clients=_existing_clients(data.get("clientes_actuales")),
         )
+
+
+def _existing_clients(raw) -> list[ExistingClient]:
+    """``clientes_actuales``: each item is a name, or a mapping with
+    ``nombre`` / ``ruc`` / ``dominio`` (English keys accepted too)."""
+    out: list[ExistingClient] = []
+    for item in raw or []:
+        if isinstance(item, dict):
+            name = str(item.get("nombre") or item.get("name") or "").strip()
+            ruc = str(item.get("ruc") or "").strip() or None
+            domain = str(item.get("dominio") or item.get("domain") or "").strip() or None
+        else:
+            name, ruc, domain = str(item or "").strip(), None, None
+        if name or ruc or domain:
+            out.append(ExistingClient(name=name, ruc=ruc, domain=domain))
+    return out

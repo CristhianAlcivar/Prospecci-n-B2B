@@ -61,7 +61,9 @@ class PrepareAccounts:
         # Already-contacted accounts are out of the rotation: preparing them
         # would burn LLM credits on a conversation that already happened.
         accounts = self._companies.list(
-            TargetCompanyFilter(workspace_id=workspace_id, contacted=False, limit=500)
+            TargetCompanyFilter(
+                workspace_id=workspace_id, contacted=False, client=False, limit=500
+            )
         )
         scored = [(c, self._band(c)) for c in accounts]
         scored.sort(key=lambda t: _rank(t[1]), reverse=True)

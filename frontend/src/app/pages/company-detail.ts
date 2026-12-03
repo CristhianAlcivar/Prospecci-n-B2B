@@ -1,3 +1,4 @@
+import { Observable } from 'rxjs';
 import { Component, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -121,6 +122,9 @@ function norm(v: string): string {
                 @if (company.contacted_at) {
                   <span class="badge green" [title]="contactedTitle">✓ Contactada {{ date(company.contacted_at) }}</span>
                 }
+                @if (company.client_since) {
+                  <span class="badge blue" title="Ya trabajamos con esta empresa: no aparece en las búsquedas de prospectos">Cliente desde {{ date(company.client_since) }}</span>
+                }
                 @if (company.industry) { <span class="badge gray">{{ company.industry }}</span> }
                 @if (fg.location) { <span class="badge gray"><app-icon name="map-pin" [size]="12" /> {{ fg.location }}</span> }
               </div>
@@ -137,6 +141,12 @@ function norm(v: string): string {
           title="Refresca firmográficos + empleados combinando fuentes: Apollo (usa créditos) + web pública de la empresa + estimación IA">
           @if (enriching) { <span class="spinner"></span> Enriqueciendo… }
           @else { <app-icon name="zap" /> Enriquecer datos }
+        </button>
+        <button class="btn" (click)="setClient(!company?.client_since)" [disabled]="markingClient || !company"
+          [title]="company?.client_since ? 'Vuelve a tratarla como prospecto: aparecerá otra vez en las búsquedas' : 'Ya trabajamos con ella: sale de todas las búsquedas de prospectos y de Prioridades'">
+          @if (markingClient) { <span class="spinner"></span> Guardando… }
+          @else if (company?.client_since) { <app-icon name="x" [size]="14" /> Quitar de clientes }
+          @else { <app-icon name="check" [size]="14" /> Es cliente }
         </button>
         @if (company?.contacted_at) {
           <button class="btn" (click)="setContacted(false)" [disabled]="marking"
@@ -848,6 +858,33 @@ export class CompanyDetailPage implements OnInit {
 
   /** Panel de seguimiento abierto: se refresca cuando el "ya la contacté" mueve la etapa. */
   @ViewChild(AccountSalesPanel) private salesPanel?: AccountSalesPanel;
+
+  markingClient = false;
+
+  /** Cliente actual: sale de toda búsqueda de prospectos (sus proyectos siguen aquí). */
+  setClient(client: boolean): void {
+    if (!this.company || this.markingClient) return;
+    this.markingClient = true;
+    const company = this.company;
+    const req: Observable<{ client_since: string | null } | void> = client
+      ? this.api.markClient(company.id)
+      : this.api.unmarkClient(company.id);
+    req.subscribe({
+      next: (r) => {
+        this.markingClient = false;
+        const since = client ? (r && r.client_since) || new Date().toISOString() : null;
+        this.company = { ...company, client_since: since, is_client: client };
+        this.toast.success(
+          client ? `"${company.name}" es cliente: ya no saldrá en las búsquedas de prospectos` : `"${company.name}" vuelve a ser prospecto`,
+        );
+        this.live.refresh(true);
+      },
+      error: (e: unknown) => {
+        this.markingClient = false;
+        this.toast.error(`No se pudo ${client ? 'marcar como cliente' : 'quitar de clientes'}: ${apiError(e)}`);
+      },
+    });
+  }
 
   setContacted(contacted: boolean): void {
     if (!this.company || this.marking) return;

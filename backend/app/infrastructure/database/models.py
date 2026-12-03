@@ -280,6 +280,10 @@ class TargetCompanyModel(Base):
         DateTime(timezone=True), nullable=True
     )
     lost_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Cliente actual (NULL = prospect). Indexed: every search excludes them.
+    client_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

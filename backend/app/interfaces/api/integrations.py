@@ -127,8 +127,9 @@ def test_integration(
     c: Container = Depends(get_container),
     _admin: User = Depends(require_admin),
 ):
-    if provider not in ("openai", "anthropic", "apollo", "apify"):
-        raise ValidationError("Solo se puede probar openai, anthropic, apollo o apify")
+    testable = ("openai", "anthropic", "apollo", "apify", "serper", "searxng", "openserp")
+    if provider not in testable:
+        raise ValidationError(f"Solo se puede probar: {', '.join(testable)}")
     res = check(provider, c.settings)
     from ...domain.clock import utcnow
 

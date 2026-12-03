@@ -53,9 +53,27 @@ GROUPS: tuple[IntegrationGroup, ...] = (
         test="apify",
     ),
     IntegrationGroup(
+        "serper",
+        "Serper (Google por API)",
+        "Respaldo de pago de la búsqueda web: solo se usa cuando SearXNG y OpenSERP no consiguen resultados.",
+        test="serper",
+    ),
+    IntegrationGroup(
+        "searxng",
+        "SearXNG",
+        "Metabuscador propio y gratis: primera fuente de toda búsqueda web.",
+        test="searxng",
+    ),
+    IntegrationGroup(
+        "openserp",
+        "OpenSERP",
+        "Buscador propio con navegador real (Google, Bing, DuckDuckGo): segunda fuente, tras SearXNG.",
+        test="openserp",
+    ),
+    IntegrationGroup(
         "web",
         "Búsqueda web",
-        "Encontrar empresas y sus sitios web fuera del registro.",
+        "Encontrar empresas y sus sitios web fuera del registro, y perfiles de LinkedIn.",
     ),
 )
 
@@ -112,16 +130,28 @@ FIELDS: tuple[IntegrationField, ...] = (
         help="Respaldo sin clave: busca sitios de empresas en buscadores públicos.",
     ),
     IntegrationField(
-        "search_api_provider", "API de búsqueda", "web", "select", ("serper", "openai"),
-        help="«serper» = resultados de Google por API; «openai» = búsqueda web de OpenAI.",
+        "search_api_key", "API key", "serper", "secret",
+        help="Clave de serper.dev. Se usa con «API de búsqueda de respaldo» = serper.",
     ),
-    IntegrationField("search_api_key", "API key de búsqueda", "web", "secret", help="Clave de Serper.dev."),
-    IntegrationField("search_api_model", "Modelo de búsqueda (OpenAI)", "web", placeholder="por defecto, el modelo por defecto"),
     IntegrationField(
-        "searxng_url", "URL de SearXNG", "web", "url",
-        help="Metabuscador propio y gratis: primera fuente de búsqueda web. Vacío = no se usa.",
+        "search_api_base_url", "URL base", "serper", "url",
+        placeholder="https://google.serper.dev",
+    ),
+    IntegrationField(
+        "searxng_url", "URL", "searxng", "url",
+        help="En Docker: http://searxng:8080. Vacío = no se usa.",
         placeholder="http://searxng:8080",
     ),
+    IntegrationField(
+        "openserp_url", "URL", "openserp", "url",
+        help="En Docker: http://openserp:7000. Vacío = no se usa.",
+        placeholder="http://openserp:7000",
+    ),
+    IntegrationField(
+        "search_api_provider", "API de búsqueda de respaldo", "web", "select", ("serper", "openai"),
+        help="Tras SearXNG y OpenSERP. «serper» = Google por API (clave arriba); «openai» = búsqueda web de OpenAI.",
+    ),
+    IntegrationField("search_api_model", "Modelo de búsqueda (OpenAI)", "web", placeholder="por defecto, el modelo por defecto"),
     IntegrationField(
         "linkedin_web_search_enabled", "LinkedIn vía buscadores", "web", "bool",
         help="Rellena roles vacíos del mapa de decisores con perfiles que listan los buscadores, gratis y antes de Apify.",

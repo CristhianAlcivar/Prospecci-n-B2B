@@ -7,6 +7,9 @@ import {
   Integrations,
   IntegrationTest,
   BuyingCommittee,
+  Client,
+  ClientAddResult,
+  ClientImportResult,
   FillGapsResult,
   AccountCard,
   AccountSales,
@@ -495,6 +498,28 @@ export class ApiService {
   /** `amount` null o 0 elimina la meta (responde null). */
   setSalesTarget(body: { owner: string; year: number; month: number; amount: number | null }): Observable<SalesTarget | null> {
     return this.http.put<SalesTarget | null>(`${this.base}/sales/targets`, body);
+  }
+
+  // --- clientes actuales ---
+  listClients(search?: string): Observable<Client[]> {
+    return this.http.get<Client[]>(`${this.base}/clients`, { params: this.query({ search }) });
+  }
+  addClient(body: { name?: string; ruc?: string | null; domain?: string | null }): Observable<ClientAddResult> {
+    return this.http.post<ClientAddResult>(`${this.base}/clients`, body);
+  }
+  importClientsFile(file: File): Observable<ClientImportResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<ClientImportResult>(`${this.base}/clients/import`, form);
+  }
+  importClientsText(text: string): Observable<ClientImportResult> {
+    return this.http.post<ClientImportResult>(`${this.base}/clients/import-text`, { text });
+  }
+  markClient(companyId: string): Observable<Client> {
+    return this.http.put<Client>(`${this.base}/companies/${companyId}/client`, {});
+  }
+  unmarkClient(companyId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/companies/${companyId}/client`);
   }
 
   // --- whatsapp (experimental) ---

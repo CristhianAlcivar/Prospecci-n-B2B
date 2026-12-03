@@ -60,6 +60,11 @@ class EcCompanyFilter:
     product_key: str | None = None
     # "alta" | "media": nivel MÍNIMO del producto activo (o Genesys si no hay).
     min_tier: str | None = None
+    # Current clients (see application/client_exclusion): RUCs dropped
+    # exactly, names dropped when the LIKE pattern matches (already lowercase
+    # and wildcarded — "%banco%pichincha%").
+    exclude_rucs: tuple[str, ...] = ()
+    exclude_name_patterns: tuple[str, ...] = ()
     order_by: str = "revenue"  # one of _ORDERABLE
     descending: bool = True
     limit: int = 50

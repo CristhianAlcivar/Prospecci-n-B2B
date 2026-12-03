@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
@@ -61,7 +61,7 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
                   <label for="pj-co">Cuenta <span class="req">*</span></label>
                   <select id="pj-co" class="select" [(ngModel)]="form.companyId">
                     <option value="">{{ companiesLoading ? 'Buscando…' : companies.length ? 'Elige la cuenta…' : 'Sin coincidencias' }}</option>
-                    @for (c of companies; track c.id) { <option [value]="c.id">{{ c.name }} · {{ c.domain }}</option> }
+                    @for (c of companies; track c.id) { <option [value]="c.id">{{ c.name }}{{ c.domain ? ' · ' + c.domain : '' }}{{ c.is_client ? ' · cliente' : '' }}</option> }
                   </select>
                   @if (companies.length >= companyLimit) {
                     <div class="muted small">Se muestran las {{ companyLimit }} primeras; escribe para afinar.</div>
@@ -162,6 +162,7 @@ const WON = ['ganado', 'en_ejecucion', 'entregado'];
 export class ProjectsPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private route = inject(ActivatedRoute);
   private deletes = inject(DeferredDeletes);
   private alive = true;
   /** Destello de la fila recién creada o cambiada (clave = id del proyecto). */
@@ -220,6 +221,14 @@ export class ProjectsPage implements OnInit, OnDestroy {
         this.companiesLoading = false;
         if (!c.some((x) => x.id === this.form.companyId)) this.form.companyId = '';
       });
+    // "Nuevo proyecto" desde Clientes: llega con la cuenta ya elegida.
+    const params = this.route.snapshot.queryParamMap;
+    const cuenta = params.get('cuenta');
+    if (cuenta) {
+      this.openForm(null, false);
+      this.form.companyId = cuenta;
+      this.searchCompanies(params.get('nombre') ?? '');
+    }
   }
 
   ngOnDestroy(): void {
@@ -272,7 +281,7 @@ export class ProjectsPage implements OnInit, OnDestroy {
     return this.filtered.filter((p) => WON.includes(p.status)).reduce((n, p) => n + (p.amount ?? 0), 0);
   }
 
-  openForm(p: SalesProject | null): void {
+  openForm(p: SalesProject | null, loadCompanies = true): void {
     this.editId = p?.id ?? null;
     this.form = p
       ? {
@@ -286,7 +295,7 @@ export class ProjectsPage implements OnInit, OnDestroy {
         }
       : this.emptyForm();
     this.formOpen = true;
-    if (!p) this.searchCompanies('');
+    if (!p && loadCompanies) this.searchCompanies('');
   }
 
   save(): void {

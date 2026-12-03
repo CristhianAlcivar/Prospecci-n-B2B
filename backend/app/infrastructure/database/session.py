@@ -64,6 +64,7 @@ def init_db(engine: Engine) -> None:
     _migrate_company_evidence_columns(engine)
     _migrate_company_contact_columns(engine)
     _migrate_company_sales_stage_columns(engine)
+    _migrate_company_client_column(engine)
     _migrate_sales_project_probability(engine)
     _migrate_ec_company_directory_columns(engine)
     _migrate_ec_company_multicountry(engine)
@@ -293,6 +294,27 @@ def _migrate_company_sales_stage_columns(engine: Engine) -> None:
     with engine.begin() as conn:
         for stmt in statements:
             conn.execute(text(stmt))
+
+
+def _migrate_company_client_column(engine: Engine) -> None:
+    """Add ``target_companies.client_since`` (cliente actual) to a
+    pre-existing table. NULL = prospect, so no backfill."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "target_companies" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("target_companies")}
+    ts_type = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "TIMESTAMP"
+    with engine.begin() as conn:
+        if "client_since" not in existing:
+            conn.execute(text(f"ALTER TABLE target_companies ADD COLUMN client_since {ts_type}"))
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_target_companies_client_since"
+                " ON target_companies (client_since)"
+            )
+        )
 
 
 def _migrate_sales_project_probability(engine: Engine) -> None:

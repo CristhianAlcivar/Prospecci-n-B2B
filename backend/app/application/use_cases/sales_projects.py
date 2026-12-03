@@ -16,7 +16,7 @@ from ...domain.repositories.sales_project_repository import (
 )
 from ...domain.repositories.sales_task_repository import SalesTaskRepository
 from ...domain.repositories.target_company_repository import TargetCompanyRepository
-from ...domain.services.sales_process import PROJECT_STATUSES
+from ...domain.services.sales_process import PROJECT_STATUSES, WON_PROJECT_STATUSES
 from ...domain.value_objects.enums import ProjectStatus
 from ..errors import NotFoundError, ValidationError
 from .sales_stage import require_company
@@ -119,7 +119,9 @@ class SalesProjects:
         )
         # Through set_status so a project born "ganado" gets its closed_at.
         project.set_status(_clean_status(status or ProjectStatus.OPORTUNIDAD.value))
-        return self._projects.add(project)
+        saved = self._projects.add(project)
+        self._client_if_won(company, saved.status)
+        return saved
 
     def update(self, workspace_id: str, project_id: str, changes: dict) -> SalesProject:
         """Partial update: only the keys present in ``changes`` are applied
@@ -144,7 +146,19 @@ class SalesProjects:
         if "status" in changes:
             project.set_status(_clean_status(changes["status"]))
         project.touch()
-        return self._projects.update(project)
+        saved = self._projects.update(project)
+        if "status" in changes and saved.status in WON_PROJECT_STATUSES:
+            company = self._companies.get(saved.company_id)
+            if company is not None:
+                self._client_if_won(company, saved.status)
+        return saved
+
+    def _client_if_won(self, company, status: str) -> None:
+        """A won project makes its account a client (it stops being a
+        prospect). Never un-marks: a lost later project does not end the
+        relationship."""
+        if status in WON_PROJECT_STATUSES and company.mark_client():
+            self._companies.update(company)
 
     def delete(self, workspace_id: str, project_id: str) -> None:
         project = self._require(workspace_id, project_id)

@@ -66,6 +66,9 @@ class TargetCompanyOut(BaseModel):
     sales_stage: str
     stage_changed_at: datetime | None
     lost_reason: str
+    # Cliente actual (None = prospect).
+    client_since: datetime | None = None
+    is_client: bool = False
     # Counts over the company_people roster + legacy key contacts (see
     # domain/services/company_qualification.py::RosterCounts):
     # people_count = Empleados tab rows, contact_count = Contactos tab entries,
@@ -135,6 +138,8 @@ class TargetCompanyOut(BaseModel):
             sales_stage=c.stage,
             stage_changed_at=c.stage_changed_at,
             lost_reason=c.lost_reason,
+            client_since=c.client_since,
+            is_client=c.is_client,
             people_count=people_count,
             contact_count=c.contact_count if contact_count is None else contact_count,
             decision_maker_count=decision_maker_count,

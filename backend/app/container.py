@@ -362,6 +362,11 @@ class Container:
 
         # --- CAG static context ---
         self.context = YamlCommercialContext(self.settings.cag_config_path)
+        # Clientes actuales (clientes_actuales en el YAML): ninguna búsqueda
+        # los devuelve como prospectos. Se relee en cada llamada.
+        from .application.client_exclusion import exclusion_provider
+
+        self.client_exclusion = exclusion_provider(self.context, self.target_companies_repo)
         # Catálogo de productos + reglas de puntuación (valida al arrancar).
         self.product_catalog = YamlProductCatalog(self.settings.products_config_path)
         self.product_catalog.get()
@@ -384,7 +389,11 @@ class Container:
         # `self.web_intel`: that name stays gated behind COMPANY_RESEARCH_DEEP
         # further down, and domain resolution must not depend on that flag.
         self.search_ladder = self._build_search_ladder()
-        self.prospect_search = self._build_prospect_search()
+        from .application.client_exclusion import ExcludingProspectSearch
+
+        self.prospect_search = ExcludingProspectSearch(
+            self._build_prospect_search(), self.client_exclusion
+        )
         self.sentiment = HeuristicSentimentAdapter()
         self.events = LoggingEventPublisher()
         self.whatsapp = StubWhatsAppConnector(
@@ -640,6 +649,7 @@ class Container:
             external_search=self.prospect_search,
             sales_intel=self.ec_sales_intel_uc,
             tax_registry=self._build_tax_registry(),
+            exclusion=self.client_exclusion,
         )
         self.conversational_search_uc = ConversationalCompanySearch(
             self.search_orchestrator, self.search_conversations_repo
@@ -655,6 +665,7 @@ class Container:
             self.ec_companies_repo,
             self.target_companies_repo,
             self.interest_filters_repo,
+            exclusion=self.client_exclusion,
         )
         # --- "ya la contacté": takes the account out of the rotation ---
         # (wired to the activity log so the mark moves the sales stage too)
@@ -673,6 +684,12 @@ class Container:
         )
         self.sales_tasks_uc = SalesTasks(
             self.target_companies_repo, self.sales_tasks_repo, self.sales_projects_repo
+        )
+        # --- clientes actuales (cuentas marcadas como cliente) ---
+        from .application.use_cases.clients import ManageClients
+
+        self.clients_uc = ManageClients(
+            self.target_companies_repo, self.sales_projects_repo, self.ec_companies_repo
         )
         self.sales_projects_uc = SalesProjects(
             self.target_companies_repo,
@@ -845,22 +862,33 @@ class Container:
             search_api = OpenAIWebSearch(
                 s.openai_api_key, s.search_api_model or s.llm_model
             )
-        # A self-hosted SearXNG goes FIRST: free, no key, many engines at once.
-        # The paid API above only answers what SearXNG could not, and the
-        # scraped engines stay behind both.
-        search_api = self._with_searxng(search_api)
+        # Self-hosted search goes FIRST: free, no key. SearXNG (fast, many
+        # engines) then OpenSERP (a real browser, turned away less often); the
+        # API above only answers what both could not, and the scraped engines
+        # stay behind everything.
+        search_api = self._with_self_hosted(search_api)
         return HttpWebIntel(search_api=search_api)
 
-    def _with_searxng(self, search_api):
-        """``search_api`` with the configured SearXNG in front of it (or
-        SearXNG alone, or ``search_api`` unchanged without SEARXNG_URL)."""
-        url = (self.settings.searxng_url or "").strip()
-        if not url:
-            return search_api
+    def _with_self_hosted(self, search_api):
+        """``search_api`` with the configured SearXNG and OpenSERP in front of
+        it, in that order. Unchanged when neither URL is set."""
         from .infrastructure.external.searxng_search import ChainedSearch, SearxngSearch
 
-        searx = SearxngSearch(url)
-        return ChainedSearch(searx, search_api) if search_api is not None else searx
+        sources = []
+        if (self.settings.searxng_url or "").strip():
+            sources.append(SearxngSearch(self.settings.searxng_url.strip()))
+        if (self.settings.openserp_url or "").strip():
+            from .infrastructure.external.openserp_search import OpenserpSearch
+
+            sources.append(OpenserpSearch(self.settings.openserp_url.strip()))
+        if search_api is not None:
+            sources.append(search_api)
+        if not sources:
+            return None
+        chain = sources[-1]
+        for source in reversed(sources[:-1]):
+            chain = ChainedSearch(source, chain)
+        return chain
 
     def _build_tax_registry(self):
         from .infrastructure.external.sri_registry import SriRegistry
@@ -882,7 +910,7 @@ class Container:
             from .infrastructure.external.http_search import SerperSearch
 
             api = SerperSearch(s.search_api_key, s.search_api_base_url)
-        api = self._with_searxng(api)
+        api = self._with_self_hosted(api)
         if api is not None:
             from .infrastructure.external.http_search import CompositeDomainFinder
 

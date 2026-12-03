@@ -53,6 +53,10 @@ class SqlTargetCompanyRepository(TargetCompanyRepository):
                 stmt = stmt.where(TargetCompanyModel.contacted_at.is_not(None))
             elif flt.contacted is False:
                 stmt = stmt.where(TargetCompanyModel.contacted_at.is_(None))
+            if flt.client is True:
+                stmt = stmt.where(TargetCompanyModel.client_since.is_not(None))
+            elif flt.client is False:
+                stmt = stmt.where(TargetCompanyModel.client_since.is_(None))
             if flt.search:
                 like = f"%{flt.search.lower()}%"
                 stmt = stmt.where(
@@ -118,9 +122,18 @@ class SqlTargetCompanyRepository(TargetCompanyRepository):
                 row.sales_stage = fresh.sales_stage
                 row.stage_changed_at = fresh.stage_changed_at
                 row.lost_reason = fresh.lost_reason
+                row.client_since = fresh.client_since
                 row.updated_at = fresh.updated_at
             s.commit()
         return company
+
+    def list_clients(self, workspace_id: str | None = None) -> list[TargetCompany]:
+        with self._sf() as s:
+            stmt = select(TargetCompanyModel).where(TargetCompanyModel.client_since.is_not(None))
+            if workspace_id:
+                stmt = stmt.where(TargetCompanyModel.workspace_id == workspace_id)
+            stmt = stmt.order_by(TargetCompanyModel.name)
+            return [target_company_to_entity(r) for r in s.scalars(stmt).all()]
 
     def stats(self, workspace_id: str) -> dict:
         with self._sf() as s:

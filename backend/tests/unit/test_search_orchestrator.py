@@ -1092,3 +1092,80 @@ def test_sector_retry_keeps_a_literal_match():
 
     assert t.total == 1
     assert t.filter.sector is None
+
+
+def test_current_clients_are_excluded_from_searches_but_flagged_on_lookup():
+    from app.application.client_exclusion import ClientExclusion
+    from app.application.dto.context import ExistingClient
+
+    repo = _RoutingRepo(
+        {
+            "TRANSFERUNION S.A.": [_company(name="TRANSFERUNION S.A.", ruc="0991111111001")],
+            "call_center": [_company()],
+        }
+    )
+    llm = _StubLLM(_TWO_TASK_PLAN, "Respuesta.")
+    exclusion = ClientExclusion.from_clients(
+        [ExistingClient(name="Transferunion"), ExistingClient(name="", ruc="0993333333001")]
+    )
+    orch = SearchOrchestrator(llm, repo, exclusion=lambda: exclusion)
+
+    res = orch.run("compara TRANSFERUNION S.A. con los call centers de Guayas")
+
+    lookup, sector = res.tasks
+    # The sector search carries the exclusion down to the SQL filter…
+    assert sector.filter.exclude_rucs == ("0993333333001",)
+    assert sector.filter.exclude_name_patterns == ("%tr_nsf_r_n__n%",)
+    # …while a company asked for by name still resolves, flagged as a client.
+    assert lookup.filter.exclude_name_patterns == ()
+    assert any("cliente actual" in n for n in lookup.notes)
+
+
+# --- toda pregunta tiene respuesta ---------------------------------------
+
+
+class _ExplodingRepo(_RoutingRepo):
+    def list(self, flt):
+        raise RuntimeError("BD caída")
+
+    def count(self, flt):
+        raise RuntimeError("BD caída")
+
+
+def test_consult_question_with_nothing_on_screen_and_llm_down_still_answers():
+    """Pregunta sin datos en pantalla y con el redactor caído: nada de
+    «No pude redactar», sino qué puede hacer el chat y cómo pedirlo."""
+    plan = json.dumps({"mode": "consultar", "intent": "Duda", "title": "Duda", "tasks": []})
+    orch = SearchOrchestrator(_FailingLLM(plan), _RoutingRepo({}))
+
+    res = orch.run("¿qué me recomiendas hacer hoy?")
+
+    assert res.answer.strip()
+    assert "No pude redactar" not in res.answer
+    assert "Puedo ayudarte" in res.answer
+
+
+def test_unexpected_failure_inside_the_turn_still_returns_an_answer(monkeypatch):
+    """Un fallo inesperado del turno no se convierte en un 500: se responde
+    con un texto honesto y chips que sí funcionan."""
+    orch = SearchOrchestrator(FakeLLM(), _RoutingRepo({}))
+
+    def boom(*a, **kw):
+        raise RuntimeError("fallo interno")
+
+    monkeypatch.setattr(orch, "_execute", boom)
+    res = orch.run("call centers en Guayas")
+
+    assert res.answer.startswith("Tuve un problema interno")
+    assert res.mode == "consultar"
+    assert res.tasks == []
+    assert res.suggestions
+    assert build_payload(res)["tasks"] == []
+
+
+def test_patch_failure_still_returns_an_answer():
+    orch = SearchOrchestrator(FakeLLM(), _ExplodingRepo({}))
+
+    res = orch.run_patch({"set": {"province": "Pichincha"}}, [], label="Provincia: Pichincha")
+
+    assert res.answer.strip()

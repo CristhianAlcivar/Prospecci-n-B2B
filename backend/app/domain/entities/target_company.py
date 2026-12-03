@@ -91,6 +91,11 @@ class TargetCompany:
     sales_stage: str = ""
     stage_changed_at: datetime | None = None
     lost_reason: str = ""  # only meaningful while the stage is "perdida"
+    # CLIENTE ACTUAL: we already work with this company. Set by hand, by a
+    # bulk upload or when one of its projects is won. A client never comes
+    # back as a prospect (searches and the prospecting rotation drop it), but
+    # its projects, contacts and follow-up stay right here.
+    client_since: datetime | None = None
     discovered_at: datetime = field(default_factory=utcnow)
     id: str = field(default_factory=new_id)
     created_at: datetime = field(default_factory=utcnow)
@@ -102,6 +107,25 @@ class TargetCompany:
     @property
     def contact_count(self) -> int:
         return len(self.key_contacts)
+
+    @property
+    def is_client(self) -> bool:
+        return self.client_since is not None
+
+    def mark_client(self, when: datetime | None = None) -> bool:
+        """Idempotent: keeps the FIRST date. True when it changed."""
+        if self.client_since is not None:
+            return False
+        self.client_since = when or utcnow()
+        self.touch()
+        return True
+
+    def unmark_client(self) -> bool:
+        if self.client_since is None:
+            return False
+        self.client_since = None
+        self.touch()
+        return True
 
     @property
     def is_contacted(self) -> bool:

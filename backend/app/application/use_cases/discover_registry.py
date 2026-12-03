@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass, field
 
 from ...domain.clock import utcnow
+from ..client_exclusion import ExclusionProvider
 from ...domain.entities.target_company import TargetCompany
 from ...domain.repositories.ec_company_repository import (
     EcCompanyFilter,
@@ -48,8 +49,11 @@ class DiscoverFromRegistry:
         ec_companies: EcCompanyRepository,
         target_companies: TargetCompanyRepository,
         interest_filters: InterestFilterRepository,
+        exclusion: ExclusionProvider | None = None,
     ) -> None:
         self._ec = ec_companies
+        # Current clients never enter the weekly batch of new accounts.
+        self._exclusion = exclusion
         self._targets = target_companies
         self._filters = interest_filters
 
@@ -68,15 +72,16 @@ class DiscoverFromRegistry:
         }
         seen_names = {c.name.strip().lower() for c in existing}
 
-        candidates = self._ec.list(
-            EcCompanyFilter(
-                min_employees=min_emp,
-                has_financials=True,
-                order_by="revenue",
-                descending=True,
-                limit=max(limit * 20, 200),
-            )
+        query = EcCompanyFilter(
+            min_employees=min_emp,
+            has_financials=True,
+            order_by="revenue",
+            descending=True,
+            limit=max(limit * 20, 200),
         )
+        if self._exclusion is not None:
+            query = self._exclusion(workspace_id).apply(query)
+        candidates = self._ec.list(query)
 
         discovered: list[TargetCompany] = []
         for ec in candidates:

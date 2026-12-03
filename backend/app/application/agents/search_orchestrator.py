@@ -59,6 +59,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol
 
 from .. import progress
+from ..client_exclusion import ClientExclusion
 from ..errors import NotFoundError, ValidationError
 from ..llm_json import extract_json_object
 from ..dto.external import ProspectFilters
@@ -595,8 +596,12 @@ class SearchOrchestrator:
         catalog: Callable[[], ProductCatalog] | None = None,
         scorer: CompanyScorer | None = None,
         external_search: ProspectSearchPort | None = None,
+        exclusion: Callable[[], ClientExclusion] | None = None,
     ) -> None:
         self._llm = llm
+        # Optional: current clients (clientes_actuales). Read per task so an
+        # edit of the YAML applies on the next search.
+        self._exclusion = exclusion
         self._repo = repo
         # Optional: Apollo + web. Only consulted when the registry has NO
         # match for a sector search, so the catalogue stays the first source.
@@ -628,6 +633,15 @@ class SearchOrchestrator:
             logger.warning("product catalogue unavailable: %s", exc)
             return None
 
+    def _exclusion_opt(self) -> ClientExclusion:
+        if self._exclusion is None:
+            return ClientExclusion()
+        try:
+            return self._exclusion()
+        except Exception as exc:  # a broken list must not take the chat down
+            logger.warning("current-client exclusion unavailable: %s", exc)
+            return ClientExclusion()
+
     def _product_name(self, key: str | None) -> str | None:
         cat = self._catalog_opt()
         spec = cat.products.get(key) if cat and key else None
@@ -642,6 +656,52 @@ class SearchOrchestrator:
 
     # --- entry point ----------------------------------------------------
     def run(
+        self,
+        message: str,
+        history: Sequence[SearchChatMessage] = (),
+        *,
+        workspace_id: str | None = None,
+        user_id: str | None = None,
+        context: object = None,
+        limit: int | None = None,
+    ) -> OrchestratedSearch:
+        """Plan, execute and answer one turn — always with an answer.
+
+        Any unexpected failure inside the turn is logged and turned into an
+        honest fallback answer instead of an HTTP error: a question in this
+        chat never goes unanswered (and the thread keeps the turn)."""
+        try:
+            return self._run(
+                message, history, workspace_id=workspace_id, user_id=user_id,
+                context=context, limit=limit,
+            )
+        except (ValidationError, NotFoundError):
+            raise  # a malformed request (bad context/patch) is a 4xx, not a question
+        except Exception:
+            logger.exception("search turn failed; answering with the fallback")
+            return self._fallback_turn(message, history)
+
+    def _fallback_turn(
+        self, message: str, history: Sequence[SearchChatMessage]
+    ) -> OrchestratedSearch:
+        history = list(history or ())
+        try:
+            prior = state_from_history(history)
+            rows = _last_rows(history)
+        except Exception:
+            prior, rows = None, []
+        text = answers.fallback_answer(rows)
+        return OrchestratedSearch(
+            answer="Tuve un problema interno al consultar el registro. " + text,
+            intent="",
+            title=(message or "").strip()[:60],
+            tasks=[],
+            mode="consultar",
+            suggestions=list(answers.FALLBACK_SUGGESTIONS),
+            state=prior,
+        )
+
+    def _run(
         self,
         message: str,
         history: Sequence[SearchChatMessage] = (),
@@ -797,7 +857,25 @@ class SearchOrchestrator:
         label: str = "",
     ) -> OrchestratedSearch:
         """Apply the UI's ``patch`` to the last search's state and re-query —
-        no planner, no LLM: the same filters every time."""
+        no planner, no LLM: the same filters every time. Never raises: a
+        failure becomes a fallback answer."""
+        try:
+            return self._run_patch(patch, history, context=context, limit=limit, label=label)
+        except (ValidationError, NotFoundError):
+            raise
+        except Exception:
+            logger.exception("patch turn failed; answering with the fallback")
+            return self._fallback_turn(label, history)
+
+    def _run_patch(
+        self,
+        patch: StatePatch | dict,
+        history: Sequence[SearchChatMessage] = (),
+        *,
+        context: object = None,
+        limit: int | None = None,
+        label: str = "",
+    ) -> OrchestratedSearch:
         history = list(history or ())
         catalog = self._catalog_opt()
         prior = state_from_history(history)
@@ -1361,6 +1439,13 @@ class SearchOrchestrator:
         if task.explain:
             return self._run_explanation(task)
         started = time.perf_counter()
+        exclusion = self._exclusion_opt()
+        if not task.lookup and not exclusion.is_empty:
+            # A search for prospects never lists companies we already work
+            # with. Applied in the filter (SQL), so totals, insight and
+            # pagination agree. A company asked for BY NAME still resolves —
+            # it is flagged as a client below instead of hidden.
+            task = replace(task, filter=exclusion.apply(task.filter))
         progress.step(
             f"Consulta el catálogo de empresas — {task.label}",
             agent="catalogo",
@@ -1415,6 +1500,13 @@ class SearchOrchestrator:
             **base, results=results, total=total, insight=insight,
             coverage=self._coverage_for(task.filter, total),
         )
+        if task.lookup and not exclusion.is_empty:
+            clients = [c.name for c in results[:3] if exclusion.matches(c.name, ruc=c.ruc)]
+            if clients:
+                outcome.notes.append(
+                    f"{', '.join(clients)}: ya es cliente actual de Seteinfo, "
+                    "no es un prospecto nuevo."
+                )
         if (
             task.analyze
             and insight is not None
@@ -1887,8 +1979,9 @@ class SearchOrchestrator:
                 facts = answers.recommend_answer(rows, self._catalog_opt())
             elif intent_type == "priorizacion" or answers.rank_rows(rows):
                 facts = answers.prioritize_answer(rows)
-            if facts:
-                deterministic = facts
+            # Nothing queried and nothing computed: answer with what is on
+            # screen (or what this chat can do) — never "no pude".
+            deterministic = facts or answers.fallback_answer(rows)
         if intent_type == "comparar_paises" and any(o.coverage for o in outcomes):
             # Never a comparison of something with nothing: say it first.
             missing = next(o.coverage for o in outcomes if o.coverage)
@@ -2017,12 +2110,9 @@ class SearchOrchestrator:
 
     def _deterministic_answer(self, outcomes: list[TaskOutcome]) -> str:
         if not outcomes:
-            # A consult turn whose LLM died with nothing queried: say so
-            # instead of returning an empty bubble.
-            return (
-                "No pude redactar la respuesta en este momento. Vuelve a "
-                "preguntarlo o pídeme la búsqueda directamente."
-            )
+            # A turn with nothing queried: never an empty bubble nor a bare
+            # "no pude" — say what this chat can do and how to ask for it.
+            return answers.fallback_answer(())
         parts: list[str] = []
         for o in outcomes:
             if o.kind == KIND_INVESTIGAR:

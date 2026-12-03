@@ -34,6 +34,9 @@ for _key in (
     "ANTHROPIC_BASE_URL",
     "LLM_ROUTES",
     "LLM_FALLBACK",
+    "APIFY_API_TOKEN",
+    "SEARXNG_URL",
+    "OPENSERP_URL",
 ):
     os.environ[_key] = ""
 os.environ["ENRICHMENT_PROVIDER"] = "mock"

@@ -59,6 +59,29 @@ disqualifiers:
   - Empresa disuelta, en liquidación o sin actividad reciente en el registro.
   - Sin interlocutor identificable en CX, Operaciones, Servicio al Cliente o TI.
 
+# Lo normal es gestionarlos desde la app (menú Clientes: alta, carga de
+# CSV/Excel, o automático al ganar un proyecto). Esta lista es OPCIONAL y se
+# suma a esos clientes; sirve para casos que no quieras crear como cuenta.
+#
+# Empresas con las que YA trabajamos. Ninguna búsqueda las devuelve como
+# prospecto (catálogo de empresas, Apollo/web, descubrimiento semanal) y los
+# agentes reciben la lista para no proponerlas. Una búsqueda POR NOMBRE de una
+# de ellas sí la encuentra, marcada como "cliente actual".
+#
+# Cada entrada puede ser solo el nombre, o un bloque con nombre/ruc/dominio.
+# El RUC y el dominio son exactos (lo más seguro). El nombre se compara por
+# palabras en orden, sin tildes, mayúsculas ni S.A./Cía. Ltda.: usa el nombre
+# distintivo ("Banco Pichincha"), nunca uno genérico ("Banco"), que excluiría
+# a todo el sector.
+#
+# Ejemplo:
+#   clientes_actuales:
+#     - Banco Pichincha
+#     - nombre: Corporación Favorita
+#       ruc: "1790016919001"
+#       dominio: corporacionfavorita.com
+clientes_actuales: []
+
 constraints:
   - No hacer spam ni envíos masivos.
   - Todo mensaje es una SUGERENCIA; un humano lo aprueba antes de enviar.

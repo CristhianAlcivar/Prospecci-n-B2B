@@ -50,3 +50,11 @@ engines:
     disabled: false
   - name: qwant
     disabled: false
+  # Piden general.contact_url y no aportan a la prospección: apagados para
+  # que no ensucien el log de arranque.
+  - name: wikipedia
+    disabled: true
+  - name: wikidata
+    disabled: true
+  - name: openstreetmap
+    disabled: true
